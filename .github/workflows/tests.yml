@@ -4,13 +4,13 @@ on:
   push:
   pull_request:
 
-# Solo lectura: ninguna acción puede escribir en el repositorio.
+# Solo lectura. La única excepción es el trabajo `release`, que publica.
 permissions:
   contents: read
 
 concurrency:
   group: tests-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
   tests:
@@ -46,3 +46,184 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  build:
+    name: Build for ${{ matrix.name }}
+    needs: tests
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-22.04 # el más antiguo: lo compilado aquí funciona en distribuciones más nuevas, no al revés
+            bundles: appimage,deb
+          - name: Windows
+            os: windows-2025
+            bundles: nsis
+    defaults:
+      run:
+        shell: bash
+    env:
+      RUST: 1.101.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that the tag matches the version
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - name: Install system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libssl-dev libxdo-dev libayatana-appindicator3-dev \
+            build-essential file xdg-utils xvfb xdotool imagemagick dbus
+      - run: rustup toolchain install "$RUST" --profile minimal --no-self-update && rustup default "$RUST"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.21.0
+          cache: pnpm
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            src-tauri/target
+          key: ${{ matrix.os }}-rust-${{ env.RUST }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+      - run: pnpm install --frozen-lockfile
+      - run: rm -rf src-tauri/target/release/bundle # la caché podría traer paquetes viejos
+      - run: pnpm tauri build --ci --bundles ${{ matrix.bundles }} -- --locked
+      - name: Collect with plain names
+        run: |
+          version=$(node -p "require('./package.json').version")
+          mkdir out
+          cd src-tauri/target/release/bundle
+          for file in */*.AppImage */*.deb */*-setup.exe; do
+            [ -f "$file" ] || continue
+            case "$file" in
+              *.AppImage) name=linux-x64.AppImage ;;
+              *.deb) name=linux-x64.deb ;;
+              *.exe) name=windows-x64-setup.exe ;;
+            esac
+            cp "$file" "$GITHUB_WORKSPACE/out/astra-calculator-$version-$name"
+          done
+          ls -l "$GITHUB_WORKSPACE/out"
+
+      - name: Check the icons on Linux
+        if: runner.os == 'Linux'
+        run: |
+          # Dentro de cada paquete tiene que estar nuestro icono, idéntico byte a byte.
+          same() { find "$1" -name '*.png' -exec cmp -s {} src-tauri/icons/128x128.png \; -print | grep -q . || { echo "::error::$2 does not carry our icon"; exit 1; }; }
+          dpkg-deb -x out/*.deb deb-content && same deb-content/usr/share/icons deb
+          grep -rh '^Icon=' deb-content/usr/share/applications
+          chmod +x out/*.AppImage && out/*.AppImage --appimage-extract >/dev/null && same squashfs-root/usr/share/icons AppImage
+          test -s squashfs-root/.DirIcon
+      - name: Check the icons on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          foreach ($file in @(Get-Item out/*-setup.exe) + (Get-Item src-tauri/target/release/astra-calculator.exe)) {
+            $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($file.FullName).ToBitmap()
+            # El centro de nuestro icono es la estrella, #F5C04F.
+            $c = $icon.GetPixel($icon.Width / 2, $icon.Height / 2)
+            Write-Output "$($file.Name): $($icon.Width) px, centre $($c.R),$($c.G),$($c.B)"
+            if ([Math]::Abs($c.R - 245) + [Math]::Abs($c.G - 192) + [Math]::Abs($c.B - 79) -gt 45) { throw "$($file.Name) does not carry our icon" }
+          }
+
+      # Que compile no basta: se abre lo mismo que se va a descargar la gente.
+      - name: Open the AppImage
+        if: runner.os == 'Linux'
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+          WEBKIT_DISABLE_DMABUF_RENDERER: 1 # la pantalla virtual no tiene GPU
+        run: |
+          chmod +x out/*.AppImage
+          cat > open.sh <<'EOF'
+          out/*.AppImage & app=$!
+          window=$(timeout 60 xdotool search --sync --onlyvisible --name '^Astra Calculator$' | head -1)
+          sleep 5
+          import -window "$window" window.png
+          kill $app
+          EOF
+          xvfb-run -a dbus-run-session -- bash open.sh
+          colors=$(identify -format %k window.png)
+          echo "::notice title=Linux::The AppImage opened and drew $colors colours"
+          test "$colors" -gt 50 # una ventana en blanco tendría uno
+      - name: Install and open on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Start-Process (Get-Item out/*-setup.exe) -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Astra Calculator" -Filter 'astra-calculator.exe' -Recurse | Select-Object -First 1
+          $app = Start-Process $exe.FullName -PassThru
+          foreach ($i in 1..30) { Start-Sleep 1; $app.Refresh(); if ($app.MainWindowTitle) { break } }
+          Start-Sleep 5
+          if ($app.HasExited) { throw "The app closed with code $($app.ExitCode)" }
+          if ($app.MainWindowTitle -ne 'Astra Calculator') { throw "Unexpected window title: '$($app.MainWindowTitle)'" }
+          $web = @(Get-Process msedgewebview2 -ErrorAction SilentlyContinue).Count
+          if ($web -lt 1) { throw 'The web view did not start' }
+          Write-Output "::notice title=Windows::The installer worked and the app opened with $web web view processes"
+          Stop-Process $app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundle-${{ matrix.name }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish release
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # crear la versión y subir los archivos
+      actions: read # descargar lo compilado
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: gh run download "$GITHUB_RUN_ID" --pattern 'bundle-*' --dir bundles
+      - name: Hash the files
+        run: |
+          mkdir files && mv bundles/*/* files/
+          cd files
+          sha256sum astra-calculator-* | tee ../SHA256SUMS.txt
+          mv ../SHA256SUMS.txt .
+          test "$(wc -l < SHA256SUMS.txt)" -eq 3
+      - name: Publish
+        run: |
+          {
+            if [ "$GITHUB_REF_TYPE" = tag ]; then echo "Astra Calculator $GITHUB_REF_NAME."; else
+              echo "Automatic build of the latest code in \`main\` ($GITHUB_SHA). It is replaced on every push, so it may change or break."; fi
+            echo
+            echo "| File | For |"
+            echo "| --- | --- |"
+            echo "| \`…-windows-x64-setup.exe\` | Windows 10 and 11, installer |"
+            echo "| \`…-linux-x64.AppImage\` | Any recent Linux distribution, no installation |"
+            echo "| \`…-linux-x64.deb\` | Debian, Ubuntu and derivatives |"
+            echo
+            echo "The files are not digitally signed, so Windows may show a warning before opening the installer."
+            echo
+            echo "### Check your download"
+            echo
+            echo "SHA-256 hashes, also in \`SHA256SUMS.txt\`:"
+            echo
+            echo '```text'
+            cat files/SHA256SUMS.txt
+            echo '```'
+            echo
+            echo "On Linux, run \`sha256sum --check --ignore-missing SHA256SUMS.txt\` in the download folder. On Windows, compare the result of \`Get-FileHash <file>\` in PowerShell."
+          } > notes.md
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            gh release create "$GITHUB_REF_NAME" files/* --verify-tag --title "Astra Calculator $GITHUB_REF_NAME" --notes-file notes.md
+          else
+            gh release delete nightly --cleanup-tag --yes || true # la primera vez no existe
+            gh release create nightly files/* --target "$GITHUB_SHA" --prerelease --title "Nightly build" --notes-file notes.md
+          fi

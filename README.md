@@ -77,7 +77,23 @@ Logic gates, shifts, rotations (also through carry), parentheses with precedence
 
 ## Getting started
 
-There are no prebuilt installers yet, so the app is run from source.
+### Download
+
+Every push that passes the tests publishes fresh builds in [**Releases**](https://github.com/jason-devcode/astra-calculator/releases):
+
+| System | File |
+| --- | --- |
+| Windows 10 and 11 | `…-windows-x64-setup.exe` |
+| Any recent Linux distribution | `…-linux-x64.AppImage` (make it executable and open it) |
+| Debian, Ubuntu and derivatives | `…-linux-x64.deb` |
+
+The files are not digitally signed, so Windows may show a warning before opening the installer. Each release lists the SHA-256 hash of every file. To check a download on Linux, run this in the folder with the file and `SHA256SUMS.txt`:
+
+```bash
+sha256sum --check --ignore-missing SHA256SUMS.txt
+```
+
+### Run from source
 
 **You need** [Node.js](https://nodejs.org) 22.23.4 or later and [pnpm](https://pnpm.io) 12. For the desktop window, also [Rust](https://rustup.rs) and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system. On Debian and Ubuntu:
 
@@ -98,7 +114,8 @@ pnpm dev          # or in the browser, at http://localhost:4321
 | Platform | Status |
 | --- | --- |
 | Linux | Tested |
-| Windows, macOS | Supported by Tauri, not tested yet |
+| Windows | Built, installed and opened automatically; not tested by hand yet |
+| macOS | Supported by Tauri, not tested yet |
 | Android | Planned |
 
 ## Keyboard shortcuts
@@ -173,10 +190,10 @@ Every push runs all of them on GitHub Actions. Expected values always come from 
 
 - [x] Programmer calculator
 - [x] Scientific calculator
+- [x] Automatic builds for Linux and Windows
 - [ ] Standard calculator
 - [ ] Graphing calculator, drawn with WebGL
 - [ ] Android app
-- [ ] Prebuilt installers
 
 ## License
 

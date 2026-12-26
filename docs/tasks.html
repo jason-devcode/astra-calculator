@@ -21,7 +21,12 @@
 </section>
 <section id="task-desktop" data-kind="task" data-status="done">
   <h2>Compilar y probar en escritorio</h2>
-  <p>Probado en Linux con WebKitGTK 2.50.4: cálculo, bits, historial, preferencias, WebGL, Canvas 2D y el cambio entre ambos. Sin probar: Windows, macOS y los instaladores de <code>pnpm tauri build</code>.</p>
+  <p>Probado en Linux con WebKitGTK 2.50.4: cálculo, bits, historial, preferencias, WebGL, Canvas 2D y el cambio entre ambos. Sin probar a mano: Windows y macOS.</p>
+</section>
+<section id="task-release" data-kind="task" data-status="done">
+  <h2>Compilar y publicar solo</h2>
+  <p>Cada subida a <code>main</code> que pasa los tests compila AppImage, deb e instalador de Windows, abre la app en ambos sistemas y renueva la versión <code>nightly</code> con sus hashes SHA-256. Los archivos no van firmados.</p>
+  <p>Para una versión definitiva: cambiar <code>version</code> en <code>package.json</code>, hacer commit y subir la etiqueta <code>vX.Y.Z</code> correspondiente. Si no coinciden, no se publica.</p>
 </section>
 <section id="task-standard" data-kind="task" data-status="todo">
   <h2>Calculadora normal</h2>
