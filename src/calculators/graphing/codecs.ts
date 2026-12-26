@@ -2,13 +2,16 @@ import type { restore } from '@/core/persist';
 import type { Slot } from './document';
 import { SLOTS, TEXT_LIMIT, type State } from './engine';
 import { settingsCodec } from './settings';
+import { isSlider, type Slider } from './slider';
 
 type Codecs = NonNullable<Parameters<typeof restore<State>>[1]>;
 
 const readSlot = (raw: unknown): Slot | null | undefined => {
   if (raw === null) return null;
-  const { text, visible } = (raw ?? {}) as Record<string, unknown>;
-  return typeof text === 'string' && text.length <= TEXT_LIMIT && typeof visible === 'boolean' ? { text, visible } : undefined;
+  const { text, visible, slider } = (raw ?? {}) as Record<string, unknown>;
+  if (typeof text !== 'string' || text.length > TEXT_LIMIT || typeof visible !== 'boolean') return undefined;
+  const { min, max, step } = (slider ?? {}) as Slider;
+  return { text, visible, ...(isSlider({ min, max, step }) && { slider: { min, max, step } }) };
 };
 
 export const codecs: Codecs = {

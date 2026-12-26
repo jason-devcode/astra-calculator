@@ -3,7 +3,7 @@ import AppBar from '@/ui/AppBar.astro';
 import Icon from '@/ui/Icon.astro';
 import Key from '@/ui/Key.astro';
 import Segmented from '@/ui/Segmented.astro';
-import { mark, texts } from '@/ui/text';
+import { mark, textOf, texts } from '@/ui/text';
 import { ui } from '@/ui/texts';
 import { SLOTS, TEXT_LIMIT } from './engine';
 import es from './i18n/es';
@@ -51,7 +51,19 @@ const rows = Array.from({ length: SLOTS }, (_, i) => i);
             <button type="button" class="icon-button" data-do={`keep:${i}`} data-show={`valid${i}`} {...mark({ label: ui('sheets.keep'), title: ui('sheets.keep') })} hidden><Icon name="keep" /></button>
             <button type="button" class="icon-button" data-do={`remove:${i}`} {...mark({ label: t('remove'), title: t('remove') })}><Icon name="close" /></button>
           </div>
-          <input class="graph-slider" type="range" data-value={`value${i}`} data-input={`slide:${i}`} data-show={`slider${i}`} {...mark({ label: t('slider') })} hidden />
+          <div class="graph-variable" data-show={`slider${i}`} hidden>
+            <button type="button" class="icon-button graph-play" data-do={`play:${i}`} data-pressed={`playing${i}`} {...mark({ label: t('play'), title: t('play') })}>
+              <Icon drawing={{ d: 'M8 5v14l11-7z', solid: true }} /><Icon drawing={{ d: 'M6 5h4v14H6zM14 5h4v14h-4z', solid: true }} />
+            </button>
+            <input class="graph-slider" type="range" data-value={`value${i}`} data-input={`slide:${i}`} {...mark({ label: t('slider') })} />
+            <button type="button" class="icon-button" data-do={`limits:${i}`} data-pressed={`limits${i}`} {...mark({ label: t('limits'), title: t('limits') })}><Icon drawing={{ d: 'M4 6v12M20 6v12M7 12h10M9.5 9.5 7 12l2.5 2.5M14.5 9.5 17 12l-2.5 2.5' }} /></button>
+          </div>
+          <div class="graph-limits" data-show={`limits${i}`} hidden>
+            {(['min', 'max', 'step'] as const).map((part) => (
+              <label class="graph-option"><span {...mark({ text: t(`range.${part}`) })}>{textOf(t(`range.${part}`))}</span>
+                <input type="text" autocomplete="off" autocapitalize="none" data-limit={`${i}:${part}`} /></label>
+            ))}
+          </div>
           <p class="graph-error" role="status"><span data-text={`error${i}`}></span>
             <button type="button" class="text-button" data-do={`create:${i}`} data-show={`missing${i}`} data-text={`create${i}`} hidden></button></p>
         </div>

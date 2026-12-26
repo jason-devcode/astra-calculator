@@ -1,9 +1,12 @@
 /** Qué es cada fila —función, número, punto o ecuación— y cómo se usan unas a otras. */
 import { compile, FormulaError, type Formula } from './formula';
+import type { Slider } from './slider';
 
 export interface Slot {
   readonly text: string;
   readonly visible: boolean;
+  /** Límites y paso elegidos para una variable. */
+  readonly slider?: Slider;
 }
 
 export type Item =

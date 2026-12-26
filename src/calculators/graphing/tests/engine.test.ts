@@ -3,7 +3,7 @@ import { translate } from '@/core/translate';
 import { codecs } from '../codecs';
 import { initialState, reduce, SLOTS, type Action, type State } from '../engine';
 import es from '../i18n/es';
-import { describeSpecial, formatNumber, nearest, present, sliderRange, tracePoint, withPoint, withValue } from '../view-model';
+import { describeSpecial, formatNumber, nearest, present, tracePoint, withPoint, withValue } from '../view-model';
 import { initialWindow } from '../window';
 
 const i18n = { lang: 'es' as const, t: (key: string, params?: Record<string, string | number>) => translate({ ...es, point: ',' }, key, params) };
@@ -52,9 +52,6 @@ describe('deslizadores y puntos', () => {
     expect(withValue('k = 2', 1e-7)).toBe('k = 0.000000100000'); // «1e-7» se leería como 1 · e − 7
     expect(withPoint('A = (1, 2)', -1.256, 3, { ux: 0.1, uy: 0.1 })).toBe('A = (-1.3, 3)');
     expect(withPoint('(1, 2)', 0.123, 0.5, { ux: 1, uy: 0.01 })).toBe('(0, 0.5)');
-  });
-  it('el recorrido abarca el valor', () => {
-    expect([0, -5, 7, 100, 101].map((value) => sliderRange(value).bound)).toEqual([5, 5, 10, 100, 1000]);
   });
 });
 

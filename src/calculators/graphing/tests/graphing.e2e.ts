@@ -80,6 +80,59 @@ test('una letra sin definir se crea como deslizador, y moverlo cambia la curva',
   expect(await painted(page, 2, 2)).toBe(false);
 });
 
+test('los límites y el paso de una variable se eligen y se guardan', async ({ page }) => {
+  await field(page, 0).fill('a = 4');
+  const slider = row(page, 0).getByRole('slider');
+  await row(page, 0).getByRole('button', { name: 'Límites y paso' }).click();
+  const set = async (name: string, value: string) => {
+    await row(page, 0).getByLabel(name, { exact: true }).fill(value);
+    await row(page, 0).getByLabel(name, { exact: true }).press('Enter');
+  };
+  await set('Desde', '0');
+  await set('Paso', '0,5');
+  await set('Hasta', '2'); // deja fuera el 4: el valor entra en los límites
+  await expect(field(page, 0)).toHaveValue('a = 2');
+  await set('Desde', '9'); // mayor que el final: no vale
+  await expect(row(page, 0).getByLabel('Desde', { exact: true })).toHaveValue('0');
+  await slider.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(field(page, 0)).toHaveValue('a = 1.5');
+  await page.reload();
+  expect(await slider.evaluate((el: HTMLInputElement) => [el.min, el.max, el.step])).toEqual(['0', '2', '0.5']);
+});
+
+test('animar lleva el valor de un límite al otro y vuelve, hasta pausarlo', async ({ page }) => {
+  test.setTimeout(40_000);
+  await field(page, 0).fill('a x');
+  await row(page, 0).getByRole('button', { name: 'Crear a' }).click();
+  await row(page, 1).getByRole('button', { name: 'Límites y paso' }).click();
+  for (const [name, value] of [['Desde', '0'], ['Hasta', '3'], ['Paso', '1']] as const) {
+    await row(page, 1).getByLabel(name, { exact: true }).fill(value);
+    await row(page, 1).getByLabel(name, { exact: true }).press('Enter');
+  }
+  await page.evaluate(() => {
+    const input = document.querySelectorAll<HTMLInputElement>('.graph-text')[1]!;
+    const seen = ((window as any).seen = [input.value]);
+    const watch = () => {
+      if (input.value !== seen.at(-1)) seen.push(input.value);
+      requestAnimationFrame(watch);
+    };
+    watch();
+  });
+  const play = row(page, 1).getByRole('button', { name: 'Animar el valor' });
+  await play.click();
+  await expect(play).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => page.evaluate(() => (window as any).seen.length), { timeout: 20_000 }).toBeGreaterThanOrEqual(8);
+  await play.click();
+  const seen: string[] = await page.evaluate(() => (window as any).seen);
+  expect(seen.slice(0, 8)).toEqual([1, 2, 3, 2, 1, 0, 1, 2].map((n) => `a = ${n}`));
+  const stopped = await field(page, 1).inputValue();
+  await page.waitForTimeout(2000); // más de lo que tarda en cambiar de paso
+  await expect(field(page, 1)).toHaveValue(stopped);
+  await page.reload(); // lo que se saltó durante la animación se guarda al pausar
+  await expect(field(page, 1)).toHaveValue(stopped);
+});
+
 test('un punto se arrastra y su fila se actualiza; lo demás mueve la gráfica', async ({ page }) => {
   await field(page, 0).fill('A = (1, 2)');
   await page.mouse.move(...await place(page, 1, 2));

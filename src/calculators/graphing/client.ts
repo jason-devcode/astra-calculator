@@ -1,4 +1,4 @@
-import type { Mount, Scene } from '@/core/contracts';
+import type { KeyValueStore, Mount, Scene } from '@/core/contracts';
 import { persist, restore } from '@/core/persist';
 import { createStore } from '@/core/store';
 import { bindActions, bindView, isEditing } from '@/ui/hyper';
@@ -9,9 +9,10 @@ import { bindGestures } from './gestures';
 import { caretAt, draw, indexAt } from './math';
 import { createPainter } from './painter';
 import { readNumber, type TextSetting, type Toggle } from './settings';
+import { advance, sliderFor, snap, withLimit, type Run, type Slider } from './slider';
 import type { Special } from './special';
 import { typeset, type Box } from './typeset';
-import { decimalsOf, describeSpecial, formatNumber, itemsOf, nearest, present, sliderRange, tracePoint, withPoint, withValue } from './view-model';
+import { decimalsOf, describeSpecial, formatNumber, itemsOf, nearest, present, tracePoint, withPoint, withValue } from './view-model';
 import { initialWindow, pan, rangeOf, toPixel, toWorld, withRange, zoom, type Axis, type Point } from './window';
 
 /** Teclas físicas que abren una estructura, igual que las del panel. */
@@ -34,8 +35,23 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
   let anchor = 0;
   const sliders = [...root.querySelectorAll<HTMLInputElement>('.graph-slider')];
   const ranges = [...root.querySelectorAll<HTMLInputElement>('[data-range]')];
+  const limits = [...root.querySelectorAll<HTMLInputElement>('[data-limit]')];
   const send = store.dispatch;
   const size = () => ({ width: host.clientWidth, height: host.clientHeight });
+
+  /** Variables en marcha, por fila. */
+  const playing = new Map<number, Run>();
+  const openLimits = new Set<number>();
+  /** Lo que falta por guardar: durante la animación cambia en cada fotograma. */
+  const unsaved = new Map<string, unknown>();
+  const saving: KeyValueStore = {
+    get: storage.get,
+    set: (key, value) => (playing.size ? Boolean(unsaved.set(key, value)) : storage.set(key, value)),
+  };
+  function save(): void {
+    for (const [key, value] of unsaved) storage.set(key, value);
+    unsaved.clear();
+  }
 
   let scene: Scene | undefined;
   let selected: number | null = null;
@@ -77,12 +93,82 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
     showRanges();
   }
 
+  function sliderOf(index: number): Slider | null {
+    const item = itemsOf(store.state)[index]!;
+    return item.kind === 'value' && item.slider ? sliderFor(store.state.slots[index]!.slider, item.value) : null;
+  }
+
+  const setValue = (index: number, value: number): void => {
+    const { text } = store.state.slots[index]!;
+    const next = withValue(text, value);
+    if (next !== text) send({ type: 'edit', index, text: next });
+  };
+
+  function setLimit(input: HTMLInputElement): void {
+    const [index, part] = input.dataset['limit']!.split(':') as [string, keyof Slider];
+    const i = Number(index);
+    const [slider, value] = [sliderOf(i), readNumber(input.value)];
+    const next = slider && value !== null && withLimit(slider, part, value);
+    if (next) {
+      const { value: now } = itemsOf(store.state)[i] as { value: number };
+      const inside = Math.min(next.max, Math.max(next.min, now));
+      if (inside !== now) setValue(i, inside); // antes que los límites: si no, se ampliarían para abarcarlo
+      send({ type: 'slider', index: i, slider: next });
+    }
+    input.blur(); // si no valía, vuelve a verse el que hay
+    render();
+  }
+
+  let last = 0;
+  let timer = 0;
+  function tick(now: number): void {
+    const seconds = (now - last) / 1000;
+    last = now;
+    for (const [index, run] of [...playing]) {
+      const slider = sliderOf(index);
+      if (!slider) continue;
+      const next = advance(run, slider, seconds);
+      playing.set(index, next);
+      setValue(index, snap(next.value, slider));
+    }
+    timer = playing.size ? requestAnimationFrame(tick) : 0;
+    if (!timer) save();
+  }
+
+  function pause(index: number): void {
+    if (!playing.delete(index)) return;
+    if (!playing.size) save();
+    render();
+  }
+
+  function play(index: number): void {
+    const slider = sliderOf(index);
+    const item = itemsOf(store.state)[index]!;
+    if (!slider || item.kind !== 'value') return;
+    send({ type: 'slider', index, slider }); // fija los límites: los automáticos dependen del valor
+    playing.set(index, { value: item.value, direction: item.value >= slider.max ? -1 : 1 });
+    if (!timer) {
+      last = performance.now();
+      timer = requestAnimationFrame(tick);
+    }
+    render();
+  }
+
   function render(): void {
-    itemsOf(store.state).forEach((item, i) => {
-      if (item.kind !== 'value' || !item.slider) return;
-      const { bound, step } = sliderRange(item.value);
-      Object.assign(sliders[i]!, { min: String(-bound), max: String(bound), step: String(step) });
+    fields.forEach((_, i) => {
+      const slider = sliderOf(i);
+      if (!slider) {
+        playing.delete(i); // ya no es una variable
+        openLimits.delete(i);
+        return;
+      }
+      Object.assign(sliders[i]!, { min: String(slider.min), max: String(slider.max), step: String(slider.step) });
     });
+    for (const input of limits) {
+      const [index, part] = input.dataset['limit']!.split(':') as [string, keyof Slider];
+      const slider = sliderOf(Number(index));
+      if (slider && input !== document.activeElement) input.value = formatNumber(slider[part], i18n.t('point'));
+    }
     store.state.slots.forEach((slot, i) => {
       const text = slot?.text ?? '';
       if (composed[i] === text) return;
@@ -95,7 +181,7 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
     patch({ ...present(store.state, i18n), reading: readout()?.text ?? '', panel, full, mode, tab, upper, all,
       rows: all ? 'all' : 'one',
       count: String(store.state.slots.filter(Boolean).length),
-      ...Object.fromEntries(fields.map((_, i) => [`active${i}`, i === active])),
+      ...Object.fromEntries(fields.flatMap((_, i) => [[`active${i}`, i === active], [`playing${i}`, playing.has(i)], [`limits${i}`, openLimits.has(i)]])),
     });
     // Varios movimientos entre dos fotogramas se dibujan una vez.
     frame ||= requestAnimationFrame(() => {
@@ -194,6 +280,7 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
 
   /** Aplica una tecla del panel al campo que se edita. */
   function change(apply: (edit: Edit, box: Box | null) => Edit): void {
+    pause(active);
     const field = fields[active]!;
     if (field !== document.activeElement) field.focus();
     const { text, start, end } = apply({ text: field.value, start: field.selectionStart!, end: field.selectionEnd! }, boxes[active] ?? null);
@@ -213,10 +300,25 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
   }
 
   const stopActions = bindActions(root, {
-    text: (i, text) => send({ type: 'edit', index: Number(i), text }),
-    slide: (i, value) => send({ type: 'edit', index: Number(i), text: withValue(store.state.slots[Number(i)]!.text, Number(value)) }),
+    text(i, text) {
+      pause(Number(i)); // quien escribe manda
+      send({ type: 'edit', index: Number(i), text });
+    },
+    play: (i) => (playing.has(Number(i)) ? pause(Number(i)) : play(Number(i))),
+    limits(i) {
+      if (!openLimits.delete(Number(i))) openLimits.add(Number(i));
+      render();
+    },
+    slide(i, value) {
+      const index = Number(i);
+      pause(index);
+      const slider = sliderOf(index);
+      if (slider && !store.state.slots[index]!.slider) send({ type: 'slider', index, slider }); // que no cambien al arrastrar
+      setValue(index, Number(value));
+    },
     toggle: (i) => send({ type: 'toggle', index: Number(i) }),
     remove(i) {
+      pause(Number(i));
       send({ type: 'remove', index: Number(i) });
       if (selected === Number(i)) select(null);
     },
@@ -298,12 +400,15 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
   // No todos los navegadores avisan con `selectionchange` dentro de un campo.
   document.addEventListener('selectionchange', showCaret, listeners);
   for (const type of ['keyup', 'input', 'focusin', 'focusout']) root.addEventListener(type, () => queueMicrotask(showCaret), listeners);
-  for (const input of ranges) {
-    input.addEventListener('change', () => setRange(input), listeners);
-    input.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter') setRange(input);
-    }, listeners);
+  for (const [inputs, commit] of [[ranges, setRange], [limits, setLimit]] as const) {
+    for (const input of inputs) {
+      input.addEventListener('change', () => commit(input), listeners);
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') commit(input);
+      }, listeners);
+    }
   }
+  document.addEventListener('visibilitychange', save, listeners); // el sistema puede cerrar la app sin avisar
   // El teclado físico edita con las mismas reglas que el panel.
   root.addEventListener('keydown', (event) => {
     const { key } = event;
@@ -344,7 +449,7 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
   });
   theme.observe(document.documentElement, { attributeFilter: ['data-theme'] });
 
-  const subscriptions = [persist(store, storage, codecs), store.subscribe(render), i18n.subscribe(render)];
+  const subscriptions = [persist(store, saving, codecs), store.subscribe(render), i18n.subscribe(render)];
   render();
   void graphics.scene(host, (surface, width, height) => {
     painter.paint(surface, { width, height }, store.state, selected, readout());
@@ -357,6 +462,8 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
     disposed = true;
     if (document.fullscreenElement) void document.exitFullscreen();
     cancelAnimationFrame(frame);
+    cancelAnimationFrame(timer);
+    save();
     for (const unsubscribe of subscriptions) unsubscribe();
     stopActions();
     stopGestures();

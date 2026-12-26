@@ -42,12 +42,6 @@ export const withValue = (text: string, value: number): string => `${text.split(
 export const withPoint = (text: string, x: number, y: number, { ux, uy }: Pick<Window, 'ux' | 'uy'>): string =>
   `${text.slice(0, text.indexOf('('))}(${plain(x, decimalsOf(ux))}, ${plain(y, decimalsOf(uy))})`;
 
-/** Recorrido del deslizador: ±5, como en GeoGebra, o la potencia de diez que abarque el valor. */
-export function sliderRange(value: number): { bound: number; step: number } {
-  const bound = Math.abs(value) <= 5 ? 5 : 10 ** Math.ceil(Math.log10(Math.abs(value)) - 1e-12);
-  return { bound, step: bound / 50 };
-}
-
 /** Curva más cercana al punto, medida en píxeles en perpendicular a ella; null si ninguna está a menos de `reach`. */
 export function nearest(state: State, x: number, y: number, reach: number): number | null {
   const { ux, uy } = state.window;

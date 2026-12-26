@@ -13,6 +13,7 @@
   <table>
     <tr><td><code>formula.ts</code></td><td>Lee una expresión. El mismo árbol sirve para calcularla y para componerla.</td></tr>
     <tr><td><code>document.ts</code></td><td>Qué es cada fila (función, número, punto o ecuación) y cómo se usan unas a otras.</td></tr>
+    <tr><td><code>slider.ts</code></td><td>Límites, paso y animación de una variable.</td></tr>
     <tr><td><code>plot.ts</code>, <code>contour.ts</code></td><td>Puntos de una función y de una ecuación.</td></tr>
     <tr><td><code>special.ts</code></td><td>Raíces, máximos, mínimos y cortes.</td></tr>
     <tr><td><code>window.ts</code></td><td>Trozo de plano visible, zoom y marcas de los ejes.</td></tr>
@@ -27,7 +28,7 @@
   <h2>Qué se puede escribir</h2>
   <ul>
     <li><strong>Función:</strong> <code>x^2 - 3</code>, <code>y = 2x</code> o <code>g(x) = f(x) + 1</code>. Sin nombre recibe uno según su fila: f, g, h, p…</li>
-    <li><strong>Número:</strong> <code>a = 2</code> es un deslizador; <code>b = 2a</code> se calcula solo. Si una función usa una letra sin definir, se ofrece crearla.</li>
+    <li><strong>Número:</strong> <code>a = 2</code> es un deslizador, con límites y paso propios; <code>b = 2a</code> se calcula solo. Si una función usa una letra sin definir, se ofrece crearla.</li>
     <li><strong>Punto:</strong> <code>(1, 2)</code> o <code>A = (1, 2)</code>. Si sus coordenadas son números, se arrastra.</li>
     <li><strong>Ecuación:</strong> cualquier igualdad con x e y, como <code>x² + y² = 9</code> o <code>x = 3</code>.</li>
     <li>En una expresión valen el punto y la coma decimales. En un punto la coma separa, así que los decimales van con punto: <code>(1.5, 2)</code>.</li>
@@ -47,6 +48,8 @@
     <li>Teclado propio en tres pestañas: números y operaciones, funciones y letras. Los paréntesis se abren ya cerrados con el cursor dentro; <code>)</code> o → salen de ellos. El teclado del sistema no aparece, así que no tapa la gráfica.</li>
     <li>En pantallas pequeñas se ve solo la fila que se edita, y un botón despliega las demás.</li>
     <li>El panel de funciones se puede ocultar, y se recuerda. La pantalla completa deja solo la gráfica; donde el sistema no la permite, llena la ventana de la app.</li>
+    <li>Al animar una variable, su valor va de un límite al otro en 5 segundos y vuelve, hasta pausarla. Escribir en su fila o mover el deslizador también la pausa. Pueden ir varias a la vez. No se guarda en cada fotograma, sino al pausar o al salir.</li>
+    <li>Al borrar una fila que otras usan, no se borran con ella: dejan de dibujarse, dicen qué falta y vuelven solas cuando se define otra vez. Una fila nueva ocupa el primer hueco y, si es una función sin nombre, recibe el de ese hueco.</li>
     <li>Ajustes: mostrar u ocultar puntos notables, cuadrícula, ejes y números; grosor de las curvas; y, por eje, extremos, nombre y unidad. Con unidad π las marcas son −2π, −π, π… Los extremos admiten expresiones como <code>2π</code> y dan a cada eje su propia escala; la casita vuelve a igualarlas.</li>
     <li>Se guardan las filas, la ventana y los ajustes.</li>
   </ul>
@@ -54,7 +57,7 @@
 <section id="graphing-limits" data-kind="rules">
   <h2>Lo que no hace</h2>
   <ul>
-    <li>De GeoGebra faltan desigualdades, derivadas e integrales, listas, regresiones, construcciones geométricas, cálculo simbólico, 3D y la animación de deslizadores.</li>
+    <li>De GeoGebra faltan desigualdades, derivadas e integrales, listas, regresiones, construcciones geométricas, cálculo simbólico y 3D.</li>
     <li>Las ecuaciones se detectan por cambio de signo: <code>(x − y)² = 0</code> no se dibuja, y una curva cerrada de menos de 6 píxeles puede no verse.</li>
     <li><code>x^(1/3)</code> no tiene valor con x negativa; para eso está <code>cbrt(x)</code>.</li>
     <li>Los cortes se buscan entre funciones, no con ecuaciones.</li>

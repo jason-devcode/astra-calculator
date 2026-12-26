@@ -69,7 +69,11 @@
 .graph-text:focus { outline: none; }
 .graph-text::placeholder { color: var(--on-variant); opacity: 1; font-style: italic; }
 .graph-result { flex-shrink: 0; padding-left: 8px; font-variant-numeric: tabular-nums; }
-.graph-slider { display: block; width: calc(100% - 32px); height: 36px; margin: 0 16px; accent-color: var(--primary); }
+.graph-variable { display: flex; align-items: center; }
+.graph-slider { flex: 1; min-width: 0; height: 40px; accent-color: var(--primary); }
+.graph-variable [aria-pressed='true'] { color: var(--primary); }
+.graph-play[aria-pressed='false'] svg + svg, .graph-play[aria-pressed='true'] svg:first-child { display: none; }
+.graph-limits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0 8px 8px; }
 .graph-error { display: flex; align-items: center; justify-content: space-between; padding: 0 12px; color: var(--error); font-size: 13px; }
 .graph-error > span:not(:empty) { padding: 4px 0 8px; }
 .graph-bar { display: flex; flex-shrink: 0; gap: 4px; padding: 0 8px 4px; }

@@ -1,5 +1,6 @@
 import type { Slot } from './document';
 import { defaults, NAME_LIMIT, THICKNESS, type Settings, type TextSetting, type Toggle } from './settings';
+import type { Slider } from './slider';
 import { initialWindow, type Window } from './window';
 
 /** Filas disponibles. Cada una tiene su color: quitar una no cambia el de las demás. */
@@ -14,6 +15,7 @@ export interface State {
 export type Action =
   | { type: 'edit'; index: number; text: string }
   | { type: 'toggle' | 'remove'; index: number }
+  | { type: 'slider'; index: number; slider: Slider }
   | { type: 'add' }
   /** Crea el deslizador que le falta a una función. */
   | { type: 'create'; name: string }
@@ -38,7 +40,11 @@ export function reduce(state: State, action: Action): State {
   const put = (index: number, slot: Slot | null): State => ({ ...state, slots: slots.with(index, slot) });
   const set = (part: Partial<Settings>): State => ({ ...state, settings: { ...state.settings, ...part } });
   switch (action.type) {
-    case 'edit': return put(action.index, { visible: slots[action.index]?.visible ?? true, text: action.text.slice(0, TEXT_LIMIT) });
+    case 'edit': return put(action.index, { ...(slots[action.index] ?? EMPTY), text: action.text.slice(0, TEXT_LIMIT) });
+    case 'slider': {
+      const slot = slots[action.index];
+      return slot ? put(action.index, { ...slot, slider: action.slider }) : state;
+    }
     case 'toggle': {
       const slot = slots[action.index];
       return slot ? put(action.index, { ...slot, visible: !slot.visible }) : state;
