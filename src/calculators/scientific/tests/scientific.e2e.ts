@@ -62,6 +62,7 @@ test('al cambiar de idioma cambian nombres, comas y lo que se está escribiendo'
   await expect(value(page)).toHaveText('1,234.5');
   await expect(key(page, 'Sine')).toBeVisible();
   await expect(key(page, 'Decimal point')).toHaveText('.');
+  await expect(key(page, '2nd function: inverses and variants')).toHaveText('2nd');
   const tooltips = await page.locator(`${root} button`).evaluateAll((all) => all.map((el) => el.getAttribute('title') ?? '').join(' '));
   expect(tooltips).not.toMatch(/[áéíóúñ]| de |ª/i);
 });

@@ -11,6 +11,7 @@ export default {
   'tray.trig': 'Trigonometría y logaritmos',
   'tray.power': 'Potencias y raíces',
   'tray.more': 'Paréntesis y variantes',
+  'key.second.label': '2ª',
   'key.second': '2ª función: inversas y variantes',
   'key.hyperbolic': 'Funciones hiperbólicas',
   'key.exponent': 'Escribir el exponente de 10',

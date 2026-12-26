@@ -4,7 +4,7 @@ import Icon from '@/ui/Icon.astro';
 import Key from '@/ui/Key.astro';
 import Segmented from '@/ui/Segmented.astro';
 import { arithmeticIcons as arithmetic } from '@/ui/icons';
-import { mark, texts } from '@/ui/text';
+import { mark, textOf, texts } from '@/ui/text';
 import { ui } from '@/ui/texts';
 import es from './i18n/es';
 import manifest from './manifest';
@@ -44,7 +44,7 @@ const rows = [[7, 8, 9, 'mul'], [4, 5, 6, 'sub'], [1, 2, 3, 'add']] as const;
         <Key do="do:close" name={ui('key.close')} keys={[')']}>)</Key>
         <Key do="op:mod" name={ui('op.mod')} keys={op('mod').keys}>Mod</Key>
         <Key do="do:exponent" name={t('key.exponent')} keys={['x']}>Exp</Key>
-        <Key do="do:second" name={t('key.second')} pressed="second">2ª</Key>
+        <Key do="do:second" name={t('key.second')} pressed="second"><span {...mark({ text: t('key.second.label') })}>{textOf(t('key.second.label'))}</span></Key>
         <Key do="do:hyperbolic" name={t('key.hyperbolic')} pressed="hyperbolic">Hyp</Key>
       </div>
     </div>

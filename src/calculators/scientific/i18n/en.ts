@@ -13,6 +13,7 @@ export default {
   'tray.trig': 'Trigonometry and logarithms',
   'tray.power': 'Powers and roots',
   'tray.more': 'Parentheses and variants',
+  'key.second.label': '2nd',
   'key.second': '2nd function: inverses and variants',
   'key.hyperbolic': 'Hyperbolic functions',
   'key.exponent': 'Type the power of 10',
