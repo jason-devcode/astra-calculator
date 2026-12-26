@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Astra Calculator · Tareas</title>
+  <link rel="stylesheet" href="docs.css">
+</head>
+<body>
+<nav><a href="index.html">Inicio</a> · <a href="architecture.html">Arquitectura</a> · <a href="testing.html">Tests</a> · <a href="dependencies.html">Dependencias</a> · <a href="tasks.html">Tareas</a></nav>
+<main>
+<h1>Tareas</h1>
+<p>Estados: <code>todo</code>, <code>doing</code>, <code>done</code>. Al terminar una tarea, cambia su <code>data-status</code> en el mismo commit.</p>
+<section id="task-foundation" data-kind="task" data-status="done">
+  <h2>Base modular</h2>
+  <p>Contratos, shell, interfaz declarativa, dibujo y documentación.</p>
+</section>
+<section id="task-programmer" data-kind="task" data-status="done">
+  <h2>Calculadora de programador</h2>
+  <p>Vista y motor. Detalle en el <code>module.html</code> del módulo.</p>
+</section>
+<section id="task-desktop" data-kind="task" data-status="todo">
+  <h2>Compilar y probar en escritorio</h2>
+  <p>La configuración está escrita pero no se ha compilado: faltaban Rust y WebKitGTK. Hecho cuando <code>pnpm tauri dev</code> abra la app, <code>Cargo.lock</code> esté en el repositorio y se haya comprobado WebGL en WebKitGTK.</p>
+</section>
+<section id="task-standard" data-kind="task" data-status="todo">
+  <h2>Calculadora normal</h2>
+  <p>Requiere elegir aritmética decimal exacta: 0,1 + 0,2 debe dar 0,3.</p>
+</section>
+<section id="task-scientific" data-kind="task" data-status="todo">
+  <h2>Calculadora científica</h2>
+  <p>Si comparte evaluador con otra calculadora, la parte común sube a <code>src/core/</code>; nunca se importa de una a otra.</p>
+</section>
+<section id="task-graphing" data-kind="task" data-status="todo">
+  <h2>Calculadora gráfica</h2>
+  <p>Primera en usar <code>services.graphics</code>.</p>
+</section>
+<section id="task-android" data-kind="task" data-status="todo">
+  <h2>APK de Android</h2>
+  <p>Después de escritorio: <code>pnpm tauri android init</code>, <code>pnpm tauri android dev</code> en un emulador y <code>pnpm tauri android build --apk</code>. Revisar márgenes seguros y el botón Atrás.</p>
+</section>
+</main>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Astra Calculator",
+  "version": "../package.json",
+  "identifier": "dev.jasondevcode.astra",
+  "build": {
+    "beforeDevCommand": "pnpm dev --ignore-lock",
+    "devUrl": "http://localhost:4321",
+    "beforeBuildCommand": "pnpm build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [{ "title": "Astra Calculator", "width": 400, "height": 720, "minWidth": 320, "minHeight": 360 }],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Utility",
+    "license": "MIT",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
+  }
+}

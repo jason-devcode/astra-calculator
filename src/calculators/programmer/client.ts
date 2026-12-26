@@ -1,0 +1,68 @@
+import type { Mount } from '@/core/contracts';
+import { createStore } from '@/core/store';
+import { bindActions, bindView } from '@/ui/hyper';
+import type { Base, Width } from './contracts';
+import { initialState, reduce, type Action, type State } from './engine';
+import { createPresenter } from './view-model';
+import { format, parseNumber } from './word';
+
+const BASES: readonly unknown[] = [2, 8, 10, 16];
+const WIDTHS: readonly unknown[] = [8, 16, 32, 64];
+
+const mount: Mount = (root, { storage }) => {
+  const base = storage.get('base');
+  const width = storage.get('width');
+  const store = createStore<State, Action>({
+    ...initialState,
+    ...(BASES.includes(base) && { base: base as Base }),
+    ...(WIDTHS.includes(width) && { width: width as Width }),
+  }, reduce);
+
+  const present = createPresenter();
+  const patch = bindView(root);
+  let tab = 'pad';
+  const render = (): void => patch({ ...present(store.state), tab });
+  const send = store.dispatch;
+
+  const stopActions = bindActions(root, {
+    digit: (arg) => send({ type: 'digit', digit: Number(arg) }),
+    op: (id) => send({ type: 'operation', id }),
+    do: (type) => send({ type } as Action),
+    bit: (arg) => send({ type: 'bit', index: Number(arg) }),
+    memory: (op) => send({ type: 'memory', op } as Action),
+    recall: (arg) => send({ type: 'recall', index: Number(arg) }),
+    base(arg) {
+      send({ type: 'base', base: Number(arg) as Base });
+      storage.set('base', store.state.base);
+    },
+    width(arg) {
+      send({ type: 'width', width: Number(arg) as Width });
+      storage.set('width', store.state.width);
+    },
+    tab(arg) {
+      tab = arg;
+      render();
+    },
+  });
+
+  const clipboard = new AbortController();
+  document.addEventListener('copy', (event) => {
+    if (getSelection()?.toString() || store.state.error) return; // copia normal de lo seleccionado
+    event.clipboardData?.setData('text/plain', format(store.state.value, store.state.base, store.state.width));
+    event.preventDefault();
+  }, clipboard);
+  document.addEventListener('paste', (event) => {
+    const value = parseNumber(event.clipboardData?.getData('text/plain') ?? '', store.state.base);
+    if (value !== null) send({ type: 'enter', value });
+  }, clipboard);
+
+  const unsubscribe = store.subscribe(render);
+  render();
+  return () => {
+    unsubscribe();
+    stopActions();
+    clipboard.abort();
+  };
+};
+
+export default mount;

@@ -1,0 +1,142 @@
+import * as fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import type { Base, Width } from '../contracts';
+import { HISTORY_LIMIT, initialState, reduce, type Action } from '../engine';
+import { operations } from '../operations';
+import { press, run, start } from './helpers';
+
+describe('expresiones', () => {
+  it.each([
+    ['2 add 3 mul 4 =', '14'],
+    ['( 2 add 3 ) mul 4 =', '20'],
+    ['100 sub 10 sub 5 =', '85'],
+    ['1 lsh 4 add 1 =', '17'], // el desplazamiento liga más que la suma
+    ['6 or 1 and 3 =', '7'], // and antes que or
+    ['7 sub 10 =', '-3'],
+    ['7 neg div 2 =', '-3'], // trunca hacia cero
+    ['( ( 1 add 2 ) mul ( 3 add 4 =', '21'], // cierra lo que falte
+    ['5 add =', '10'], // reutiliza lo visible
+    ['5 add 3 = = =', '14'], // = repite la última operación
+    ['2 add mul 5 =', '10'], // corrige el operador
+    ['( 2 add 3 ) neg add 1 =', '-4'],
+    ['9 add 1 = 7', '7'], // un dígito tras = empieza de nuevo
+    ['9 add 1 = add 7 =', '17'], // un operador tras = continúa
+    [') 5 =', '5'],
+  ])('%s → %s', (keys, expected) => expect(run(keys)).toBe(expected));
+
+  it('muestra el resultado parcial al encadenar', () => {
+    expect(run('2 add 3 add')).toBe('5');
+    expect(run('2 add 3 mul')).toBe('3');
+    expect(run('5 mul ( 2 add 3 )')).toBe('5');
+  });
+});
+
+describe('entrada', () => {
+  it('ignora dígitos fuera de la base y los que no caben', () => {
+    expect(run('189', 8)).toBe('1');
+    expect(run('128', 10, 8)).toBe('12');
+    expect(run('FFF', 16, 8)).toBe('FF');
+    expect(run('9223372036854775807')).toBe('9223372036854775807');
+    expect(run('9223372036854775808')).toBe('922337203685477580');
+  });
+  it('sigue escribiendo sobre un número negativo', () => {
+    expect(run('12 neg 8', 10, 8)).toBe('-128');
+    expect(run('12 neg 9', 10, 8)).toBe('-12');
+    expect(run('12 neg <')).toBe('-1');
+  });
+  it('retroceso solo borra lo que se está escribiendo', () => {
+    expect(run('123 <')).toBe('12');
+    expect(run('100 add 23 = <')).toBe('123');
+  });
+  it('CE conserva la expresión y AC la descarta', () => {
+    expect(run('5 add 9 CE 2 =')).toBe('7');
+    expect(run('5 add 9 AC 2 =')).toBe('2');
+  });
+});
+
+describe('errores', () => {
+  it('se muestran y cualquier dígito los limpia', () => {
+    const failed = press('5 div 0 =', start());
+    expect(failed.error).toMatch(/dividir por cero/);
+    const after = press('7', failed);
+    expect(after.error).toBeNull();
+    expect(after.value).toBe(7n);
+  });
+  it('no dejan operar con un valor inválido', () => {
+    const failed = press('5 div 0 =', start());
+    expect(press('add', failed)).toBe(failed);
+  });
+});
+
+describe('base, ancho, bits y memoria', () => {
+  it('cambiar de base no altera el valor', () => {
+    const state = reduce(press('255', start()), { type: 'base', base: 16 });
+    expect(state.value).toBe(255n);
+  });
+  it('cambiar de ancho también ajusta los operandos pendientes', () => {
+    const wide = press('256 add 1', start());
+    const narrow = reduce(wide, { type: 'width', width: 8 });
+    expect(press('=', narrow).value).toBe(1n);
+  });
+  it('alternar un bit equivale a sumar o restar su peso', () => {
+    let state = reduce(start(), { type: 'bit', index: 63 });
+    expect(state.value).toBe(0x8000000000000000n);
+    state = reduce(state, { type: 'bit', index: 0 });
+    state = reduce(state, { type: 'bit', index: 63 });
+    expect(state.value).toBe(1n);
+  });
+  it('ignora bits fuera del ancho', () => {
+    const state = start(10, 8);
+    expect(reduce(state, { type: 'bit', index: 8 })).toBe(state);
+  });
+  it('un bit alternado tras un paréntesis sustituye al grupo', () => {
+    const state = reduce(press('( 2 add 3 )', start()), { type: 'bit', index: 1 });
+    const done = press('mul 2 =', state);
+    expect(done.value).toBe(14n);
+    expect(done.history[0]!.tokens).toEqual([
+      { type: 'number', value: 7n }, { type: 'operator', id: 'mul' }, { type: 'number', value: 2n },
+    ]);
+  });
+  it('la memoria acumula y conserva el signo entre anchos', () => {
+    let state = press('5 neg', start(10, 8));
+    state = reduce(state, { type: 'memory', op: 'store' });
+    state = reduce(press('AC 2', state), { type: 'memory', op: 'add' });
+    state = reduce(state, { type: 'width', width: 32 });
+    state = reduce(state, { type: 'memory', op: 'recall' });
+    expect(state.value).toBe(0xfffffffdn); // -3
+    expect(reduce(state, { type: 'memory', op: 'clear' }).memory).toBeNull();
+  });
+});
+
+describe('historial', () => {
+  it('guarda la expresión y permite recuperar el resultado', () => {
+    const state = press('2 add 3 = 9', start());
+    expect(state.history).toHaveLength(1);
+    expect(reduce(state, { type: 'recall', index: 0 }).value).toBe(5n);
+  });
+  it('no crece sin límite', () => {
+    const state = press('1 add 1 = '.repeat(HISTORY_LIMIT + 20), start());
+    expect(state.history).toHaveLength(HISTORY_LIMIT);
+  });
+});
+
+it('ninguna secuencia de teclas rompe el estado', () => {
+  const action: fc.Arbitrary<Action> = fc.oneof(
+    { weight: 6, arbitrary: fc.record({ type: fc.constant('digit' as const), digit: fc.nat(15) }) },
+    { weight: 6, arbitrary: fc.record({ type: fc.constant('operation' as const), id: fc.constantFrom(...operations.all().map((o) => o.id)) }) },
+    { weight: 6, arbitrary: fc.constantFrom<Action[]>({ type: 'open' }, { type: 'close' }, { type: 'equals' }, { type: 'backspace' }, { type: 'clearEntry' }) },
+    fc.record({ type: fc.constant('base' as const), base: fc.constantFrom<Base[]>(2, 8, 10, 16) }),
+    fc.record({ type: fc.constant('width' as const), width: fc.constantFrom<Width[]>(8, 16, 32, 64) }),
+    fc.record({ type: fc.constant('bit' as const), index: fc.nat(63) }),
+    fc.record({ type: fc.constant('memory' as const), op: fc.constantFrom('store' as const, 'recall' as const, 'add' as const, 'subtract' as const, 'clear' as const) }),
+  );
+  fc.assert(fc.property(fc.array(action, { maxLength: 60 }), (actions) => {
+    let state = initialState;
+    for (const a of actions) {
+      state = reduce(state, a);
+      expect(state.value >= 0n && state.value < 2n ** BigInt(state.width)).toBe(true);
+    }
+    // Siempre se puede terminar la cuenta y empezar otra.
+    expect(press('AC 2 add 3 =', { ...state, base: 10, width: 64 }).value).toBe(5n);
+  }), { numRuns: 500 });
+});

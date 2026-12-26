@@ -1,0 +1,40 @@
+{
+  "name": "astra-calculator",
+  "version": "0.1.0",
+  "description": "Calculadora modular multiplataforma",
+  "author": "jason-devcode",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.4.2",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "test:modularity": "node scripts/check-modularity.mjs",
+    "verify": "pnpm check && pnpm test && pnpm build && pnpm test:e2e && pnpm test:modularity",
+    "new:calculator": "node scripts/new-calculator.mjs",
+    "ctx": "node scripts/ctx.mjs",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@playwright/test": "1.66.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@tauri-apps/cli": "2.13.1",
+    "@types/node": "24.19.5",
+    "astro": "7.5.3",
+    "fast-check": "5.0.1",
+    "happy-dom": "21.0.4",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

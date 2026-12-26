@@ -1,0 +1,1 @@
+Antes de trabajar, ejecuta `pnpm ctx '#rules'` y `pnpm ctx '#map'`. Para lo demás, `pnpm ctx` lista las secciones; consulta solo las que necesites en vez de leer archivos enteros. Actualiza esos HTML en el mismo commit que el código.

@@ -1,0 +1,9 @@
+---
+import Icon from './Icon.astro';
+interface Props { title: string }
+---
+<header class="app-bar">
+  <button type="button" class="icon-button" popovertarget="nav" aria-label="Cambiar de calculadora"><Icon name="menu" /></button>
+  <h1>{Astro.props.title}</h1>
+  <slot />
+</header>

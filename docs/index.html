@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Astra Calculator · Contexto del proyecto</title>
+  <link rel="stylesheet" href="docs.css">
+</head>
+<body>
+<nav><a href="index.html">Inicio</a> · <a href="architecture.html">Arquitectura</a> · <a href="testing.html">Tests</a> · <a href="dependencies.html">Dependencias</a> · <a href="tasks.html">Tareas</a></nav>
+<main>
+<h1>Contexto del proyecto</h1>
+<section id="how-to-read" data-kind="guide">
+  <h2>Cómo leer esta documentación</h2>
+  <p>Cada <code>&lt;section&gt;</code> tiene un <code>id</code> estable y un <code>data-kind</code>. Consulta solo el nodo que necesites:</p>
+  <pre>pnpm ctx                                       # índice de todas las secciones
+pnpm ctx '#rules'                              # una sección
+pnpm ctx '[data-kind=task][data-status=todo]'  # trabajo pendiente
+pnpm ctx '[data-dep=astro]'                    # una dependencia</pre>
+  <p>Valores de <code>data-kind</code>: guide, rules, map, contract, module, task, deps.</p>
+</section>
+<section id="summary" data-kind="guide">
+  <h2>Qué es</h2>
+  <p>Una app Tauri que reúne varias calculadoras independientes, inspirada en la de Windows. Existe la de programador; las demás están en <a href="tasks.html">tareas</a>.</p>
+</section>
+<section id="rules" data-kind="rules">
+  <h2>Reglas</h2>
+  <ol>
+    <li id="rule-isolation">Una calculadora vive entera en <code>src/calculators/&lt;id&gt;/</code>: código, estilos, tests y <code>module.html</code>. Borrar la carpeta la elimina de la app.</li>
+    <li id="rule-imports">Una calculadora solo importa de <code>@/core</code>, <code>@/ui</code> y de sí misma. Nunca de otra calculadora, del shell ni de <code>@/render</code>: el dibujo llega inyectado en <code>services.graphics</code>.</li>
+    <li id="rule-no-names">Nada fuera de su carpeta nombra a una calculadora concreta.</li>
+    <li id="rule-tdd">Primero el test que falla. El valor esperado sale de una fuente independiente (literal conocido, operador nativo, propiedad matemática), nunca de repetir la implementación.</li>
+    <li id="rule-vanilla">TypeScript, Astro y Tailwind. Sin frameworks de interfaz. La interacción se declara con atributos <code>data-*</code> (<a href="architecture.html#ui">ui</a>).</li>
+    <li id="rule-styles">El estilo repetido va en una clase o un componente de <code>src/ui/</code>, no en listas de utilidades. Un solo color de acento.</li>
+    <li id="rule-ux">Mobile first, sin recargas y sin animaciones decorativas. Todo control mide al menos 24 px.</li>
+    <li id="rule-docs">Sin PRD ni ADR: la planificación y las decisiones viven en estos HTML y se actualizan en el mismo commit que el código.</li>
+    <li id="rule-deps">Las versiones se fijan exactas y se anotan en <a href="dependencies.html">dependencias</a>. Un test compara ambas listas.</li>
+  </ol>
+  <p>Las reglas de imports, nombres y dependencias las comprueba <code>tests/architecture.test.ts</code>.</p>
+</section>
+<section id="commands" data-kind="guide">
+  <h2>Comandos</h2>
+  <table>
+    <tr><td><code>pnpm dev</code></td><td>Desarrollo en el navegador</td></tr>
+    <tr><td><code>pnpm tauri dev</code></td><td>Desarrollo en ventana de escritorio (requiere <a href="dependencies.html#system">requisitos del sistema</a>)</td></tr>
+    <tr><td><code>pnpm verify</code></td><td>Todas las comprobaciones</td></tr>
+    <tr><td><code>pnpm new:calculator &lt;id&gt; "&lt;Título&gt;"</code></td><td>Crea una calculadora desde la plantilla</td></tr>
+  </table>
+</section>
+<section id="map" data-kind="map">
+  <h2>Mapa</h2>
+  <table>
+    <tr><td><code>src/core/</code></td><td>Contratos, registro y estado observable. Sin DOM.</td></tr>
+    <tr><td><code>src/ui/</code></td><td>Componentes Astro, tema y conexión declarativa (<code>hyper.ts</code>).</td></tr>
+    <tr><td><code>src/render/</code></td><td>Dibujo con WebGL o Canvas 2D.</td></tr>
+    <tr><td><code>src/shell/</code></td><td>Descubre, monta y desmonta calculadoras; crea los servicios.</td></tr>
+    <tr><td><code>src/calculators/*/</code></td><td>Una carpeta por calculadora, con su <code>module.html</code>.</td></tr>
+    <tr><td><code>src-tauri/</code></td><td>Contenedor nativo, sin lógica de cálculo.</td></tr>
+  </table>
+</section>
+</main>
+</body>
+</html>

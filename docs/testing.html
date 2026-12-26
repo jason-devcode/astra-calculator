@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Astra Calculator · Tests</title>
+  <link rel="stylesheet" href="docs.css">
+</head>
+<body>
+<nav><a href="index.html">Inicio</a> · <a href="architecture.html">Arquitectura</a> · <a href="testing.html">Tests</a> · <a href="dependencies.html">Dependencias</a> · <a href="tasks.html">Tareas</a></nav>
+<main>
+<h1>Tests</h1>
+<section id="test-types" data-kind="guide">
+  <h2>Qué comprueba cada tipo</h2>
+  <table>
+    <tr><th>Tipo</th><th>Dónde</th><th>Contra qué se compara</th></tr>
+    <tr><td>Unidad</td><td><code>*.test.ts</code> junto al código</td><td>Resultados escritos a mano</td></tr>
+    <tr><td>Validación y precisión</td><td><code>tests/operations.test.ts</code>, <code>word.test.ts</code> de cada módulo</td><td>Operadores enteros nativos, arrays tipados, propiedades matemáticas y valores de la calculadora de Windows</td></tr>
+    <tr><td>Robustez</td><td><code>tests/engine.test.ts</code> de cada módulo</td><td>Secuencias aleatorias de teclas no rompen el estado</td></tr>
+    <tr><td>Integración</td><td><code>*.e2e.ts</code></td><td>La app en Chrome, en tamaño de escritorio y de móvil</td></tr>
+    <tr><td>Dibujo</td><td><code>src/render/render.e2e.ts</code></td><td>Píxeles leídos de cada backend</td></tr>
+    <tr><td>Memoria</td><td><code>resources.test.ts</code> y <code>*.e2e.ts</code></td><td>Heap, nodos y listeners antes y después de ciclos largos</td></tr>
+    <tr><td>Rendimiento</td><td><code>resources.test.ts</code> y <code>*.e2e.ts</code></td><td>Presupuestos de tiempo por acción</td></tr>
+    <tr><td>Arquitectura</td><td><code>tests/architecture.test.ts</code></td><td>Reglas de imports, nombres y documentación</td></tr>
+    <tr><td>Modularidad</td><td><code>scripts/check-modularity.mjs</code></td><td>Compila y usa la app tras añadir y tras borrar cada calculadora</td></tr>
+  </table>
+</section>
+<section id="test-notes" data-kind="guide">
+  <h2>Notas</h2>
+  <ul>
+    <li>Los tests de navegador usan el Chrome del sistema (<code>channel: 'chrome'</code>).</li>
+    <li>Los de rendimiento pueden fallar si la máquina está saturada: repítelos solos con <code>pnpm test resources</code> antes de tocar el límite.</li>
+  </ul>
+</section>
+</main>
+</body>
+</html>

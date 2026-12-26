@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Astra Calculator · Arquitectura</title>
+  <link rel="stylesheet" href="docs.css">
+</head>
+<body>
+<nav><a href="index.html">Inicio</a> · <a href="architecture.html">Arquitectura</a> · <a href="testing.html">Tests</a> · <a href="dependencies.html">Dependencias</a> · <a href="tasks.html">Tareas</a></nav>
+<main>
+<h1>Arquitectura</h1>
+<section id="flow" data-kind="guide">
+  <h2>Flujo</h2>
+  <p>Al compilar, Astro genera el HTML completo de todas las calculadoras (el equivalente estático del SSR: no hay servidor en una app instalada). Al abrir, el shell descarga y monta solo la calculadora visible.</p>
+  <pre>clic o tecla → data-do → acción → reduce(estado) → presentador → atributos data-*</pre>
+</section>
+<section id="contract-calculator" data-kind="contract" data-source="src/core/contracts.ts">
+  <h2>Contrato de una calculadora</h2>
+  <table>
+    <tr><td><code>manifest.ts</code></td><td>Export default <code>CalculatorManifest</code>. El <code>id</code> es el nombre de la carpeta.</td></tr>
+    <tr><td><code>View.astro</code></td><td>HTML estático con atributos <code>data-*</code>.</td></tr>
+    <tr><td><code>client.ts</code></td><td>Export default <code>Mount</code>: <code>(root, services) =&gt; dispose</code>. <code>dispose</code> libera todo lo que creó.</td></tr>
+    <tr><td><code>module.html</code></td><td>Documentación del módulo.</td></tr>
+  </table>
+  <p>El shell encuentra estos archivos con <code>import.meta.glob</code>; no hay lista que editar.</p>
+</section>
+<section id="contract-services" data-kind="contract" data-source="src/core/contracts.ts">
+  <h2>Servicios inyectados</h2>
+  <ul>
+    <li><code>storage</code>: guarda preferencias, con espacio de nombres por calculadora. Lo leído es <code>unknown</code>: hay que validarlo.</li>
+    <li><code>graphics.scene(host, draw, prefer?)</code>: crea un canvas y llama a <code>draw(surface, ancho, alto)</code> al montar, al redimensionar y si cambia el backend.</li>
+  </ul>
+</section>
+<section id="render" data-kind="module" data-source="src/render/">
+  <h2>Dibujo</h2>
+  <p>Usa WebGL. Si no está disponible, o si se pierde el contexto en marcha, pasa a Canvas 2D y redibuja; quien dibuja no se entera. En <code>polyline</code>, un punto no finito corta el trazo.</p>
+  <p>El módulo se descarga solo al pedir una escena. Ninguna calculadora lo usa todavía: está previsto para la gráfica.</p>
+</section>
+<section id="ui" data-kind="module" data-source="src/ui/hyper.ts">
+  <h2>Interfaz declarativa</h2>
+  <table>
+    <tr><td><code>data-do="accion:arg"</code></td><td>Al pulsar, llama a <code>handlers.accion("arg")</code></td></tr>
+    <tr><td><code>data-key="Enter ="</code></td><td>Teclas físicas que pulsan el nodo</td></tr>
+    <tr><td><code>data-text</code>, <code>data-show</code>, <code>data-pressed</code>, <code>data-enabled</code></td><td>Reflejan un valor de la vista; las condiciones admiten <code>x</code> o <code>x=valor</code></td></tr>
+    <tr><td><code>data-set="x"</code></td><td>Escribe el valor en el atributo <code>data-x</code></td></tr>
+    <tr><td><code>data-each="lista"</code></td><td>Repite su <code>&lt;template&gt;</code> por elemento</td></tr>
+  </table>
+  <p>Componentes: <code>Key</code>, <code>Segmented</code>, <code>AppBar</code>, <code>Icon</code>. Clases: <code>key</code>, <code>text-button</code>, <code>icon-button</code>, <code>segmented</code>, <code>side-sheet</code>.</p>
+</section>
+<section id="patterns" data-kind="guide">
+  <h2>Patrones</h2>
+  <table>
+    <tr><td>Strategy + Registry</td><td>Cada función de cálculo es un objeto con la misma interfaz dentro de un <code>Registry</code>.</td></tr>
+    <tr><td>Command</td><td>Cada acción del usuario es un dato que procesa un reductor puro.</td></tr>
+    <tr><td>Observer</td><td><code>createStore</code> avisa a la vista cuando cambia el estado.</td></tr>
+    <tr><td>Factory + Adapter</td><td><code>createScene</code> elige backend; ambos cumplen <code>Surface</code>.</td></tr>
+    <tr><td>Inyección de dependencias</td><td>El shell entrega <code>Services</code> al montar.</td></tr>
+  </table>
+</section>
+<section id="add-calculator" data-kind="guide">
+  <h2>Añadir o quitar una calculadora</h2>
+  <p>Añadir: <code>pnpm new:calculator grafica "Gráfica"</code>. Quitar: borrar <code>src/calculators/&lt;id&gt;/</code>. El menú aparece solo cuando hay más de una.</p>
+</section>
+</main>
+</body>
+</html>

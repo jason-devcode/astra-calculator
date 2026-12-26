@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><title>Módulo · Programador</title></head>
+<body>
+<main>
+<h1>Módulo: Programador</h1>
+<section id="programmer-purpose" data-kind="module">
+  <h2>Propósito</h2>
+  <p>Aritmética entera en registros de 8, 16, 32 o 64 bits, con lectura simultánea en HEX, DEC, OCT y BIN.</p>
+</section>
+<section id="programmer-files" data-kind="map">
+  <h2>Archivos</h2>
+  <table>
+    <tr><td><code>contracts.ts</code></td><td>Tipos y contrato <code>Operation</code></td></tr>
+    <tr><td><code>word.ts</code></td><td>Complemento a dos, formato y lectura de números</td></tr>
+    <tr><td><code>operations/</code></td><td>Funciones de la calculadora</td></tr>
+    <tr><td><code>evaluate.ts</code></td><td>Precedencia y paréntesis (shunting-yard)</td></tr>
+    <tr><td><code>engine.ts</code></td><td>Estado y acciones, puro</td></tr>
+    <tr><td><code>view-model.ts</code></td><td>Estado → datos para la vista</td></tr>
+    <tr><td><code>client.ts</code></td><td>Conecta todo con el DOM</td></tr>
+  </table>
+</section>
+<section id="programmer-add-function" data-kind="contract">
+  <h2>Añadir una función</h2>
+  <p>Un objeto en una lista de <code>operations/</code>. Su tecla aparece sola en la bandeja y el resultado se ajusta solo al ancho.</p>
+  <pre>{ id: 'popcount', label: 'Pop', name: 'Contar unos', arity: 1,
+  apply: (a) =&gt; BigInt(a.toString(2).replaceAll('0', '').length) }</pre>
+</section>
+<section id="programmer-behavior" data-kind="rules">
+  <h2>Comportamiento</h2>
+  <ul>
+    <li>El valor es un patrón de bits sin signo; solo DEC lo lee con signo.</li>
+    <li>Precedencia, de mayor a menor: <code>× ÷ Mod Lsh Rsh RshL</code>, <code>+ −</code>, <code>And Nand Nor</code>, <code>Or Xor</code>. A igualdad, de izquierda a derecha.</li>
+    <li>Al desbordar se descartan los bits altos, como en un registro.</li>
+    <li>División y resto truncan hacia cero.</li>
+    <li>Desplazar el ancho completo o más vacía el registro (o lo llena de signo con <code>Rsh</code>). Un desplazamiento negativo es un error.</li>
+    <li><code>RoL RoR RcL RcR</code> rotan un bit; las dos últimas pasan por el acarreo.</li>
+    <li>Al ensanchar se extiende el signo; al estrechar se trunca. También afecta a los operandos pendientes.</li>
+    <li><code>=</code> repetido vuelve a aplicar la última operación.</li>
+    <li>Se guardan base y ancho. Memoria e historial (50 entradas) duran lo que la sesión.</li>
+  </ul>
+</section>
+<section id="programmer-keys" data-kind="guide">
+  <h2>Teclado físico</h2>
+  <p>Dígitos, <code>+ - * / %</code>, <code>&amp; | ^ ~</code>, <code>&lt; &gt;</code> (desplazar), <code>( )</code>, Intro o <code>=</code>, Retroceso, Supr (CE), Escape (C), F9 (±), Ctrl+C y Ctrl+V.</p>
+</section>
+</main>
+</body>
+</html>

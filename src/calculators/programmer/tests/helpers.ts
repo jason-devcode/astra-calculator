@@ -1,0 +1,31 @@
+import type { Base, Width } from '../contracts';
+import { initialState, reduce, type State } from '../engine';
+import { format } from '../word';
+
+/**
+ * Pulsa teclas escritas como texto: "FF and F =".
+ * Los dígitos van juntos; el resto son ids de operación o ( ) = C CE < (retroceso).
+ */
+export function press(keys: string, from: State): State {
+  return keys.split(/\s+/).filter(Boolean).reduce((state, key) => {
+    switch (key) {
+      case '=': return reduce(state, { type: 'equals' });
+      case '(': return reduce(state, { type: 'open' });
+      case ')': return reduce(state, { type: 'close' });
+      case '<': return reduce(state, { type: 'backspace' });
+      case 'AC': return reduce(state, { type: 'clear' });
+      case 'CE': return reduce(state, { type: 'clearEntry' });
+    }
+    if (/^[0-9A-F]+$/.test(key)) {
+      return [...key].reduce((s, d) => reduce(s, { type: 'digit', digit: parseInt(d, 16) }), state);
+    }
+    return reduce(state, { type: 'operation', id: key });
+  }, from);
+}
+
+export const start = (base: Base = 10, width: Width = 64): State => ({ ...initialState, base, width });
+
+export const run = (keys: string, base: Base = 10, width: Width = 64): string => {
+  const state = press(keys, start(base, width));
+  return state.error ?? format(state.value, base, width);
+};

@@ -1,0 +1,13 @@
+import { defineConfig, devices } from '@playwright/test';
+
+export default defineConfig({
+  testDir: '.',
+  testMatch: ['src/**/*.e2e.ts', 'tests/**/*.e2e.ts'],
+  fullyParallel: true,
+  use: { baseURL: 'http://localhost:4321', channel: 'chrome' }, // el Chrome del sistema: sin descargas
+  projects: [
+    { name: 'escritorio', use: { ...devices['Desktop Chrome'] } },
+    { name: 'movil', use: { ...devices['Pixel 7'] } },
+  ],
+  webServer: { command: 'pnpm dev --ignore-lock' /* siempre en primer plano */, url: 'http://localhost:4321', reuseExistingServer: true },
+});

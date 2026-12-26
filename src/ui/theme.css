@@ -1,0 +1,114 @@
+@import 'tailwindcss';
+
+/* Roles de color de Material 3. Un solo acento (luz de estrella); lo demás es neutro. */
+:root {
+  color-scheme: light dark;
+  --surface: #f8f9fc;
+  --container: #eceef3;
+  --container-high: #dee1e8;
+  --on-surface: #191c21;
+  --on-variant: #525761;
+  --outline: #c3c7cf;
+  --primary: #7a5900;
+  --on-primary: #ffffff;
+  --error: #ba1a1a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #0f1217;
+    --container: #1b1f25;
+    --container-high: #292e36;
+    --on-surface: #e2e4ea;
+    --on-variant: #a6abb5;
+    --outline: #3d424b;
+    --primary: #f5c04f;
+    --on-primary: #3a2a00;
+    --error: #ffb4ab;
+  }
+}
+@theme inline {
+  --color-surface: var(--surface);
+  --color-container: var(--container);
+  --color-container-high: var(--container-high);
+  --color-on-surface: var(--on-surface);
+  --color-on-variant: var(--on-variant);
+  --color-outline: var(--outline);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-error: var(--error);
+  --font-sans: Roboto, system-ui, sans-serif;
+  --font-mono: 'Roboto Mono', ui-monospace, 'DejaVu Sans Mono', monospace;
+}
+
+@layer base {
+  html, body { @apply h-full overflow-hidden bg-surface text-on-surface; }
+  body { @apply select-none; -webkit-tap-highlight-color: transparent; }
+  button { touch-action: manipulation; }
+  :focus-visible { @apply outline-2 -outline-offset-2 outline-primary; }
+  [hidden] { display: none !important; }
+}
+
+@layer components {
+  /* Tecla. Variantes: key-digit, key-primary. */
+  .key {
+    @apply grid min-h-0 min-w-0 place-items-center rounded-xl bg-container text-base;
+    &:hover { background: color-mix(in srgb, var(--on-surface) 8%, var(--container)); }
+    &:active { background: color-mix(in srgb, var(--on-surface) 18%, var(--container)); }
+    &:disabled { @apply bg-transparent opacity-35; }
+  }
+  .key-digit {
+    @apply bg-container-high text-xl font-medium;
+    &:hover { background: color-mix(in srgb, var(--on-surface) 8%, var(--container-high)); }
+    &:active { background: color-mix(in srgb, var(--on-surface) 18%, var(--container-high)); }
+  }
+  .key-primary {
+    @apply bg-primary text-2xl text-on-primary;
+    &:hover { background: color-mix(in srgb, var(--on-primary) 8%, var(--primary)); }
+    &:active { background: color-mix(in srgb, var(--on-primary) 18%, var(--primary)); }
+  }
+
+  /* Botón de texto y de icono. */
+  .text-button {
+    @apply grid h-9 place-items-center rounded-full px-2 text-sm font-medium text-on-variant;
+    &:hover { @apply bg-container; }
+    &:active { @apply bg-container-high; }
+    &:disabled { @apply bg-transparent opacity-35; }
+  }
+  .icon-button {
+    @apply grid size-12 shrink-0 place-items-center rounded-full text-on-variant;
+    &:hover { @apply bg-container; }
+    &:active { @apply bg-container-high; }
+  }
+
+  /* Selector segmentado. */
+  .segmented {
+    @apply flex h-10 rounded-full bg-container p-1;
+    > button {
+      @apply min-w-10 flex-1 rounded-full px-2 text-sm font-medium text-on-variant;
+      &[aria-pressed='true'] { @apply bg-container-high text-primary; }
+    }
+  }
+
+  .app-bar { @apply flex h-12 shrink-0 items-center gap-1 pl-2; }
+  .app-bar h1 { @apply flex-1 pl-2 text-lg font-medium; }
+
+  /* Hoja lateral: emergente en móvil, columna fija si el padre lo decide. */
+  .side-sheet {
+    @apply fixed inset-y-0 m-0 h-full max-h-none w-80 max-w-[85vw] flex-col bg-container text-on-surface;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    &:popover-open { display: flex; }
+    &::backdrop { background: rgb(0 0 0 / 0.45); }
+  }
+  .side-sheet-start { @apply left-0 right-auto; }
+  .side-sheet-end { @apply left-auto right-0; }
+
+  .nav-item {
+    @apply mx-3 flex h-12 items-center rounded-full px-4 font-medium;
+    &:hover { @apply bg-container-high; }
+    &[aria-current='page'] { @apply bg-container-high text-primary; }
+  }
+
+  /* Con una sola calculadora no hay a dónde navegar. */
+  [data-single] [popovertarget='nav'] { display: none; }
+  .scene-canvas { @apply block size-full; }
+}

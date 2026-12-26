@@ -1,0 +1,24 @@
+---
+import '@/ui/theme.css';
+import { calculators } from '@/shell/catalog';
+---
+<!doctype html>
+<html lang="es" data-single={calculators.length === 1 ? '' : undefined}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Calculadora modular multiplataforma" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <title>Astra Calculator</title>
+  </head>
+  <body>
+    {calculators.map(({ id, View }, i) => (
+      <main class="h-full" data-calculator={id} hidden={i > 0}><View /></main>
+    ))}
+    <nav id="nav" popover class="side-sheet side-sheet-start" aria-label="Calculadoras">
+      <p class="px-7 py-4 text-lg font-medium">Astra Calculator</p>
+      {calculators.map(({ id, title }) => <a class="nav-item" href={`#${id}`}>{title}</a>)}
+    </nav>
+    <script>import '@/shell/main';</script>
+  </body>
+</html>

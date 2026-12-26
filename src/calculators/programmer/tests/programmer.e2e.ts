@@ -1,0 +1,157 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const value = (page: Page) => page.locator('.prog-value');
+const row = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}`) });
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/#programmer');
+  await expect(row(page, 'DEC')).toHaveAttribute('aria-pressed', 'true'); // montada
+});
+
+test('calcula pulsando teclas y muestra las cuatro bases', async ({ page }) => {
+  await row(page, 'HEX').click();
+  for (const key of ['F', 'F', '1', '2', '3', '4', '5', 'A']) await page.getByRole('button', { name: key, exact: true }).click();
+  await expect(value(page)).toHaveText('FF12 345A');
+  await expect(row(page, 'DEC')).toContainText('4.279.383.130');
+  await expect(row(page, 'OCT')).toContainText('37 704 432 132');
+  await expect(row(page, 'BIN')).toContainText('1111 1111 0001 0010 0011 0100 0101 1010');
+});
+
+test('se maneja entera con el teclado físico', async ({ page }) => {
+  await page.keyboard.type('(2+3)*4');
+  await page.keyboard.press('Enter');
+  await expect(value(page)).toHaveText('20');
+  await page.keyboard.type('<4');
+  await page.keyboard.press('Enter');
+  await expect(value(page)).toHaveText('320');
+  await page.keyboard.press('Escape');
+  await expect(value(page)).toHaveText('0');
+});
+
+test('Enter calcula aunque antes se haya pulsado una tecla con el ratón', async ({ page }) => {
+  await page.getByRole('button', { name: '7', exact: true }).click();
+  await page.getByRole('button', { name: 'Sumar', exact: true }).click();
+  await page.getByRole('button', { name: '5', exact: true }).click();
+  await page.keyboard.press('Enter');
+  await expect(value(page)).toHaveText('12');
+});
+
+test('deshabilita los dígitos que no existen en la base', async ({ page }) => {
+  await row(page, 'OCT').click();
+  await expect(page.getByRole('button', { name: '8', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '7', exact: true })).toBeEnabled();
+});
+
+test('el panel de bits edita el valor y respeta el ancho', async ({ page }) => {
+  await page.getByRole('button', { name: 'BYTE, 8 bits' }).click();
+  await page.getByRole('button', { name: 'Bits', exact: true }).click();
+  await page.getByRole('button', { name: 'Bit 7', exact: true }).click();
+  await expect(value(page)).toHaveText('-128');
+  await expect(page.getByRole('button', { name: 'Bit 8', exact: true })).toBeDisabled();
+});
+
+test('explica el error y se recupera', async ({ page }) => {
+  await page.keyboard.type('5/0=');
+  await expect(page.getByRole('alert')).toHaveText('No se puede dividir por cero');
+  await page.keyboard.type('8');
+  await expect(page.getByRole('alert')).toBeHidden();
+  await expect(value(page)).toHaveText('8');
+});
+
+test('el historial recupera un resultado', async ({ page, isMobile }) => {
+  await page.keyboard.type('6*7=');
+  await page.keyboard.press('Escape');
+  if (isMobile) await page.getByRole('button', { name: 'Historial' }).click();
+  await page.getByRole('button', { name: '6 × 7 = 42' }).click();
+  await expect(value(page)).toHaveText('42');
+  if (isMobile) await expect(page.locator('#programmer-history')).toBeHidden();
+});
+
+test('recuerda base y ancho al volver a abrir', async ({ page }) => {
+  await row(page, 'HEX').click();
+  await page.getByRole('button', { name: 'WORD, 16 bits', exact: true }).click();
+  await page.reload();
+  await expect(row(page, 'HEX')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'WORD, 16 bits', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('copia el valor y pega números', async ({ page }) => {
+  const result = await page.evaluate(() => {
+    const paste = new DataTransfer();
+    paste.setData('text/plain', '1.234');
+    document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: paste }));
+    const copy = new DataTransfer();
+    document.dispatchEvent(new ClipboardEvent('copy', { clipboardData: copy, cancelable: true }));
+    return copy.getData('text/plain');
+  });
+  expect(result).toBe('1234');
+});
+
+// El peor caso visual: 64 bits a 1 en cada tamaño soportado.
+for (const [width, height] of [[320, 568], [360, 640], [412, 915], [740, 360], [768, 1024], [1280, 800]] as const) {
+  test(`cabe sin desbordar en ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.keyboard.type('0-1=');
+    await row(page, 'BIN').click();
+    for (const tab of ['Teclado', 'Bits']) {
+      await page.getByRole('button', { name: tab, exact: true }).click();
+      const problems = await page.evaluate(() => {
+        const out: string[] = [];
+        for (const el of document.querySelectorAll<HTMLElement>('main button')) {
+          const r = el.getBoundingClientRect();
+          if (r.width === 0) continue; // oculto
+          const name = el.getAttribute('aria-label') ?? el.textContent;
+          if (r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5 || r.left < -0.5) out.push(`${name} fuera`);
+          if (r.width < 24 || r.height < 24) out.push(`${name} mide ${r.width.toFixed()}×${r.height.toFixed()}`);
+          if (el.scrollWidth > el.clientWidth + 1) out.push(`${name} recorta su texto`);
+        }
+        const shown = document.querySelector<HTMLElement>('.prog-value')!;
+        if (shown.scrollHeight > shown.clientHeight + 1) out.push('valor recortado');
+        return out;
+      });
+      expect(problems).toEqual([]);
+    }
+  });
+}
+
+test('montar y desmontar no deja listeners ni nodos', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium');
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Performance.enable');
+  const measure = async () => {
+    await cdp.send('HeapProfiler.collectGarbage');
+    const { metrics } = await cdp.send('Performance.getMetrics');
+    const get = (name: string) => metrics.find((m) => m.name === name)!.value;
+    return { listeners: get('JSEventListeners'), nodes: get('Nodes'), heap: get('JSHeapUsedSize') };
+  };
+  const cycle = (times: number) => page.evaluate(async (n) => {
+    const { default: mount } = await import(/* @vite-ignore */ '/src/calculators/programmer/client.ts' as string);
+    const root = document.querySelector('main')!;
+    const services = { storage: { get: () => null, set() {} } };
+    for (let i = 0; i < n; i++) mount(root, services)();
+  }, times);
+  await cycle(20);
+  const before = await measure();
+  await cycle(200);
+  const after = await measure();
+  expect(after.listeners).toBe(before.listeners);
+  expect(after.nodes - before.nodes).toBeLessThan(50);
+  expect(after.heap - before.heap).toBeLessThan(1_000_000);
+});
+
+test('cada pulsación se procesa muy por debajo de un fotograma', async ({ page }) => {
+  const p95 = await page.evaluate(() => {
+    const key = document.querySelector<HTMLElement>('[data-do="digit:1"]')!;
+    const clear = document.querySelector<HTMLElement>('[data-do="do:clear"]')!;
+    const times: number[] = [];
+    for (let i = 0; i < 300; i++) {
+      if (i % 15 === 0) clear.click();
+      const t = performance.now();
+      key.click();
+      void document.body.offsetHeight; // incluye el recálculo de estilos y layout
+      times.push(performance.now() - t);
+    }
+    return times.sort((a, b) => a - b)[285]!;
+  });
+  expect(p95).toBeLessThan(8);
+});

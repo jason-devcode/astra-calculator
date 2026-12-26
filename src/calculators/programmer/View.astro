@@ -1,0 +1,104 @@
+---
+import AppBar from '@/ui/AppBar.astro';
+import Icon from '@/ui/Icon.astro';
+import Key from '@/ui/Key.astro';
+import Segmented from '@/ui/Segmented.astro';
+import { operations } from './operations';
+import './style.css';
+
+const bases = [['HEX', 16, 'hex'], ['DEC', 10, 'dec'], ['OCT', 8, 'oct'], ['BIN', 2, 'bin']] as const;
+const widths = [
+  { value: 64, text: '64', hint: 'QWORD, 64 bits' }, { value: 32, text: '32', hint: 'DWORD, 32 bits' },
+  { value: 16, text: '16', hint: 'WORD, 16 bits' }, { value: 8, text: '8', hint: 'BYTE, 8 bits' },
+];
+const memory = [
+  ['clear', 'MC', 'Borrar memoria'], ['recall', 'MR', 'Usar memoria'], ['add', 'M+', 'Sumar a la memoria'],
+  ['subtract', 'M−', 'Restar de la memoria'], ['store', 'MS', 'Guardar en memoria'],
+] as const;
+const tray = operations.all().filter((op) => op.place !== 'pad');
+const op = (id: string) => operations.get(id);
+// Filas centrales: dos letras, tres dígitos y un operador.
+const rows = [[10, 11, 7, 8, 9, 'mul'], [12, 13, 4, 5, 6, 'sub'], [14, 15, 1, 2, 3, 'add']] as const;
+const hex = (n: number) => n.toString(16).toUpperCase();
+const nibbles = Array.from({ length: 16 }, (_, i) => 15 - i);
+---
+<div class="prog">
+  <div class="prog-read">
+    <AppBar title="Programador">
+      <button type="button" class="icon-button prog-history-button" popovertarget="programmer-history" aria-label="Historial"><Icon name="history" /></button>
+    </AppBar>
+    <div class="prog-display">
+      <p class="prog-expression" data-text="expression"></p>
+      <output class="prog-value" data-text="value" data-set="size" data-show="error=false">0</output>
+      <p class="prog-error" role="alert" data-text="value" data-show="error" hidden></p>
+    </div>
+    <div class="prog-bases" role="group" aria-label="Base numérica">
+      {bases.map(([label, base, key]) => (
+        <button type="button" data-do={`base:${base}`} data-pressed={`base=${base}`}>
+          <span>{label}</span><span class="prog-number" data-text={key}>0</span>
+        </button>
+      ))}
+    </div>
+  </div>
+
+  <div class="prog-work">
+    <div class="prog-controls">
+      <Segmented label="Modo de entrada" name="tab" options={[{ value: 'pad', text: 'Teclado' }, { value: 'bits', text: 'Bits' }]} />
+      <Segmented label="Tamaño de palabra" name="width" options={widths} />
+    </div>
+    <div class="prog-memory">
+      {memory.map(([action, text, name]) => (
+        <button type="button" class="text-button" data-do={`memory:${action}`} aria-label={name} title={name}
+          data-enabled={action === 'clear' || action === 'recall' ? 'memory' : undefined}>{text}</button>
+      ))}
+    </div>
+
+    <div class="prog-pad" data-show="tab=pad">
+      <div class="prog-tray" role="group" aria-label="Funciones">
+        {tray.map((o) => <Key do={`op:${o.id}`} name={o.name} keys={o.keys}>{o.label}</Key>)}
+      </div>
+      <div class="prog-keys">
+        <Key do="do:open" name="Abrir paréntesis" keys={['(']}>(</Key>
+        <Key do="do:close" name="Cerrar paréntesis" keys={[')']}>)</Key>
+        <Key do="do:clearEntry" name="Borrar entrada" keys={['Delete']}>CE</Key>
+        <Key do="do:clear" name="Borrar todo" keys={['Escape']}>C</Key>
+        <Key do="do:backspace" name="Borrar último dígito" keys={['Backspace']}><Icon name="backspace" /></Key>
+        <Key do="op:div" name={op('div').name} keys={op('div').keys}>{op('div').label}</Key>
+        {rows.flat().map((k) => typeof k === 'number'
+          ? <Key do={`digit:${k}`} enabled={`d${k}`} kind="digit" keys={k > 9 ? [hex(k), hex(k).toLowerCase()] : [hex(k)]}>{hex(k)}</Key>
+          : <Key do={`op:${k}`} name={op(k).name} keys={op(k).keys}>{op(k).label}</Key>)}
+        <Key do="op:neg" name={op('neg').name} keys={op('neg').keys} class="col-span-2">{op('neg').label}</Key>
+        <Key do="digit:0" kind="digit" keys={['0']} class="col-span-2">0</Key>
+        <Key do="do:equals" name="Calcular" kind="primary" keys={['=', 'Enter']} class="col-span-2">=</Key>
+      </div>
+    </div>
+
+    <div class="prog-bits" data-show="tab=bits" role="group" aria-label="Bits" hidden>
+      {nibbles.map((n) => (
+        <div class="prog-nibble">
+          {[3, 2, 1, 0].map((i) => {
+            const bit = n * 4 + i;
+            return <button type="button" data-do={`bit:${bit}`} data-text={`b${bit}`} data-pressed={`b${bit}`} data-enabled={`w${bit}`} aria-label={`Bit ${bit}`}>0</button>;
+          })}
+          <small aria-hidden="true">{n * 4}</small>
+        </div>
+      ))}
+    </div>
+  </div>
+
+  <aside id="programmer-history" popover class="side-sheet side-sheet-end prog-history" aria-label="Historial">
+    <div class="app-bar">
+      <h2 class="flex-1 pl-2 font-medium">Historial</h2>
+      <button type="button" class="icon-button" data-do="do:clearHistory" data-show="hasHistory" aria-label="Borrar historial" hidden><Icon name="delete" /></button>
+      <button type="button" class="icon-button prog-history-button" popovertarget="programmer-history" aria-label="Cerrar"><Icon name="close" /></button>
+    </div>
+    <p class="px-4 text-on-variant" data-show="hasHistory=false">Aquí aparecerán tus cálculos.</p>
+    <div class="prog-history-list" data-each="history">
+      <template>
+        <button type="button" data-set="do" popovertarget="programmer-history" popovertargetaction="hide">
+          <span data-text="text"></span><strong data-text="result"></strong>
+        </button>
+      </template>
+    </div>
+  </aside>
+</div>
