@@ -27,6 +27,8 @@ export function createPresenter(i18n: Pick<I18n, 'lang' | 't'>, titleOf: (id: st
     about: [calculation && titleOf(calculation.calculator), calculation?.detail, date.format(at)].filter(Boolean).join(' · '),
     edit: `note:${id}`,
     remove: `remove:${id}`,
+    reopen: `reopen:${id}`,
+    canReopen: calculation?.data !== undefined && titleOf(calculation.calculator) !== '',
   });
 
   return (state, list) => {

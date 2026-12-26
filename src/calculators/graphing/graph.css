@@ -17,7 +17,7 @@
 .graph-tick-y { translate: -100% -50%; }
 .graph-axis-x { translate: -50% 0; }
 .graph-labels > .graph-name { font-size: 15px; font-weight: 500; color: var(--on-surface); }
-.graph-reading { position: absolute; left: 8px; top: 8px; max-width: calc(100% - 164px); padding: 6px 10px; border-radius: var(--corner); background: var(--container); pointer-events: none; white-space: pre-wrap; font-variant-numeric: tabular-nums; }
+.graph-reading { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 72px); padding: 6px 10px; border-radius: var(--corner); background: var(--container); pointer-events: none; white-space: pre-wrap; font-variant-numeric: tabular-nums; }
 .graph-buttons { position: absolute; right: 8px; display: grid; grid-auto-rows: 44px; grid-auto-columns: 44px; gap: 4px; }
 .graph-modes { top: 8px; grid-auto-flow: column; }
 .graph-zoom { bottom: 8px; }

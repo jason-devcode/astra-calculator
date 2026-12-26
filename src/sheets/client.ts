@@ -8,12 +8,14 @@ interface Options {
   readonly storage: KeyValueStore;
   readonly i18n: I18n;
   titleOf(calculator: string): string;
+  /** Vuelve a la calculadora con lo que guardó. */
+  open(calculator: string, data: unknown): void;
 }
 
 const TOAST_MS = 4000;
 
 /** Conecta el panel de hojas. `add` guarda una cuenta en la hoja abierta sin interrumpir a quien calcula. */
-export function mountSheets(root: HTMLElement, { storage, i18n, titleOf }: Options): { add(calculator: string, calculation: Calculation): void; dispose: Dispose } {
+export function mountSheets(root: HTMLElement, { storage, i18n, titleOf, open: reopen }: Options): { add(calculator: string, calculation: Calculation): void; dispose: Dispose } {
   const panel = root.querySelector<HTMLElement>('#sheets')!;
   const toast = root.querySelector<HTMLElement>('.toast')!;
   const store = createStore<State, Action>(codec.decode(storage.get('sheets')) ?? initialState, reduce);
@@ -54,6 +56,11 @@ export function mountSheets(root: HTMLElement, { storage, i18n, titleOf }: Optio
     },
     title: (_, text) => store.dispatch({ type: 'title', text }),
     note: (id, text) => store.dispatch({ type: 'note', id: Number(id), text }),
+    reopen(id) {
+      const calculation = opened(store.state).entries.find((entry) => entry.id === Number(id))?.calculation;
+      panel.hidePopover();
+      if (calculation) reopen(calculation.calculator, calculation.data);
+    },
     remove: (id) => store.dispatch({ type: 'remove', id: Number(id) }),
     removeSheet: () => store.dispatch({ type: 'removeSheet' }),
     undo: () => store.dispatch({ type: 'undo' }),
@@ -86,8 +93,8 @@ export function mountSheets(root: HTMLElement, { storage, i18n, titleOf }: Optio
 
   return {
     add(calculator, calculation) {
-      const { expression, result, detail } = calculation;
-      store.dispatch({ type: 'add', at: Date.now(), calculation: { calculator, expression, result, ...(detail && { detail }) } });
+      const { expression, result, detail, data } = calculation;
+      store.dispatch({ type: 'add', at: Date.now(), calculation: { calculator, expression, result, ...(detail && { detail }), ...(data !== undefined && { data }) } });
       hideToast();
       toast.showPopover();
       timer = window.setTimeout(hideToast, TOAST_MS);

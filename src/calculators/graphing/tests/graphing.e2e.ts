@@ -477,6 +477,46 @@ test.describe('ajustes', () => {
   });
 });
 
+test('la gráfica entera se guarda en una hoja y se vuelve a abrir desde cualquier calculadora', async ({ page }) => {
+  await field(page, 0).fill('a x');
+  await row(page, 0).getByRole('button', { name: 'Crear a' }).click();
+  await row(page, 1).getByRole('slider').fill('3');
+  await page.getByRole('button', { name: 'Acercar' }).click();
+  const ticks = await page.locator('.graph-tick-x').allTextContents();
+  await page.getByRole('button', { name: 'Guardar la gráfica en la hoja' }).click();
+  await page.getByRole('button', { name: 'Añadir nota' }).click();
+  await page.keyboard.type('rectas por el origen');
+  await expect(page.locator('.sheets-calculation span')).toHaveText('f(x) = a x\na = 3');
+  await page.locator('#sheets').getByRole('button', { name: 'Cerrar' }).click();
+
+  // Cambiada y sin guardar: pregunta, y al cancelar no toca nada.
+  await row(page, 1).getByRole('slider').fill('1');
+  const reopen = async () => {
+    await page.locator('main:visible').getByRole('button', { name: 'Abrir las hojas' }).last().click();
+    await page.locator('#sheets').getByRole('button', { name: 'Abrir', exact: true }).click();
+  };
+  const dialog = page.getByRole('dialog', { name: '¿Abrir la gráfica guardada?' });
+  await reopen();
+  await dialog.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(field(page, 1)).toHaveValue('a = 1');
+  await reopen();
+  await dialog.getByRole('button', { name: 'Abrir' }).click();
+  await expect(field(page, 1)).toHaveValue('a = 3');
+  await expect.poll(() => page.locator('.graph-tick-x').allTextContents()).toEqual(ticks);
+
+  // Desde el menú, estando en otra calculadora.
+  const other = await page.locator('#nav a').evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).hash).find((hash) => hash !== '#graphing'));
+  test.skip(!other, 'no hay otra calculadora');
+  await page.goto(`/${other}`);
+  await expect(page.locator(`[data-calculator="${other!.slice(1)}"]`)).toHaveAttribute('data-mounted');
+  await page.getByRole('button', { name: 'Cambiar de calculadora' }).click();
+  await page.getByRole('button', { name: 'Hojas y notas' }).click();
+  await page.locator('#sheets').getByRole('button', { name: 'Abrir', exact: true }).click();
+  await expect(page.locator('[data-calculator=graphing]')).toHaveAttribute('data-mounted');
+  await expect(dialog).toBeHidden(); // es la misma que ya había: nada que perder
+  await expect(field(page, 1)).toHaveValue('a = 3');
+});
+
 test('sin WebGL dibuja igual', async ({ page }) => {
   await field(page, 0).fill('x');
   await page.locator('[data-calculator=graphing] canvas').evaluate((canvas: HTMLCanvasElement) => canvas.getContext('webgl')!.getExtension('WEBGL_lose_context')!.loseContext());

@@ -79,7 +79,7 @@ export function describeSpecial(state: State, { kind, x, y, other }: Special, wo
 
 export function present(state: State, { t }: Words): View {
   const view: Record<string, unknown> = {
-    ...state.settings, canAdd: blankRow(state) >= 0,
+    ...state.settings, canAdd: blankRow(state) >= 0, hasRows: state.slots.some((slot) => slot?.text.trim()),
     badUnitX: readUnit(state.settings.unitX) === null, badUnitY: readUnit(state.settings.unitY) === null,
   };
   itemsOf(state).forEach((item, i) => {

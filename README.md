@@ -67,7 +67,7 @@ Logic gates, shifts, rotations (also through carry), parentheses with precedence
 
 ### Graphing
 
-Works the way GeoGebra's graphing calculator does. Type `x^2 - 3`, `g(x) = f(x) + 1`, `x² + y² = 9` or `(1, 2)`; write `a = 2` to get a slider. You write inside the formula itself: tap any part to place the cursor, or drag to select. Drag to move, pinch or scroll to zoom, and tap a curve to read it. Settings cover axis ranges, names and units, curve thickness and what is shown.
+Works the way GeoGebra's graphing calculator does. Type `x^2 - 3`, `g(x) = f(x) + 1`, `x² + y² = 9` or `(1, 2)`; write `a = 2` to get a slider with its own limits and step, or press play to animate it. You write inside the formula itself: tap any part to place the cursor, or drag to select. Drag to move, pinch or scroll to zoom, and tap a curve to read it. Settings cover axis ranges, names and units, curve thickness and what is shown. Save the whole graph to a sheet with your notes and open it again later.
 
 ### Scientific
 

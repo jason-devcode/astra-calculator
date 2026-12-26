@@ -10,6 +10,7 @@ import { blankRow, initialState, reduce, type Action, type State } from './engin
 import { bindGestures } from './gestures';
 import { caretAt, draw, indexAt } from './math';
 import { createPainter } from './painter';
+import { decodeScene, encodeScene } from './scene';
 import { readNumber, type TextSetting, type Toggle } from './settings';
 import { advance, sliderFor, snap, withLimit, type Run, type Slider } from './slider';
 import type { Special } from './special';
@@ -265,6 +266,30 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
   const rowText = (index: number): string =>
     [present(store.state, i18n)[`name${index}`], store.state.slots[index]!.text.trim()].filter(Boolean).join(' ');
 
+  /** Lo último guardado o abierto: si no ha cambiado nada, sustituirlo no pierde trabajo. */
+  let kept = '';
+  const fingerprint = (): string => JSON.stringify(encodeScene(store.state));
+
+  function saveScene(): void {
+    const rows = store.state.slots.flatMap((slot, i) => (slot?.text.trim() ? [rowText(i)] : []));
+    sheets.add({ expression: rows.join('\n'), result: '', data: encodeScene(store.state) });
+    kept = fingerprint();
+  }
+
+  async function openScene(data: unknown): Promise<void> {
+    const scene = decodeScene(data);
+    if (!scene) return;
+    const unsavedWork = store.state.slots.some((slot) => slot?.text.trim()) && ![kept, JSON.stringify(encodeScene(scene))].includes(fingerprint());
+    if (unsavedWork && !await confirm(root.querySelector<HTMLDialogElement>('#graph-confirm-open')!, i18n.t('scene.body'))) return;
+    playing.clear();
+    openLimits.clear();
+    all = true; // que se vea lo que trae
+    select(null);
+    send({ type: 'open', scene });
+    save();
+    kept = fingerprint();
+  }
+
   const move = (dx: number, dy: number): void => send({ type: 'window', window: pan(store.state.window, dx, dy) });
   const scale = (factor: number, px = host.clientWidth / 2, py = host.clientHeight / 2): void =>
     send({ type: 'window', window: zoom(store.state.window, size(), px, py, factor) });
@@ -368,6 +393,7 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
       send({ type: 'name', name: `unit${axis}`, text: unit === '1' ? '' : unit });
     },
     defaults: () => send({ type: 'defaults' }),
+    save: saveScene,
     full: () => setFull(!full),
     panel() {
       panel = !panel;
@@ -459,6 +485,7 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
 
   const subscriptions = [persist(store, saving, codecs), store.subscribe(render), i18n.subscribe(render)];
   render();
+  const stopOpening = sheets.onOpen((data) => void openScene(data));
   void graphics.scene(host, (surface, width, height) => {
     painter.paint(surface, { width, height }, store.state, selected, readout());
   }).then((created) => {
@@ -473,6 +500,7 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
     cancelAnimationFrame(timer);
     save();
     for (const unsubscribe of subscriptions) unsubscribe();
+    stopOpening();
     stopActions();
     stopGestures();
     listeners.abort();

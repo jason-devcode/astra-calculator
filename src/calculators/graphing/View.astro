@@ -26,6 +26,7 @@ const rows = Array.from({ length: SLOTS }, (_, i) => i);
     <div class="graph-labels" aria-hidden="true"></div>
     <output class="graph-reading" data-text="reading" data-show="reading" hidden></output>
     <div class="graph-buttons graph-modes">
+      <Key do="save" name={t('scene.save')} enabled="hasRows"><Icon name="keep" /></Key>
       <button type="button" class="key" popovertarget="graph-settings" {...mark({ label: t('settings'), title: t('settings') })}><Icon drawing={{ d: 'M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0' }} /></button>
       <Key do="panel" name={t('panel')} pressed="panel" show="full=false" keys={['p']}><Icon drawing={{ d: 'M4 5h16M4 12h16M4 19h10' }} /></Key>
       <Key do="full" name={t('full')} pressed="full" keys={['f']}><Icon drawing={{ d: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5' }} /></Key>
@@ -89,4 +90,5 @@ const rows = Array.from({ length: SLOTS }, (_, i) => i);
   </section>
   <Settings id="graph-settings" />
   <Confirm id="graph-confirm-remove" title={t('remove.title')} accept={t('remove.accept')} />
+  <Confirm id="graph-confirm-open" title={t('scene.title')} accept={t('scene.accept')} />
 </div>

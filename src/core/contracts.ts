@@ -33,11 +33,15 @@ export interface Calculation {
   readonly result: string;
   /** Lo que haga falta para entenderla después, como la base o el tamaño de palabra. */
   readonly detail?: string;
+  /** Para volver a abrirla tal como estaba. JSON que solo entiende la calculadora que la guardó, y que debe validar al recibirlo. */
+  readonly data?: unknown;
 }
 
 /** Hojas donde el usuario guarda cuentas con sus notas. */
 export interface Sheets {
   add(calculation: Calculation): void;
+  /** Recibe el `data` de una cuenta cuando el usuario la abre desde su hoja, también si eso acaba de abrir la calculadora. */
+  onOpen(handler: (data: unknown) => void): Dispose;
 }
 
 /** Textos de la propia calculadora y comunes, ya cargados al montar. Los del HTML los traduce el shell. */

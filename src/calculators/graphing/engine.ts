@@ -21,6 +21,7 @@ export type Action =
   | { type: 'add' }
   /** Crea el deslizador que le falta a una función. */
   | { type: 'create'; name: string }
+  | { type: 'open'; scene: State }
   | { type: 'window'; window: Window }
   | { type: 'switch'; name: Toggle }
   | { type: 'thickness'; value: number }
@@ -62,6 +63,7 @@ export function reduce(state: State, action: Action): State {
       if (free < 0) return state;
       return put(free, action.type === 'add' ? EMPTY : { visible: true, text: `${action.name} = 1` });
     }
+    case 'open': return action.scene;
     case 'window': return { ...state, window: action.window };
     case 'switch': return set({ [action.name]: !state.settings[action.name] });
     case 'thickness': return set({ thickness: Math.min(THICKNESS.max, Math.max(THICKNESS.min, action.value || defaults.thickness)) });

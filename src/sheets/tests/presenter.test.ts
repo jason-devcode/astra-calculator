@@ -28,6 +28,11 @@ describe('lo que se ve de una hoja', () => {
     const { view } = setup();
     expect(view(reduce(initialState, add('borrada'))).entries[0].about).toMatch(/^26 dic 2026/);
   });
+  it('se puede reabrir la que trae con qué, mientras exista su calculadora', () => {
+    const can = (calculator: string, data?: unknown) =>
+      setup().view(reduce(initialState, { type: 'add', at, calculation: { calculator, expression: 'x', result: '', ...(data !== undefined && { data }) } })).entries[0].canReopen;
+    expect([can('prueba', {}), can('prueba'), can('borrada', {})]).toEqual([true, false, false]);
+  });
   it('escribir una nota no rehace la lista: perdería el foco', () => {
     const { view } = setup();
     const state = reduce(initialState, add('prueba'));

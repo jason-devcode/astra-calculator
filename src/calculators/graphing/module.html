@@ -18,6 +18,7 @@
     <tr><td><code>special.ts</code></td><td>Raíces, máximos, mínimos y cortes.</td></tr>
     <tr><td><code>window.ts</code></td><td>Trozo de plano visible, zoom y marcas de los ejes.</td></tr>
     <tr><td><code>settings.ts</code>, <code>Settings.astro</code></td><td>Aspecto de la gráfica y su panel.</td></tr>
+    <tr><td><code>scene.ts</code></td><td>La gráfica entera como un dato que se guarda y se abre.</td></tr>
     <tr><td><code>engine.ts</code>, <code>codecs.ts</code>, <code>view-model.ts</code></td><td>Estado, guardado y datos para la vista.</td></tr>
     <tr><td><code>keys.ts</code>, <code>edit.ts</code></td><td>Teclas del panel y lo que hacen con el texto y el cursor.</td></tr>
     <tr><td><code>typeset.ts</code>, <code>math.ts</code></td><td>Composición de la fórmula y su HTML.</td></tr>
@@ -51,6 +52,7 @@
     <li>Al animar una variable, su valor va de un límite al otro en 5 segundos y vuelve, hasta pausarla. Escribir en su fila o mover el deslizador también la pausa. Pueden ir varias a la vez. No se guarda en cada fotograma, sino al pausar o al salir.</li>
     <li>El ojo con el color de cada curva la oculta sin borrarla: las filas que la usan siguen funcionando.</li>
     <li>Al borrar una fila se borran también las que dependen de ella, directa o indirectamente, después de enseñarlas y pedir confirmación. Una fila nueva ocupa el primer hueco y, si es una función sin nombre, recibe el de ese hueco.</li>
+    <li>La gráfica entera (filas, límites, ventana y ajustes) se guarda como una nota en la hoja y se vuelve a abrir desde ella. Si la actual tiene cambios sin guardar, pregunta antes de sustituirla.</li>
     <li>Ajustes: mostrar u ocultar puntos notables, cuadrícula, ejes y números; grosor de las curvas; y, por eje, extremos, nombre y unidad. Con unidad π las marcas son −2π, −π, π… Los extremos admiten expresiones como <code>2π</code> y dan a cada eje su propia escala; la casita vuelve a igualarlas.</li>
     <li>Se guardan las filas, la ventana y los ajustes.</li>
   </ul>

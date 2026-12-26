@@ -4,6 +4,7 @@ import { createHost, type Slot } from './host';
 import { createI18n } from './i18n';
 import { initLanguage } from './language';
 import { createServices, createStorage } from './services';
+import { createSheetsBridge } from './sheets';
 import { initTheme } from './theme';
 
 const clients = import.meta.glob<Mount>('/src/calculators/*/client.ts', { import: 'default' });
@@ -57,9 +58,11 @@ await Promise.all([i18n.use('ui'), i18n.use('sheets')]);
 const sheets = mountSheets(document.querySelector<HTMLElement>('[data-sheets]')!, {
   storage,
   i18n: i18n.scope('sheets'),
+  open: (id, data) => bridge.open(id, data),
   titleOf: (id) => manifests[`/src/calculators/${id}/manifest.ts`]?.title[i18n.lang] ?? '',
 });
-const host = createHost(slots, (id) => createServices(id, i18n.scope(id), { add: (calculation) => sheets.add(id, calculation) }));
+const bridge = createSheetsBridge(sheets.add, (id) => (location.hash = id));
+const host = createHost(slots, (id) => createServices(id, i18n.scope(id), bridge.scope(id)));
 initTheme(storage, i18n.scope('ui'));
 addEventListener('hashchange', route);
 await route();

@@ -39,6 +39,8 @@ export type Action =
 
 export const ENTRY_LIMIT = 500;
 export const NOTE_LIMIT = 5000;
+/** Caracteres de `data`: el almacenamiento es de unos 5 MB para toda la app. */
+export const DATA_LIMIT = 50_000;
 const SHEET_LIMIT = 100;
 const TITLE_LIMIT = 100;
 
@@ -94,11 +96,13 @@ export function reduce(state: State, action: Action): State {
 const isId = (raw: unknown): raw is number => Number.isSafeInteger(raw) && (raw as number) > 0;
 const isText = (raw: unknown, limit: number): raw is string => typeof raw === 'string' && raw.length <= limit;
 
+const fits = (data: unknown): boolean => data !== undefined && JSON.stringify(data).length <= DATA_LIMIT;
+
 function readCalculation(raw: unknown): Entry['calculation'] | undefined {
   if (raw === null) return null;
-  const { calculator, expression, result, detail } = (raw ?? {}) as Record<string, unknown>;
+  const { calculator, expression, result, detail, data } = (raw ?? {}) as Record<string, unknown>;
   if (![calculator, expression, result, detail ?? ''].every((text) => isText(text, 100_000))) return undefined;
-  return { calculator: calculator as string, expression: expression as string, result: result as string, ...(detail !== undefined && { detail: detail as string }) };
+  return { calculator: calculator as string, expression: expression as string, result: result as string, ...(detail !== undefined && { detail: detail as string }), ...(fits(data) && { data }) };
 }
 
 const entryCodec: Codec<Entry> = {

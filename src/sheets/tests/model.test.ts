@@ -60,6 +60,12 @@ describe('guardar', () => {
     const state = play(calc('a'), { type: 'title', text: 'Uno' }, { type: 'create' }, calc('b'), { type: 'write', at });
     expect(through(state)).toEqual({ ...state, removed: null });
   });
+  it('también lo necesario para reabrir una cuenta; si es enorme se pierde eso, no la cuenta', () => {
+    const add = (data: unknown): Action => ({ type: 'add', at, calculation: { calculator: 'prueba', expression: 'x', result: '', data } });
+    const back = (data: unknown) => current(through(play(add(data)))!).entries[0]!.calculation;
+    expect(back({ filas: ['x'] })).toEqual({ calculator: 'prueba', expression: 'x', result: '', data: { filas: ['x'] } });
+    expect(back('x'.repeat(60_000))).toEqual({ calculator: 'prueba', expression: 'x', result: '' });
+  });
   it('de unos datos dañados se salva lo sano', () => {
     const good = codec.encode(play(calc('a'), { type: 'title', text: 'Uno' })) as { sheets: any[]; current: number };
     const [sheet] = good.sheets;
