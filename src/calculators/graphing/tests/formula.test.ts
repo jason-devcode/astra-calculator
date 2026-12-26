@@ -39,7 +39,7 @@ describe('leer funciones', () => {
 describe('errores que se pueden explicar', () => {
   it.each([
     ['2+', ['incomplete', '']], ['(x+1', ['incomplete', '']], ['sin', ['incomplete', '']],
-    ['x+1)', ['unexpected', ')']], ['2**3', ['unexpected', '*']], ['x $ 2', ['unexpected', '$']], ['()', ['unexpected', ')']], ['1.2.3', ['unexpected', '.3']],
+    ['x+1)', ['unexpected', ')']], ['2**3', ['unexpected', '*']], ['x $ 2', ['unexpected', '$']], ['()', ['incomplete', '']], ['sin()+1', ['incomplete', '']], ['||', ['incomplete', '']], ['1.2.3', ['unexpected', '.3']],
     ['2+foo', ['unknown', 'foo']], ['x+z', ['unknown', 'z']], ['2ax', ['unknown', 'a']], ['|x', ['incomplete', '']], ['x=2', ['unexpected', '=']], ['constructor', ['unknown', 'constructor']],
   ])('%s', (text, expected) => {
     expect(failure(text)).toEqual(expected);

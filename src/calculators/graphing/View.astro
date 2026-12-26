@@ -2,18 +2,18 @@
 import AppBar from '@/ui/AppBar.astro';
 import Icon from '@/ui/Icon.astro';
 import Key from '@/ui/Key.astro';
-import { mark, textOf, texts } from '@/ui/text';
+import Segmented from '@/ui/Segmented.astro';
+import { mark, texts } from '@/ui/text';
 import { ui } from '@/ui/texts';
 import { SLOTS, TEXT_LIMIT } from './engine';
 import es from './i18n/es';
 import manifest from './manifest';
+import { TABS } from './keys';
 import { COLORS } from './painter';
 import './graph.css';
 
 const t = texts(manifest.id, es);
 const rows = Array.from({ length: SLOTS }, (_, i) => i);
-/** Lo que cuesta encontrar en el teclado del móvil. */
-const symbols = ['x', 'y', '=', '(', ')', '^', '²', '√(', '|', 'π', 'sin(', 'cos(', 'tan(', 'ln('];
 ---
 <div class="graph" data-set="mode">
   <AppBar title={manifest.title}>
@@ -33,19 +33,16 @@ const symbols = ['x', 'y', '=', '(', ')', '^', '²', '√(', '|', 'π', 'sin(', 
       <Key do="reset" name={t('reset')} keys={['0']}><Icon drawing={{ d: 'M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-6h4v6' }} /></Key>
     </div>
   </div>
-  <section class="graph-panel" data-show="mode=panel" {...mark({ label: t('functions') })}>
-    <div class="graph-symbols" role="group" {...mark({ label: t('insert') })}>
-      {symbols.map((symbol) => <Key do={`insert:${symbol}`}>{symbol.replace('(', symbol.length > 1 ? '' : '(')}</Key>)}
-    </div>
+  <section class="graph-panel" data-show="mode=panel" data-set="rows" {...mark({ label: t('functions') })}>
     <div class="graph-rows">
       {rows.map((i) => (
-        <div class="graph-row" data-show={`used${i}`} style={`--curve: var(--curve-${i % COLORS})`} hidden={i > 0}>
+        <div class="graph-row" data-show={`used${i}`} data-set={`active=active${i}`} style={`--curve: var(--curve-${i % COLORS})`} hidden={i > 0}>
           <div class="graph-line">
             <button type="button" class="graph-swatch" data-do={`toggle:${i}`} data-pressed={`visible${i}`} data-show={`drawn${i}`} {...mark({ label: t('toggle'), title: t('toggle') })}><span></span></button>
             <span class="graph-name-of" data-text={`name${i}`}></span>
             <div class="graph-field">
               <div class="graph-math" data-math={i} aria-hidden="true"></div>
-              <input class="graph-text" type="text" maxlength={TEXT_LIMIT} autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="next"
+              <input class="graph-text" type="text" maxlength={TEXT_LIMIT} autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="none"
               data-value={`text${i}`} data-input={`text:${i}`} {...mark({ label: t('row'), placeholder: t('example') })} />
             </div>
             <span class="graph-result" data-text={`result${i}`}></span>
@@ -57,7 +54,19 @@ const symbols = ['x', 'y', '=', '(', ')', '^', '²', '√(', '|', 'π', 'sin(', 
             <button type="button" class="text-button" data-do={`create:${i}`} data-show={`missing${i}`} data-text={`create${i}`} hidden></button></p>
         </div>
       ))}
-      <button type="button" class="key graph-add" data-do="add" data-enabled="canAdd" {...mark({ text: t('add') })}>{textOf(t('add'))}</button>
     </div>
+    <div class="graph-bar">
+      <button type="button" class="key graph-list" data-do="list" data-pressed="all" {...mark({ label: t('list'), title: t('list') })}><Icon drawing={{ d: 'M7 14l5-5 5 5' }} /><span data-text="count"></span></button>
+      <Segmented label={t('tabs')} name="tab" options={TABS.map(({ id, label }) => ({ value: id, text: label }))} />
+      <Key do="add" name={t('add')} enabled="canAdd" class="graph-add"><Icon name="add" /></Key>
+    </div>
+    {TABS.map(({ id, columns, keys }) => (
+      <div class={`graph-keys graph-keys-${id}`} data-show={`tab=${id}`} data-set="upper" role="group" style={`--columns: ${columns}`} {...mark({ label: t('keyboard') })} hidden={id !== TABS[0]!.id}>
+        {keys.map(({ label, insert, action, digit, wide }) => (
+          <button type="button" class:list={['key', digit && 'key-digit']} style={wide && `grid-column: span ${wide}`} data-do={action ? `press:${action}` : `type:${insert}`}
+            data-pressed={action === 'shift' ? 'upper' : undefined} {...action && mark({ label: t(`key.${action}`), title: t(`key.${action}`) })}>{label}</button>
+        ))}
+      </div>
+    ))}
   </section>
 </div>

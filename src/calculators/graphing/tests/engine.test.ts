@@ -27,7 +27,7 @@ describe('funciones', () => {
   });
   it('cada error se explica junto a su función', () => {
     const view = present(play(edit(0, '2+'), edit(1, 'zoo'), edit(2, 'x)'), edit(3, '')), i18n);
-    expect([view['error0'], view['error1'], view['error2'], view['error3']]).toEqual(['Falta algo al final', '«zoo» no está definido', '«)» no puede ir ahí', '']);
+    expect([view['error0'], view['error1'], view['error2'], view['error3']]).toEqual(['Falta algo por escribir', '«zoo» no está definido', '«)» no puede ir ahí', '']);
   });
 });
 

@@ -51,7 +51,8 @@ try {
       if (i > 0) await press('add');
       await page.locator('.graph-text').nth(i).fill(text);
     }
-    await page.locator('.graph-text').last().blur();
+    await page.locator('.graph-text').nth(rows.length - 1).blur();
+    if (name === 'graphing-phone') await press('list');
     const { x, y, width, height } = await page.locator('.graph-plot').boundingBox();
     await page.mouse.click(x + width / 2 - 20, y + height / 2 - 40); // elige la cúbica por su máximo, en (−1, 2)
     await page.mouse.click(x + width / 2 - 20, y + height / 2 - 40);

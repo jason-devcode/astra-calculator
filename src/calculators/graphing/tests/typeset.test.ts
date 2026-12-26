@@ -3,7 +3,8 @@ import { typeset, type Box } from '../typeset';
 
 /** Las cajas como LaTeX, para leer los tests de un vistazo. */
 const latex = (box: Box): string => {
-  if (typeof box === 'string') return box;
+  if (box.kind === 'text') return box.text;
+  if (!('parts' in box)) return `\\${box.text}`;
   const [a = '', b = ''] = box.parts.map(latex);
   switch (box.kind) {
     case 'row': return box.parts.map(latex).join('');
@@ -11,7 +12,6 @@ const latex = (box: Box): string => {
     case 'power': return `${a}^{${b}}`;
     case 'root': return `\\sqrt{${a}}`;
     case 'cube-root': return `\\sqrt[3]{${a}}`;
-    case 'upright': return `\\${a}`;
     case 'hole': return '□';
   }
 };
@@ -45,7 +45,29 @@ describe('se compone mientras se escribe', () => {
     expect(['si', 'sin', 'sin('].map(show)).toEqual(['si', '\\sin(□)', '\\sin(□)']);
     expect(['f', 'f(', 'f(x', 'f(x)', 'f(x)='].map(show)).toEqual(['f', 'f(□)', 'f(x)', 'f(x)', 'f(x)=□']);
   });
+  it('un paréntesis abierto y cerrado de antemano también deja el hueco', () => {
+    expect(['sin()', 'x^()', '1/()+2', '√()', '|x+|'].map(show)).toEqual(['\\sin(□)', 'x^{□}', '\\frac{1}{□}+2', '\\sqrt{□}', '|x+□|']);
+  });
   it('lo que no tiene arreglo se deja como está escrito', () => {
     for (const text of ['x+)', '2 $ 3', 'x = 1 = 2', '1.2.3', '']) expect(show(text), text).toBeNull();
   });
+});
+
+describe('cada parte recuerda de dónde sale', () => {
+  /** Lo escrito que corresponde a cada texto dibujado. */
+  const sources = (text: string): [string, string][] => {
+    const walk = (box: Box): [string, string][] => ('parts' in box ? box.parts.flatMap(walk) : [[box.text, text.slice(box.from, box.to)]]);
+    return walk(typeset(text)!);
+  };
+  it.each(['f(x) = (x + 1)/(2 - x²)', 'a·x^(n+1) = 3', 'A = (1/2, -3.5)', '|x| + sin(2x) - πx', '2 * (x × 3)'])('%s', (text) => {
+    for (const [shown, source] of sources(text)) {
+      const same: Record<string, string[]> = { '−': ['-'], '·': ['*', '×', '·'], '2': ['2', '²'], ',\u2009': [','] };
+      expect(same[shown] ?? [shown], `${shown} ← ${source}`).toContain(source);
+    }
+  });
+  it('los paréntesis que se añaden al componer no son texto', () => {
+    expect(sources('sin 2x')).toEqual([['sin', 'sin'], ['(', ''], ['2', '2'], ['x', 'x'], [')', '']]);
+    expect(sources('(x')).toEqual([['(', '('], ['x', 'x'], [')', '']]);
+  });
+  it('los índices de un seno son suyos', () => expect(sources('sin^-1(x)').slice(0, 2)).toEqual([['sin', 'sin'], ['−1', '^-1']]));
 });

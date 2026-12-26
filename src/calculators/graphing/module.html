@@ -17,6 +17,7 @@
     <tr><td><code>special.ts</code></td><td>Raíces, máximos, mínimos y cortes.</td></tr>
     <tr><td><code>window.ts</code></td><td>Trozo de plano visible, zoom y marcas de los ejes.</td></tr>
     <tr><td><code>engine.ts</code>, <code>codecs.ts</code>, <code>view-model.ts</code></td><td>Estado, guardado y datos para la vista.</td></tr>
+    <tr><td><code>keys.ts</code>, <code>edit.ts</code></td><td>Teclas del panel y lo que hacen con el texto y el cursor.</td></tr>
     <tr><td><code>typeset.ts</code>, <code>math.ts</code></td><td>Composición de la fórmula y su HTML.</td></tr>
     <tr><td><code>painter.ts</code>, <code>gestures.ts</code>, <code>client.ts</code></td><td>Dibujo, ratón y dedos, y conexión de todo.</td></tr>
   </table>
@@ -38,8 +39,10 @@
     <li>Las asíntotas y los escalones no se unen: <code>sample</code> parte el tramo con más salto hasta ver si se reduce, como en una pendiente, o persiste, como en un corte.</li>
     <li>Tocar una curva la elige, lee el punto y marca sus puntos notables; los cercanos atraen. La y que se lee se calcula con la x que se lee.</li>
     <li>Más de 40 puntos notables de un tipo no se marcan: taparían la curva.</li>
-    <li>La fórmula se compone mientras se escribe, con un hueco donde falta algo. Al salir del campo ocupa el sitio del texto; tocarla vuelve a él. Se escribe en el texto, no dentro de la fórmula. Está hecha con HTML corriente porque MathML necesita una fuente matemática que no todos los sistemas tienen.</li>
+    <li>La fórmula se compone mientras se escribe, con un hueco donde falta algo. Al salir del campo ocupa el sitio del texto; tocar una parte lleva el cursor a ella, y se ve también dentro de la fórmula. Se escribe en el texto, así que los paréntesis que la fórmula no dibuja siguen a la vista. Está hecha con HTML corriente porque MathML necesita una fuente matemática que no todos los sistemas tienen.</li>
     <li>Con dos dedos se amplía hacia donde están; con la rueda, hacia el puntero. Las marcas de los ejes pasan de 1 a 2, 5, 10… según el zoom, y la casita devuelve el zoom y el centro originales.</li>
+    <li>Teclado propio en tres pestañas: números y operaciones, funciones y letras. Los paréntesis se abren ya cerrados con el cursor dentro; <code>)</code> o → salen de ellos. El teclado del sistema no aparece, así que no tapa la gráfica.</li>
+    <li>En pantallas pequeñas se ve solo la fila que se edita, y un botón despliega las demás.</li>
     <li>El panel de funciones se puede ocultar, y se recuerda. La pantalla completa deja solo la gráfica; donde el sistema no la permite, llena la ventana de la app.</li>
     <li>Se guardan las filas y la ventana.</li>
   </ul>

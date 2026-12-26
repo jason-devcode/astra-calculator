@@ -2,6 +2,11 @@ import { expect, test, type Page } from '@playwright/test';
 
 const row = (page: Page, i: number) => page.locator('.graph-row').nth(i);
 const field = (page: Page, i: number) => row(page, i).locator('.graph-text');
+/** En pantallas pequeñas solo se ve la fila que se edita. */
+async function showAll(page: Page): Promise<void> {
+  const list = page.getByRole('button', { name: 'Ver todas las filas' });
+  if (await list.isVisible() && await list.getAttribute('aria-pressed') === 'false') await list.click();
+}
 const reading = (page: Page) => page.locator('.graph-reading');
 
 test.beforeEach(async ({ page }) => {
@@ -172,9 +177,46 @@ test('la fórmula se compone mientras se escribe y sustituye al texto al salir',
   expect(over.y + over.height).toBeLessThanOrEqual(under.y + 1);
   await field(page, 0).blur();
   await expect(field(page, 0)).toHaveCSS('opacity', '0');
-  await math.click({ force: true }); // tocar la fórmula vuelve al texto
+  await math.click(); // tocar la fórmula vuelve al texto
   await expect(field(page, 0)).toBeFocused();
   await expect(field(page, 0)).toHaveValue('(x+1)/sqrt(x');
+});
+
+test('se toca una parte de la fórmula para editarla ahí', async ({ page }) => {
+  const math = row(page, 0).locator('.graph-math');
+  await field(page, 0).fill('(x+1)/(x-23)+7');
+  await field(page, 0).blur();
+  const part = (text: string) => math.locator('.math-text', { hasText: new RegExp(`^${text}$`) });
+  const tap = async (text: string, side: 'left' | 'right') => {
+    const { x, y, width, height } = (await part(text).boundingBox())!;
+    await page.mouse.click(side === 'left' ? x + 1 : x + width - 1, y + height / 2);
+  };
+  await tap('1', 'right'); // en el numerador
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type('5');
+  await expect(field(page, 0)).toHaveValue('(x+5)/(x-23)+7');
+  await tap('23', 'right'); // en el denominador
+  await page.keyboard.press('ArrowLeft'); // entre el 2 y el 3
+  await page.keyboard.type('9');
+  await expect(field(page, 0)).toHaveValue('(x+5)/(x-293)+7');
+  // El cursor se ve dentro de la fórmula, en el mismo sitio.
+  const caret = (await math.locator('.math-caret').boundingBox())!;
+  const number = (await part('293').boundingBox())!;
+  expect(caret.x).toBeGreaterThan(number.x + number.width * 0.5);
+  expect(caret.x).toBeLessThan(number.x + number.width * 0.85);
+  await tap('7', 'left');
+  await page.keyboard.type('4');
+  await expect(field(page, 0)).toHaveValue('(x+5)/(x-293)+47');
+  const box = (await math.boundingBox())!;
+  await page.mouse.click(box.x + box.width - 4, box.y + box.height / 2); // al final de todo
+  await page.keyboard.type('x');
+  await expect(field(page, 0)).toHaveValue('(x+5)/(x-293)+47x');
+  // Fuera del paréntesis, el cursor sale de la fracción aunque el paréntesis no se dibuje.
+  await field(page, 0).fill('1/(x+1)');
+  const inside = (await math.locator('.math-fraction').boundingBox())!;
+  await expect.poll(async () => (await math.locator('.math-caret').boundingBox())?.height).toBeGreaterThan(inside.height * 0.9);
+  await field(page, 0).press('ArrowLeft');
+  await expect.poll(async () => (await math.locator('.math-caret').boundingBox())?.height).toBeLessThan(inside.height * 0.7);
 });
 
 test('todo sigue ahí al volver a abrir', async ({ page }) => {
@@ -187,16 +229,40 @@ test('todo sigue ahí al volver a abrir', async ({ page }) => {
   await page.reload();
   await expect(field(page, 0)).toHaveValue('sin(x)');
   await expect(field(page, 1)).toHaveValue('f(x)+1');
+  await showAll(page);
   await expect(row(page, 1)).toContainText('g(x) =');
   await expect.poll(() => page.locator('.graph-tick-x').allTextContents()).toEqual(ticks);
 });
 
-test('los símbolos se insertan donde está el cursor', async ({ page }) => {
-  await field(page, 0).fill('2+1');
-  await field(page, 0).press('ArrowLeft');
-  await page.getByRole('button', { name: 'sin', exact: true }).click();
-  await expect(field(page, 0)).toHaveValue('2+sin(1');
+test('el teclado por pestañas escribe una fórmula con huecos y paréntesis ya cerrados', async ({ page }) => {
+  const press = async (...keys: string[]) => {
+    for (const key of keys) await page.locator('.graph-bar, .graph-keys:visible').getByRole('button', { name: key, exact: true }).click();
+  };
+  await press('(', 'x', '+', '1', ')', '÷', '2', ')', '+', 'f(x)', 'sin', '123', 'π', 'x', 'Mover el cursor a la derecha', '−', '5');
+  await expect(field(page, 0)).toHaveValue('(x+1)/(2)+sin(πx)-5');
   await expect(field(page, 0)).toBeFocused();
+  await press('Borrar', 'Borrar');
+  await expect(field(page, 0)).toHaveValue('(x+1)/(2)+sin(πx)');
+  await expect(row(page, 0).locator('.graph-math .math-fraction')).toBeVisible();
+  await press('Fila nueva', 'abc', 'Mayúsculas', 'a', '=', '(', '123', '1', ',', '2');
+  await expect(field(page, 1)).toHaveValue('A=(1, 2)');
+  await expect(page.locator('.graph-name')).toHaveText('A');
+});
+
+test('en pantallas pequeñas se ve la fila que se edita, y las demás al desplegar', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await field(page, 0).fill('x');
+  await page.getByRole('button', { name: 'Añadir', exact: true }).click();
+  await field(page, 1).fill('x^2');
+  await expect(row(page, 0)).toBeHidden();
+  await expect(page.locator('.graph-keys:visible')).toHaveCount(1);
+  await showAll(page);
+  await expect(row(page, 0)).toBeVisible();
+  await expect(row(page, 1)).toBeVisible();
+  await expect(page.locator('.graph-keys:visible')).toHaveCount(0);
+  await row(page, 0).locator('.graph-math').click(); // tocar una fila la edita
+  await expect(field(page, 0)).toBeFocused();
+  await expect(row(page, 1)).toBeHidden();
 });
 
 test('una función se guarda en la hoja', async ({ page }) => {
@@ -218,9 +284,9 @@ test('cambia de tema y de idioma sin recargar', async ({ page }) => {
   await page.locator('main:visible [data-theme-toggle]').click();
   await expect.poll(() => painted(page, 2, 2)).toBe(true); // con el color del otro tema
   await field(page, 0).fill('x+');
-  await expect(row(page, 0)).toContainText('Falta algo al final');
+  await expect(row(page, 0)).toContainText('Falta algo por escribir');
   await page.locator('main:visible [data-lang-toggle]').click();
-  await expect(row(page, 0)).toContainText('Something is missing at the end');
+  await expect(row(page, 0)).toContainText('Something is missing');
 });
 
 for (const [width, height] of [[320, 568], [390, 780], [780, 360], [1280, 800]] as const) {
@@ -233,9 +299,13 @@ for (const [width, height] of [[320, 568], [390, 780], [780, 360], [1280, 800]] 
     const plot = (await page.locator('.graph-plot').boundingBox())!;
     expect(plot.width * plot.height).toBeGreaterThan(width * height * 0.35);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-    const line = await row(page, 0).evaluate((el) => el.scrollWidth - el.clientWidth);
+    const line = await row(page, 4).evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(line).toBeLessThanOrEqual(0);
-    expect((await field(page, 0).boundingBox())!.width).toBeGreaterThan(80);
+    expect((await field(page, 4).boundingBox())!.width).toBeGreaterThan(80);
+    // Teclas enteras a la vista y del tamaño de un dedo.
+    const keys = await page.locator('.graph-keys:visible button').evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map(({ width, height, bottom }) => [Math.min(width, height), bottom]));
+    expect(Math.min(...keys.map(([side]) => side!))).toBeGreaterThanOrEqual(28);
+    expect(Math.max(...keys.map(([, bottom]) => bottom!))).toBeLessThanOrEqual(height);
   });
 }
 

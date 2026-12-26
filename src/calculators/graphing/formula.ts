@@ -29,19 +29,26 @@ const CONSTANTS: ReadonlyMap<string, number> = new Map(Object.entries({ pi: Math
 /** De más largo a más corto: en `xsinh(x)` va antes `sinh` que `sin`. */
 const NAMES = [...FUNCTIONS.keys(), ...CONSTANTS.keys(), 'x', 'y'].sort((a, b) => b.length - a.length);
 
-type Token = { readonly type: 'number' | 'name' | 'symbol' | 'end'; readonly text: string };
+/** Trozo del texto escrito, `[from, to)`. */
+export interface Span {
+  readonly from: number;
+  readonly to: number;
+}
+type Token = Span & { readonly type: 'number' | 'name' | 'symbol' | 'end'; readonly text: string };
 
 const SYMBOLS: Readonly<Record<string, string>> = { '×': '*', '·': '*', '÷': '/', ':': '/', '−': '-', '–': '-' };
 const TOKEN = /(\d+(?:[.,]\d*)?|[.,]\d+)|([\p{L}]+)|(\S)/gu;
 
 function tokenize(source: string, lookup: Lookup, lenient: boolean): Token[] {
   const tokens: Token[] = [];
-  for (const [text, number, word] of source.matchAll(TOKEN)) {
-    if (number) tokens.push({ type: 'number', text: number });
-    else if (word) tokens.push(...split(word, lookup, lenient).map((name) => ({ type: 'name', text: name }) as const));
-    else tokens.push({ type: 'symbol', text: SYMBOLS[text] ?? text });
+  for (const { 0: text, 1: number, 2: word, index } of source.matchAll(TOKEN)) {
+    const push = (type: Token['type'], shown: string, from: number, to: number): void => void tokens.push({ type, text: shown, from, to });
+    if (word) {
+      let from = index;
+      for (const name of split(word, lookup, lenient)) push('name', name, from, (from += name.length));
+    } else push(number ? 'number' : 'symbol', number ?? SYMBOLS[text] ?? text, index, index + text.length);
   }
-  return [...tokens, { type: 'end', text: '' }];
+  return [...tokens, { type: 'end', text: '', from: source.length, to: source.length }];
 }
 
 /** Letras seguidas: `xsin` es x · sin, y `ab` es a · b si ambas existen. */
@@ -62,13 +69,17 @@ function split(word: string, lookup: Lookup, lenient: boolean): string[] {
 
 const toNumber = (text: string): number => Number(text.replace(',', '.'));
 
-export type Node =
+/** Cada nodo recuerda de qué trozo del texto sale, para llevar el cursor a él. */
+export type Node = Span & (
   | { readonly type: 'number' | 'name'; readonly text: string }
   /** Lo que falta por escribir. Solo aparece al componer. */
   | { readonly type: 'hole' }
-  | { readonly type: 'negative' | 'root' | 'bars' | 'group'; readonly a: Node }
-  | { readonly type: '+' | '-' | '*' | '/' | '^'; readonly a: Node; readonly b: Node; readonly implicit?: boolean }
-  | { readonly type: 'call'; readonly name: string; readonly power: number; readonly inverse: boolean; readonly a: Node };
+  | { readonly type: 'negative' | 'root'; readonly a: Node }
+  | { readonly type: 'bars' | 'group'; readonly a: Node; readonly closed: boolean }
+  /** `sign` es dónde está el signo; null en un producto sin él. */
+  | { readonly type: '+' | '-' | '*' | '/' | '^'; readonly a: Node; readonly b: Node; readonly sign: Span | null }
+  | { readonly type: 'call'; readonly name: string; readonly nameTo: number; readonly power: number; readonly inverse: boolean; readonly a: Node }
+);
 
 /**
  * Análisis descendente. De menos a más prioridad:
@@ -83,68 +94,91 @@ export function parse(source: string, lookup: Lookup = () => undefined, lenient 
   const is = (...symbols: string[]): boolean => peek().type === 'symbol' && symbols.includes(peek().text);
   const isFunction = ({ type, text }: Token): boolean => type === 'name' && (FUNCTIONS.has(text) || typeof lookup(text) === 'function');
   const startsElement = (): boolean => peek().type === 'number' || peek().type === 'name' || is('(', '√') || (!inBars && is('|'));
-  const fail = ({ type, text }: Token): Node => {
-    if (type === 'end' && lenient) return { type: 'hole' };
+  const fail = ({ type, text, from, to }: Token): Node => {
+    if (type === 'end' && lenient) return { type: 'hole', from, to };
     throw new FormulaError(type === 'end' ? 'incomplete' : 'unexpected', text);
   };
 
+  /** Falta un número o una letra: a medio escribir es un hueco. */
+  const missing = ({ from }: Token): Node => {
+    if (lenient) return { type: 'hole', from, to: from };
+    throw new FormulaError('incomplete');
+  };
+
+  /** Une dos nodos con el signo actual, o sin signo. */
+  function join(a: Node, type: '+' | '-' | '*' | '/' | '^', signed: boolean, right: () => Node): Node {
+    const sign = signed ? tokens[position++]! : null;
+    const b = right();
+    return { type, a, b, sign, from: a.from, to: Math.max(b.to, sign?.to ?? 0) };
+  }
+
   function sum(): Node {
     let a = product();
-    while (is('+', '-')) a = { type: tokens[position++]!.text as '+' | '-', a, b: product() };
+    while (is('+', '-')) a = join(a, peek().text as '+' | '-', true, product);
     return a;
   }
 
   function product(): Node {
     let a = signed();
     for (;;) {
-      if (is('*', '/')) a = { type: tokens[position++]!.text as '*' | '/', a, b: signed() };
-      else if (startsElement()) a = { type: '*', a, b: signed(), implicit: true };
+      if (is('*', '/')) a = join(a, peek().text as '*' | '/', true, signed);
+      else if (startsElement()) a = join(a, '*', false, signed);
       else return a;
     }
   }
 
   function signed(): Node {
     if (!is('+', '-')) return power();
-    const minus = tokens[position++]!.text === '-';
+    const { text, from } = tokens[position++]!;
     const a = signed();
-    return minus ? { type: 'negative', a } : a;
+    return text === '-' ? { type: 'negative', a, from, to: a.to } : a;
   }
 
   function power(): Node {
     let a = element();
-    while (is('²', '³')) a = { type: '^', a, b: { type: 'number', text: String(superscript()) } };
-    if (!is('^')) return a;
-    position++;
-    return { type: '^', a, b: signed() }; // por la derecha: 2^3^2 = 2^9
+    while (is('²', '³')) {
+      a = join(a, '^', false, () => {
+        const { from, to } = peek();
+        return { type: 'number', text: String(superscript()), from, to };
+      });
+    }
+    return is('^') ? join(a, '^', true, signed) : a; // por la derecha: 2^3^2 = 2^9
   }
 
   const superscript = (): number => (tokens[position++]!.text === '²' ? 2 : 3);
 
   /** Hasta `closing`. Un paréntesis dentro de barras puede tener sus propias barras. */
   function enclosed(closing: ')' | '|'): Node {
+    const { from } = tokens[position - 1]!;
     const outer = inBars;
     inBars = closing === '|';
     const a = sum();
-    if (is(closing)) position++;
+    const { to } = peek();
+    const closed = is(closing);
+    if (closed) position++;
     else fail(peek());
     inBars = outer;
-    return { type: closing === '|' ? 'bars' : 'group', a };
+    return { type: closing === '|' ? 'bars' : 'group', a, closed, from, to };
   }
 
   function element(): Node {
     const token = peek();
+    if (is(')') || (inBars && is('|'))) return missing(token);
     if (token.type !== 'end') position++;
-    const { type, text } = token;
-    if (type === 'number') return tokens[position - 2]?.type === 'number' ? fail(token) : { type, text }; // «1.2.3» no es 1,2 × 0,3
-    if (type === 'name') return isFunction(token) ? call(text) : { type, text };
+    const { type, text, from, to } = token;
+    if (type === 'number') return tokens[position - 2]?.type === 'number' ? fail(token) : { type, text, from, to }; // «1.2.3» no es 1,2 × 0,3
+    if (type === 'name') return isFunction(token) ? call(token) : { type, text, from, to };
     if (text === '(') return enclosed(')');
     if (text === '|' && !inBars) return enclosed('|');
-    if (text === '√') return { type: 'root', a: power() }; // √4x es √4 · x
+    if (text === '√') {
+      const a = power(); // √4x es √4 · x
+      return { type: 'root', a, from, to: a.to };
+    }
     return fail(token);
   }
 
   /** `sin(x)`, `sin x`, `sin 2x`, `sin²x`, que es (sin x)², y `sin^-1(x)`. */
-  function call(name: string): Node {
+  function call({ text: name, from, to: nameTo }: Token): Node {
     let n = 1;
     let inverse = false;
     if (is('²', '³')) n = superscript();
@@ -155,13 +189,14 @@ export function parse(source: string, lookup: Lookup = () => undefined, lenient 
       inverse = true;
       position += 3;
     }
-    return { type: 'call', name, power: n, inverse, a: is('(') ? element() : looseArgument() };
+    const a = is('(') ? element() : looseArgument();
+    return { type: 'call', name, nameTo, power: n, inverse, a, from, to: a.to };
   }
 
   /** Sin paréntesis, el argumento llega hasta el siguiente signo, función o paréntesis. */
   function looseArgument(): Node {
     let a = is('-') ? signed() : power();
-    while (peek().type === 'number' || (peek().type === 'name' && !isFunction(peek()))) a = { type: '*', a, b: power(), implicit: true };
+    while (peek().type === 'number' || (peek().type === 'name' && !isFunction(peek()))) a = join(a, '*', false, power);
     return a;
   }
 
