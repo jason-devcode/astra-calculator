@@ -3,7 +3,7 @@ import { formatDecimal, localize } from '@/core/decimal';
 import type { decimalCodecs } from '@/core/decimal-codecs';
 import type { DecimalAction, DecimalState } from '@/core/decimal-engine';
 import { parsePasted } from '@/core/entry';
-import { persist, restore } from '@/core/persist';
+import { persist, persistPart, restore } from '@/core/persist';
 import { createStore, type Store } from '@/core/store';
 import { bindCaret } from './caret';
 import { bindFit } from './fit';
@@ -24,7 +24,10 @@ export function mountDecimal<C extends object, S extends DecimalState<C>, A = ne
   { storage, i18n }: Services,
   { initial, reduce, codecs, present, handlers }: Options<C, S, A>,
 ): Dispose {
-  const store = createStore<S, A | DecimalAction>({ ...initial, ...restore<Pick<DecimalState<C>, 'history' | 'memory'>>(storage, codecs) }, reduce);
+  const { session, ...kept } = codecs;
+  const store = createStore<S, A | DecimalAction>({
+    ...initial, ...restore<Pick<DecimalState<C>, 'history' | 'memory'>>(storage, kept), ...session.decode(storage.get('session')),
+  }, reduce);
   const patch = bindView(root);
   const { fit, dispose: stopFit } = bindFit(root);
   const render = (): void => {
@@ -59,7 +62,11 @@ export function mountDecimal<C extends object, S extends DecimalState<C>, A = ne
     if (value) send({ type: 'enter', value });
   }, clipboard);
 
-  const subscriptions = [persist<Pick<DecimalState<C>, 'history' | 'memory'>>(store, storage, codecs), store.subscribe(render), i18n.subscribe(render)];
+  const subscriptions = [
+    persist<Pick<DecimalState<C>, 'history' | 'memory'>>(store, storage, kept),
+    persistPart<S>(store, storage, 'session', ['value', 'note', 'tokens', 'mode', 'repeat', 'entry', 'caret'], session.encode),
+    store.subscribe(render), i18n.subscribe(render),
+  ];
   render();
   return () => {
     for (const unsubscribe of subscriptions) unsubscribe();

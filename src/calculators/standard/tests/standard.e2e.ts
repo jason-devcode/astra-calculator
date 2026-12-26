@@ -41,6 +41,32 @@ test('en inglés cambian los nombres y los separadores', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Standard' })).toBeVisible();
 });
 
+test('al volver a abrir sigue la cuenta que estaba a medias, con el cursor en su sitio', async ({ page }) => {
+  await page.keyboard.type('200+1.50');
+  await page.keyboard.press('ArrowLeft');
+  await page.reload();
+  await expect(page.locator('[data-calculator=standard]')).toHaveAttribute('data-mounted');
+  await expect(page.locator('[data-calculator=standard] .calc-expression')).toHaveText('200 +');
+  await expect(value(page)).toHaveText('1,50');
+  await expect(value(page).locator('.calc-before')).toHaveText('1,50'.slice(0, -1));
+  await page.keyboard.press('Enter');
+  await expect(value(page)).toHaveText('201,5');
+});
+
+test('una cuenta guardada que está dañada no impide abrir', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  for (const broken of ['{', '7', '{"value":"1","tokens":["add","add"],"mode":"waiting","repeat":null}']) {
+    await page.evaluate((text) => localStorage.setItem('astra.standard.session', text), broken);
+    await page.reload();
+    await expect(page.locator('[data-calculator=standard]')).toHaveAttribute('data-mounted');
+    await expect(value(page)).toHaveText('0');
+    await page.keyboard.type('1+1=');
+    await expect(value(page)).toHaveText('2');
+  }
+  expect(errors).toEqual([]);
+});
+
 test('el historial sigue ahí al volver a abrir', async ({ page, isMobile }) => {
   await page.keyboard.type('200+10%=');
   await expect(value(page)).toHaveText('220');

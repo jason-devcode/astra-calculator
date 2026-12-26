@@ -6,6 +6,9 @@ import { decimal, DISPLAY_DIGITS, settle, type Decimal } from './decimal';
  */
 export type Entry = string;
 
+/** Si el texto es un número a medio escribir, por ejemplo al recuperarlo. */
+export const isEntry = (text: unknown): text is Entry => typeof text === 'string' && text.length <= 60 && VALID.test(text);
+
 const VALID = /^-?\d+(\.\d*)?(e[+-]\d{0,4})?$/;
 
 /** Quita ceros sobrantes y repone el que falte delante de la coma. */

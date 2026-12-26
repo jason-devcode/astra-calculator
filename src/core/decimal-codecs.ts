@@ -1,8 +1,9 @@
 /** Cómo se guardan la memoria y el historial de una calculadora de decimales. */
 import { decimal, exponentOf, MAX_EXPONENT, type Decimal } from './decimal';
-import type { DecimalOperation, HistoryEntry, Note } from './decimal-engine';
-import { HISTORY_LIMIT } from './flow';
-import { listCodec, nullable, tokensCodec, type Codec } from './persist';
+import type { DecimalOperation, DecimalState, HistoryEntry, Note } from './decimal-engine';
+import { caretLimit, isEntry } from './entry';
+import { HISTORY_LIMIT, type Flow } from './flow';
+import { flowCodec, listCodec, nullable, tokensCodec, type Codec } from './persist';
 import type { Registry } from './registry';
 
 const number: Codec<Decimal> = {
@@ -13,6 +14,8 @@ const number: Codec<Decimal> = {
     return Math.abs(exponentOf(value)) <= MAX_EXPONENT ? value : undefined;
   },
 };
+
+type Session<C extends object> = Flow<Decimal, Note<C>> & Pick<DecimalState<C>, 'entry' | 'caret'>;
 
 /** `readContext` recupera los ajustes con que se aplicó una función, o undefined si no son válidos. */
 export function decimalCodecs<C extends object>(
@@ -47,5 +50,19 @@ export function decimalCodecs<C extends object>(
     },
   };
 
-  return { history: listCodec(entry, HISTORY_LIMIT), memory: nullable(number) };
+  const flow = flowCodec(number, (id) => exists(id, true), note);
+
+  /** La cuenta a medias, con lo que se estaba escribiendo y el cursor. */
+  const session: Codec<Session<C>> = {
+    encode: (state) => ({ ...(flow.encode(state) as object), entry: state.entry, caret: state.caret }),
+    decode(raw) {
+      const { entry: text, caret } = (raw ?? {}) as Record<string, unknown>;
+      const read = flow.decode(raw);
+      if (!read || (read.mode === 'typing') !== isEntry(text)) return undefined;
+      const limit = isEntry(text) ? caretLimit(text) : 0;
+      return { ...read, entry: isEntry(text) ? text : null, caret: Number.isInteger(caret) ? Math.max(0, Math.min(caret as number, limit)) : 0 };
+    },
+  };
+
+  return { session, history: listCodec(entry, HISTORY_LIMIT), memory: nullable(number) };
 }

@@ -131,6 +131,32 @@ test('las flechas, Inicio y Fin mueven el cursor', async ({ page }) => {
   }
 });
 
+test('al volver a abrir sigue la cuenta que estaba a medias, con el cursor en su sitio', async ({ page }) => {
+  await page.keyboard.type('(30s+1.50');
+  await page.keyboard.press('ArrowLeft');
+  await page.reload();
+  await expect(page.locator('[data-calculator=scientific]')).toHaveAttribute('data-mounted');
+  await expect(page.locator('[data-calculator=scientific] .calc-expression')).toHaveText('( sin(30°) +');
+  await expect(value(page)).toHaveText('1,50');
+  await expect(value(page).locator('.calc-before')).toHaveText('1,50'.slice(0, -1));
+  await page.keyboard.press('Enter');
+  await expect(value(page)).toHaveText('2');
+});
+
+test('una cuenta guardada que está dañada no impide abrir', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  for (const broken of ['{', '7', '{"value":"1","tokens":["add","add"],"mode":"waiting","repeat":null}']) {
+    await page.evaluate((text) => localStorage.setItem('astra.scientific.session', text), broken);
+    await page.reload();
+    await expect(page.locator('[data-calculator=scientific]')).toHaveAttribute('data-mounted');
+    await expect(value(page)).toHaveText('0');
+    await page.keyboard.type('1+1=');
+    await expect(value(page)).toHaveText('2');
+  }
+  expect(errors).toEqual([]);
+});
+
 test('historial y memoria siguen ahí al volver a abrir, hasta borrarlos', async ({ page, isMobile }) => {
   const root = page.locator('[data-calculator=scientific]');
   const panel = async () => isMobile && page.getByRole('button', { name: 'Historial y memoria' }).click();
@@ -139,7 +165,6 @@ test('historial y memoria siguen ahí al volver a abrir, hasta borrarlos', async
   await page.getByRole('button', { name: 'Guardar en memoria' }).click();
   await page.reload();
   await expect(root.locator('.calc-memory-flag')).toBeVisible();
-  await expect(value(page)).toHaveText('0'); // la cuenta a medias no se guarda
   await panel();
   await expect(root.locator('.calc-memory output')).toHaveText('42');
   await page.getByRole('button', { name: '6 × 7 = 42' }).click();
@@ -148,7 +173,6 @@ test('historial y memoria siguen ahí al volver a abrir, hasta borrarlos', async
   await page.getByRole('button', { name: 'Borrar historial' }).click();
   await page.getByRole('button', { name: 'Borrar memoria' }).click();
   await page.reload();
-  await expect(value(page)).toHaveText('0');
   await expect(root.locator('.calc-memory-flag')).toBeHidden();
   await panel();
   await expect(root.getByText('Aquí aparecerán tus cálculos.')).toBeVisible();

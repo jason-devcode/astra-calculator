@@ -3,7 +3,7 @@
  * estar dañado o ser de otra versión: cada `Codec` traduce y, si no reconoce algo, lo descarta.
  */
 import type { Dispose, KeyValueStore } from './contracts';
-import type { Token } from './flow';
+import type { Flow, Token } from './flow';
 import type { Store } from './store';
 
 export interface Codec<T> {
@@ -58,6 +58,48 @@ export function tokensCodec<T, N = never>(value: Codec<T>, isOperator: (id: stri
   };
 }
 
+const MODES: readonly unknown[] = ['typing', 'result', 'waiting', 'closed'];
+
+/** Si los elementos se siguen como en una cuenta de verdad: evaluar una incoherente rompería el motor. */
+function isCoherent(tokens: readonly Token<unknown, unknown>[], mode: unknown): boolean {
+  let depth = 0;
+  let needsOperand = true;
+  for (const { type } of tokens) {
+    if (needsOperand !== (type === 'number' || type === 'open')) return false;
+    if (type === 'open') depth++;
+    if (type === 'close' && --depth < 0) return false;
+    needsOperand = type === 'open' || type === 'operator';
+  }
+  if (mode === 'closed') return tokens.at(-1)?.type === 'close';
+  return needsOperand && (mode !== 'waiting' || tokens.length > 0);
+}
+
+/** Una cuenta a medias. */
+export function flowCodec<T, N = never>(value: Codec<T>, isOperator: (id: string) => boolean, note?: Codec<N>): Codec<Flow<T, N>> {
+  const tokens = tokensCodec(value, isOperator, note);
+  return {
+    encode: (flow) => ({
+      value: value.encode(flow.value), tokens: tokens.encode(flow.tokens), mode: flow.mode,
+      note: flow.note === undefined || !note ? null : note.encode(flow.note),
+      repeat: flow.repeat && { id: flow.repeat.id, rhs: value.encode(flow.repeat.rhs) },
+    }),
+    decode(raw) {
+      const stored = (raw ?? {}) as Record<string, any>;
+      const shown = value.decode(stored['value']);
+      const list = tokens.decode(stored['tokens']);
+      const mode = stored['mode'];
+      if (shown === undefined || !list || !MODES.includes(mode) || !isCoherent(list, mode)) return undefined;
+      const rhs = stored['repeat'] ? value.decode(stored['repeat'].rhs) : undefined;
+      if (stored['repeat'] && (rhs === undefined || !isOperator(stored['repeat'].id))) return undefined;
+      return {
+        value: shown, tokens: list, mode,
+        note: stored['note'] ? note?.decode(stored['note']) : undefined,
+        repeat: rhs === undefined ? null : { id: stored['repeat'].id, rhs },
+      };
+    },
+  };
+}
+
 type Codecs<S> = { readonly [K in keyof S]?: Codec<S[K]> };
 
 /** Las partes guardadas que se pudieron leer, para mezclarlas con el estado inicial. */
@@ -77,6 +119,17 @@ export function persist<S>(store: Pick<Store<S, never>, 'state' | 'subscribe'>, 
     for (const key of Object.keys(codecs) as (keyof S & string)[]) {
       if (state[key] !== saved[key]) storage.set(key, codecs[key]!.encode(state[key]));
     }
+    saved = state;
+  });
+}
+
+/** Guarda varias partes juntas en `key` cuando cambia cualquiera de `watched`. */
+export function persistPart<S>(
+  store: Pick<Store<S, never>, 'state' | 'subscribe'>, storage: KeyValueStore, key: string, watched: readonly (keyof S)[], encode: (state: S) => unknown,
+): Dispose {
+  let saved = store.state;
+  return store.subscribe((state) => {
+    if (watched.some((part) => state[part] !== saved[part])) storage.set(key, encode(state));
     saved = state;
   });
 }
