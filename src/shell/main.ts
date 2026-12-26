@@ -31,8 +31,10 @@ const host = createHost(slots, (id) => createServices(id, i18n.scope(id)));
 const nav = document.getElementById('nav')!;
 
 async function route(): Promise<void> {
-  const requested = location.hash.slice(1);
-  await host.open(slots.has(requested) ? requested : [...slots.keys()][0]!);
+  const candidates = [location.hash.slice(1), storage.get('calculator'), ...slots.keys()];
+  const id = candidates.find((candidate): candidate is string => slots.has(candidate as string))!;
+  storage.set('calculator', id);
+  await host.open(id);
   language.translatePage();
   for (const link of nav.querySelectorAll('a')) {
     if (link.hash === `#${host.current}`) link.setAttribute('aria-current', 'page');
