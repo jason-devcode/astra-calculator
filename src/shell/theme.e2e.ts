@@ -4,8 +4,11 @@ const button = (page: Page) => page.getByRole('button', { name: /^Tema:/ });
 const expectTheme = async (page: Page, mode: 'automático' | 'claro' | 'oscuro', look: 'light' | 'dark') => {
   await expect(button(page)).toHaveAccessibleName(`Tema: ${mode}`);
   await expect(button(page)).toHaveText({ automático: 'Auto', claro: 'Claro', oscuro: 'Oscuro' }[mode], { useInnerText: true });
-  const brightness = await page.evaluate(() => getComputedStyle(document.body).backgroundColor.match(/\d+/g)!.map(Number).slice(0, 3).reduce((a, b) => a + b) / 3);
-  expect(brightness < 64 ? 'dark' : 'light').toBe(look);
+  // El aviso de que el escritorio ha cambiado llega un momento después: hay que esperarlo.
+  await expect.poll(() => page.evaluate(() => {
+    const [r, g, b] = getComputedStyle(document.body).backgroundColor.match(/\d+/g)!.map(Number);
+    return (r! + g! + b!) / 3 < 64 ? 'dark' : 'light';
+  })).toBe(look);
 };
 
 test('empieza en automático y sigue al escritorio aunque cambie con la app abierta', async ({ page }) => {
