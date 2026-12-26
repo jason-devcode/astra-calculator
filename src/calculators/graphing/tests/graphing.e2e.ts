@@ -181,6 +181,21 @@ test('la fórmula se compone mientras se escribe y sustituye al texto al salir',
   await expect(field(page, 0)).toBeFocused();
 });
 
+test('un exponente se vacía, se rellena de nuevo y, vacío, se quita', async ({ page }) => {
+  const math = row(page, 0).locator('.graph-math');
+  await field(page, 0).focus();
+  await page.keyboard.type('5+x^23');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  await expect(math.locator('.math-power .math-hole')).toBeVisible();
+  await page.keyboard.type('4');
+  await expect(field(page, 0)).toHaveValue('5+x^(4)');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  await expect(math.locator('.math-power')).toHaveCount(0);
+  await expect(field(page, 0)).toHaveValue('5+x');
+});
+
 test('lo que no se entiende se ve y se corrige como texto', async ({ page }) => {
   await field(page, 0).fill('x+)');
   await expect(field(page, 0)).toHaveCSS('opacity', '1');

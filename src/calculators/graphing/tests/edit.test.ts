@@ -62,8 +62,41 @@ describe('borrar', () => {
   ])('en %s deja %s', (from, to) => expect(backspace(from)).toBe(to));
 });
 
+describe('borrar por partes: primero lo de dentro, luego queda el hueco y al final se va la forma', () => {
+  const erasing = (from: string, times: number): string[] => {
+    const seen: string[] = [];
+    let edit = read(from);
+    for (let i = 0; i < times; i++) {
+      edit = erase(edit, typeset(edit.text));
+      seen.push(show(edit));
+    }
+    return seen;
+  };
+  it.each([
+    ['exponente', '5+x^(2a‸)', ['5+x^(2‸)', '5+x^(‸)', '5+x‸']],
+    ['exponente sin paréntesis', 'x^2‸', ['x^‸', 'x‸']],
+    ['denominador', '1/(2x‸)', ['1/(2‸)', '1/(‸)', '1‸']],
+    ['numerador', '3+(x‸)/(2)', ['3+(‸)/(2)', '3+‸(2)']],
+    ['numerador sin paréntesis', '3+x‸/(2)', ['3+‸/(2)', '3+‸(2)']],
+    ['logaritmo', '2ln(5‸)', ['2ln(‸)', '2‸']],
+    ['seno', 'x+sin(x‸)', ['x+sin(‸)', 'x+‸']],
+    ['raíz', '2√(x‸)', ['2√(‸)', '2‸']],
+    ['raíz cúbica', '2cbrt(x‸)', ['2cbrt(‸)', '2‸']],
+    ['valor absoluto', '2|x‸|', ['2|‸|', '2‸']],
+    ['seno al cuadrado', 'sin^2(x‸)', ['sin^2(‸)', '‸']],
+  ])('%s', (_, from, expected) => {
+    expect(erasing(from, expected.length)).toEqual(expected);
+  });
+  it('en el hueco se escribe un valor nuevo', () => expect(press(backspace('5+x^(2‸)'), '7', '+', 'sin(_)')).toBe('5+x^(7+sin(‸))'));
+  it('la tecla x² deja un exponente que se puede editar', () => {
+    expect(press('x‸', '^(2)_')).toBe('x^(2)‸');
+    expect(erasing('x^(2)‸', 3)).toEqual(['x^(2‸)', 'x^(‸)', 'x‸']);
+    expect(press('1/(x)‸', '^(2)_', '+')).toBe('(1/(x))^(2)+‸');
+  });
+});
+
 it('con las teclas no se puede llegar a una fórmula que no se componga, y borrando se vacía', () => {
-  const key = fc.constantFrom('x', '2', '+', '-', '*', 'sin(_)', '√(_)', '^(_)', '/(_)', '(_)', '|_|', ')', '²', '←', '→', '⌫', '⇧←');
+  const key = fc.constantFrom('x', '2', '+', '-', '*', 'sin(_)', '√(_)', '^(_)', '/(_)', '(_)', '|_|', ')', '²', '^(2)_', '←', '→', '⌫', '⇧←');
   return fc.assert(fc.property(fc.array(key, { maxLength: 25 }), (keys) => {
     let edit: Edit = { text: '', start: 0, end: 0 };
     for (const each of keys) {

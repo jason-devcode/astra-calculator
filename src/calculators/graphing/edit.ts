@@ -114,6 +114,9 @@ export function type({ text, start, end }: Edit, insert: string, box: Box | null
   return at(text.slice(0, start) + before + inside + after + text.slice(end), inside ? caret + inside.length + after.length : caret);
 }
 
+const isHole = (box: Box, index: number): boolean =>
+  'parts' in box && ((box.kind === 'hole' && box.from === index) || box.parts.some((part) => isHole(part, index)));
+
 /** Cierre que corresponde al paréntesis abierto en `open`; −1 si aún no está escrito. */
 function closing(text: string, open: number): number {
   let depth = 0;
@@ -127,6 +130,7 @@ function closing(text: string, open: number): number {
 export function erase(edit: Edit, box: Box | null): Edit {
   const { text, start, end } = edit;
   if (start !== end) return at(cut(text, start, end), start);
+  if (box && text[start] === '/' && isHole(box, start)) return at(cut(text, start, start + 1), start); // numerador vacío
   if (start === 0) return edit;
   if (!box) return at(cut(text, start - 1, start), start - 1);
   const all = leaves(box);
@@ -134,7 +138,8 @@ export function erase(edit: Edit, box: Box | null): Edit {
 
   /** Dónde empieza lo que va justo antes de `index` y se borra con ello: `sin`, `√`, `^` o `/`. */
   function opener(index: number): number {
-    const name = all.find((leaf) => leaf.kind === 'upright' && leaf.to === index);
+    const power = all.find((leaf) => leaf.to === index && /[\^²³]/.test(text[leaf.from]!)); // el de `sin^2(x)`
+    const name = all.find((leaf) => leaf.kind === 'upright' && leaf.to === (power?.from ?? index));
     if (name) return name.from;
     let from = index;
     while (from > 0 && !/[()|]/.test(text[from - 1]!) && !isDrawn(text, all, from - 1)) from--;
@@ -144,7 +149,8 @@ export function erase(edit: Edit, box: Box | null): Edit {
   const pair = text.slice(start - 1, start + 1);
   if (pair === '()' || pair === '||') {
     const from = opener(start - 1);
-    return at(cut(text, from, start + 1), from);
+    const over = text[start + 1] === '/' && !isDrawn(text, all, start - 1) ? 1 : 0; // era un numerador
+    return at(cut(text, from, start + 1 + over), from);
   }
   const unpaired = previous === '|' && text.split('|').length % 2 === 0;
   if (previous === ')' || (previous === '|' && !unpaired)) return step(edit, -1, box); // entra: borrar solo el cierre no se vería
