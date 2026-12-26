@@ -17,7 +17,7 @@ export const arithmetic: Operation[] = [
     },
   },
   {
-    id: 'mod', label: 'Mod', name: 'Resto de la división', keys: ['%'], arity: 2, precedence: 3,
+    id: 'mod', label: 'Mod', name: 'Resto de la división', keys: ['%'], place: 'pad', arity: 2, precedence: 3,
     apply(a, b, { width }) {
       nonZero(b);
       return signed(a, width) % signed(b, width);

@@ -84,7 +84,8 @@ const nibbles = Array.from({ length: 16 }, (_, i) => 15 - i);
         {rows.flat().map((k) => typeof k === 'number'
           ? <Key do={`digit:${k}`} enabled={`d${k}`} kind="digit" keys={k > 9 ? [hex(k), hex(k).toLowerCase()] : [hex(k)]}>{hex(k)}</Key>
           : <Key do={`op:${k}`} name={op(k).name} keys={op(k).keys}><Icon drawing={operationIcons[k]!} /></Key>)}
-        <Key do="op:neg" name={op('neg').name} keys={op('neg').keys} class="col-span-2"><Icon drawing={operationIcons['neg']!} /></Key>
+        <Key do="op:neg" name={op('neg').name} keys={op('neg').keys}><Icon drawing={operationIcons['neg']!} /></Key>
+        <Key do="op:mod" name={op('mod').name} keys={op('mod').keys}>{op('mod').label}</Key>
         <Key do="digit:0" kind="digit" keys={['0']} class="col-span-2">0</Key>
         <Key do="do:equals" name="Calcular" kind="primary" keys={['=', 'Enter']} class="col-span-2"><Icon drawing={equalsIcon} /></Key>
       </div>

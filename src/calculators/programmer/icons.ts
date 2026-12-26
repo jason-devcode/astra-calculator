@@ -16,16 +16,13 @@ export const operationIcons: Readonly<Record<string, Drawing>> = {
   not: { d: 'M5 5l11 7-11 7zM1 12h4' + bubble },
   nand: { d: 'M5 5h4a7 7 0 0 1 0 14H5zM1 9h4M1 15h4' + bubble },
   nor: { d: 'M4 5c3 4.5 3 9.5 0 14h3c4.5 0 7.5-3 9-7-1.5-4-4.5-7-9-7zM1 9h4.7M1 15h4.7' + bubble },
-  // La barra es el bit de signo, que no se mueve.
   lsh: { d: 'M11 6l-6 6 6 6M19 6l-6 6 6 6' },
-  rsh: { d: 'M4 5v14M8 6l6 6-6 6M15 6l6 6-6 6' },
-  rshl: { d: 'M5 6l6 6-6 6M13 6l6 6-6 6' },
+  rsh: { d: 'M5 6l6 6-6 6M13 6l6 6-6 6' },
   // El punto central es el acarreo.
   rol: { d: left },
   ror: { d: right },
   rcl: { d: left + carry },
   rcr: { d: right + carry },
-  mod: { d: 'M18 6 6 18M5 7.5a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M14 16.5a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0' },
   add: { d: 'M12 5v14M5 12h14' },
   sub: { d: 'M5 12h14' },
   mul: { d: 'M6.5 6.5l11 11M17.5 6.5l-11 11' },

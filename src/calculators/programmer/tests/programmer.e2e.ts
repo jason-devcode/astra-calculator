@@ -107,8 +107,8 @@ test('las compuertas van arriba, los movimientos de bits abajo, y todas con su n
     return [...byTop.entries()].sort(([a], [b]) => a - b).map(([, names]) => names);
   });
   expect(rows).toEqual([
-    ['And', 'Or', 'Xor', 'Not', 'Nand', 'Nor', 'Mod'],
-    ['Lsh', 'Rsh', 'RshL', 'RoL', 'RoR', 'RcL', 'RcR'],
+    ['And', 'Or', 'Xor', 'Not', 'Nand', 'Nor'],
+    ['Lsh', 'Rsh', 'RoL', 'RoR', 'RcL', 'RcR'],
   ]);
 });
 

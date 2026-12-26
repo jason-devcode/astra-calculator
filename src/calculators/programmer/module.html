@@ -31,10 +31,10 @@
   <h2>Comportamiento</h2>
   <ul>
     <li>El valor es un patrón de bits sin signo; solo DEC lo lee con signo.</li>
-    <li>Precedencia, de mayor a menor: <code>× ÷ Mod Lsh Rsh RshL</code>, <code>+ −</code>, <code>And Nand Nor</code>, <code>Or Xor</code>. A igualdad, de izquierda a derecha.</li>
+    <li>Precedencia, de mayor a menor: <code>× ÷ Mod Lsh Rsh</code>, <code>+ −</code>, <code>And Nand Nor</code>, <code>Or Xor</code>. A igualdad, de izquierda a derecha.</li>
     <li>Al desbordar se descartan los bits altos, como en un registro.</li>
     <li>División y resto truncan hacia cero.</li>
-    <li>Desplazar el ancho completo o más vacía el registro (o lo llena de signo con <code>Rsh</code>). Un desplazamiento negativo es un error.</li>
+    <li><code>Rsh</code> rellena siempre con ceros, también en negativos; no hay desplazamiento con signo. Desplazar el ancho completo o más vacía el registro. Un desplazamiento negativo es un error.</li>
     <li><code>RoL RoR RcL RcR</code> rotan un bit; las dos últimas pasan por el acarreo.</li>
     <li>Al ensanchar se extiende el signo; al estrechar se trunca. También afecta a los operandos pendientes.</li>
     <li><code>=</code> repetido vuelve a aplicar la última operación.</li>

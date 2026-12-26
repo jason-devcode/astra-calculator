@@ -11,8 +11,7 @@ const top = ({ width }: Env): bigint => BigInt(width - 1);
 
 export const shift: Operation[] = [
   { id: 'lsh', label: 'Lsh', name: 'Desplazar a la izquierda', keys: ['<'], place: 'lower', arity: 2, precedence: 3, apply: (a, b, env) => a << count(b, env) },
-  { id: 'rsh', label: 'Rsh', name: 'Desplazar a la derecha con signo', keys: ['>'], place: 'lower', arity: 2, precedence: 3, apply: (a, b, env) => signed(a, env.width) >> count(b, env) },
-  { id: 'rshl', label: 'RshL', name: 'Desplazar a la derecha con ceros', place: 'lower', arity: 2, precedence: 3, apply: (a, b, env) => a >> count(b, env) },
+  { id: 'rsh', label: 'Rsh', name: 'Desplazar a la derecha', keys: ['>'], place: 'lower', arity: 2, precedence: 3, apply: (a, b, env) => a >> count(b, env) },
   { id: 'rol', label: 'RoL', name: 'Rotar un bit a la izquierda', place: 'lower', arity: 1, apply: (a, env) => (a << 1n) | (a >> top(env)) },
   { id: 'ror', label: 'RoR', name: 'Rotar un bit a la derecha', place: 'lower', arity: 1, apply: (a, env) => (a >> 1n) | ((a & 1n) << top(env)) },
   {

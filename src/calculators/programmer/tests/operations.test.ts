@@ -39,8 +39,7 @@ describe('32 bits frente a los operadores nativos', () => {
   it('desplazamientos', () => {
     return fc.assert(fc.property(int, fc.integer({ min: 0, max: 31 }), (a, n) => {
       expect(apply('lsh', 32, u(a), BigInt(n))).toBe(u(a << n));
-      expect(apply('rsh', 32, u(a), BigInt(n))).toBe(u(a >> n));
-      expect(apply('rshl', 32, u(a), BigInt(n))).toBe(BigInt(a >>> n));
+      expect(apply('rsh', 32, u(a), BigInt(n))).toBe(BigInt(a >>> n));
     }));
   });
 });
@@ -87,12 +86,14 @@ describe('rotaciones y bordes', () => {
     expect(evaluate.unary(rcr, 1n, env(8))).toEqual({ value: 0n, carry: true });
     expect(evaluate.unary(rcr, 0n, env(8, true))).toEqual({ value: 0x80n, carry: false });
   });
-  it('desplazar todo el ancho o más vacía el registro o lo llena de signo', () => {
+  it('desplazar todo el ancho o más vacía el registro', () => {
     expect(apply('lsh', 8, 0xffn, 8n)).toBe(0n);
-    expect(apply('rshl', 8, 0xffn, 200n >> 1n)).toBe(0n);
-    expect(apply('rsh', 8, 0x80n, 100n)).toBe(0xffn);
+    expect(apply('rsh', 8, 0xffn, 100n)).toBe(0n);
     // Un desplazamiento enorme no debe intentar reservar memoria.
     expect(apply('lsh', 64, 1n, 0x7fffffffffffffffn)).toBe(0n);
+  });
+  it('a la derecha entra un cero aunque el número sea negativo', () => {
+    expect(apply('rsh', 8, 0b1000_0000n, 1n)).toBe(0b0100_0000n);
   });
   it('rechaza dividir por cero y desplazar en negativo', () => {
     expect(() => apply('div', 64, 1n, 0n)).toThrow('dividir por cero');
