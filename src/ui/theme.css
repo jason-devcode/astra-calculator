@@ -95,6 +95,13 @@
     &:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
   }
 
+  .dialog {
+    @apply m-auto w-80 max-w-[85vw] rounded-control bg-container p-5 text-on-surface;
+    &::backdrop { background: rgb(0 0 0 / 0.45); }
+    > .dialog-body { @apply max-h-[40vh] overflow-y-auto py-3 whitespace-pre-line text-on-variant; }
+    > form { @apply flex justify-end; }
+  }
+
   /* Selector segmentado. */
   .segmented {
     @apply flex h-10 rounded-control bg-container p-1;

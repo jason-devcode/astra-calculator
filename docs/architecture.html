@@ -81,6 +81,7 @@
   <p><code>Calculator</code> es la estructura completa: barra, pantalla, zona de trabajo y panel lateral con memoria e historial. Sus comentarios dicen qué datos espera de la vista.</p>
   <p><strong>Tamaño del número:</strong> <code>displaySize</code> elige uno según las cifras y <code>bindFit</code> (<code>src/ui/fit.ts</code>) lo encoge si no cabe. No basta con contar cifras: el usuario puede tener ampliada la letra del sistema.</p>
   <p><strong>Cursor:</strong> <code>bindCaret</code> (<code>src/ui/caret.ts</code>) traduce la pulsación o las flechas a «cifras a la derecha» y el motor inserta o borra ahí. Contar desde la derecha y sin separadores evita recolocarlo cuando cambian los puntos de millar.</p>
+  <p><strong>Preguntas:</strong> <code>Confirm</code> y <code>confirm(dialog, texto)</code>, solo cuando la acción afecta a más de lo que se ve; lo demás se hace y se puede deshacer.</p>
   <p>Otros componentes: <code>Key</code>, <code>Segmented</code>, <code>AppBar</code>, <code>Icon</code>. Clases: <code>calc-controls</code>, <code>calc-pad</code>, <code>calc-tray</code>, <code>calc-keys</code>, <code>key</code>, <code>icon-button</code>, <code>text-button</code>, <code>segmented</code>, <code>side-sheet</code>.</p>
 </section>
 <section id="theme" data-kind="module" data-source="src/shell/theme.ts">

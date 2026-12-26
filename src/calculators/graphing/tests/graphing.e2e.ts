@@ -133,6 +133,29 @@ test('animar lleva el valor de un límite al otro y vuelve, hasta pausarlo', asy
   await expect(field(page, 1)).toHaveValue(stopped);
 });
 
+test('borrar algo que otras filas usan pregunta antes, y se van juntas', async ({ page }) => {
+  for (const [i, text] of ['a = 2', 'a x', 'g(x) + 1', 'x^2'].entries()) {
+    if (i > 0) await page.getByRole('button', { name: 'Añadir', exact: true }).click();
+    await field(page, i).fill(text);
+  }
+  await showAll(page);
+  const dialog = page.getByRole('dialog', { name: 'Otras filas dependen de esta' });
+  await row(page, 0).getByRole('button', { name: 'Quitar' }).click();
+  await expect(dialog).toContainText('g(x) = a x');
+  await expect(dialog).toContainText('h(x) = g(x) + 1');
+  await expect(dialog).not.toContainText('x^2');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(row(page, 1)).toBeVisible(); // al cancelar no se borra nada
+  await row(page, 0).getByRole('button', { name: 'Quitar' }).click();
+  await dialog.getByRole('button', { name: 'Borrar todas' }).click();
+  await expect(page.locator('.graph-row:visible')).toHaveCount(1);
+  await expect(field(page, 3)).toHaveValue('x^2');
+  await row(page, 3).getByRole('button', { name: 'Quitar' }).click(); // nadie la usa: sin preguntas
+  await expect(dialog).toBeHidden();
+  await expect(field(page, 0)).toHaveValue('');
+});
+
 test('un punto se arrastra y su fila se actualiza; lo demás mueve la gráfica', async ({ page }) => {
   await field(page, 0).fill('A = (1, 2)');
   await page.mouse.move(...await place(page, 1, 2));

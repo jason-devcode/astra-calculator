@@ -1,5 +1,5 @@
 /** Qué es cada fila —función, número, punto o ecuación— y cómo se usan unas a otras. */
-import { compile, FormulaError, type Formula } from './formula';
+import { compile, FormulaError, namesIn, type Formula } from './formula';
 import type { Slider } from './slider';
 
 export interface Slot {
@@ -64,7 +64,8 @@ function classify(text: string, automatic: string): Row {
   return { kind: 'equation', sides: [text.slice(0, equals), text.slice(equals + 1)] };
 }
 
-export function analyse(slots: readonly (Slot | null)[]): Item[] {
+/** Cada fila ya clasificada y qué fila define cada nombre. */
+function classifyAll(slots: readonly (Slot | null)[]): { rows: Row[]; owners: Map<string, number> } {
   const rows = slots.map((slot, i) => classify(slot?.text ?? '', AUTOMATIC[i] ?? ''));
   const owners = new Map<string, number>();
   const own = (typed: boolean): void => rows.forEach((row, i) => {
@@ -74,6 +75,24 @@ export function analyse(slots: readonly (Slot | null)[]): Item[] {
   });
   own(true); // los nombres escritos mandan sobre los automáticos
   own(false);
+  return { rows, owners };
+}
+
+const textsOf = (row: Row): readonly string[] =>
+  row.kind === 'empty' ? [] : row.kind === 'point' ? row.body : row.kind === 'equation' ? row.sides : [row.body];
+
+/** Filas que dejarían de valer sin la fila `index`: las que la usan, las que usan a estas, etcétera. */
+export function dependentsOf(slots: readonly (Slot | null)[], index: number): number[] {
+  const { rows, owners } = classifyAll(slots);
+  const uses = rows.map((row) => new Set(textsOf(row).flatMap((text) => [...namesIn(text)]).map((name) => owners.get(name))));
+  const lost = new Set([index]);
+  for (const each of lost) uses.forEach((used, i) => used.has(each) && lost.add(i)); // recorre también lo que va añadiendo
+  lost.delete(index);
+  return [...lost].sort((a, b) => a - b);
+}
+
+export function analyse(slots: readonly (Slot | null)[]): Item[] {
+  const { rows, owners } = classifyAll(slots);
 
   const items: (Item | undefined)[] = rows.map(() => undefined);
   const visiting = new Set<number>();

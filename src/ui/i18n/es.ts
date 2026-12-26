@@ -37,6 +37,7 @@ export default {
   'history.clear': 'Borrar historial',
   'history.close': 'Cerrar',
   'history.empty': 'Aquí aparecerán tus cálculos.',
+  'dialog.cancel': 'Cancelar',
   'sheets.open': 'Abrir las hojas',
   'sheets.label': 'Hojas y notas',
   'sheets.keep': 'Guardar en la hoja',

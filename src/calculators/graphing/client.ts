@@ -1,8 +1,10 @@
 import type { KeyValueStore, Mount, Scene } from '@/core/contracts';
 import { persist, restore } from '@/core/persist';
 import { createStore } from '@/core/store';
-import { bindActions, bindView, isEditing } from '@/ui/hyper';
+import { confirm } from '@/ui/confirm';
+import { bindActions, bindView, isCovered, isEditing } from '@/ui/hyper';
 import { codecs } from './codecs';
+import { dependentsOf } from './document';
 import { erase, nearestStop, nextStop, step, type, wholeParts, type Edit } from './edit';
 import { blankRow, initialState, reduce, type Action, type State } from './engine';
 import { bindGestures } from './gestures';
@@ -259,6 +261,10 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
     };
   }
 
+  /** Una fila como se lee: `f(x) = x^2`, aunque el nombre sea automático. */
+  const rowText = (index: number): string =>
+    [present(store.state, i18n)[`name${index}`], store.state.slots[index]!.text.trim()].filter(Boolean).join(' ');
+
   const move = (dx: number, dy: number): void => send({ type: 'window', window: pan(store.state.window, dx, dy) });
   const scale = (factor: number, px = host.clientWidth / 2, py = host.clientHeight / 2): void =>
     send({ type: 'window', window: zoom(store.state.window, size(), px, py, factor) });
@@ -317,10 +323,14 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
       setValue(index, Number(value));
     },
     toggle: (i) => send({ type: 'toggle', index: Number(i) }),
-    remove(i) {
-      pause(Number(i));
-      send({ type: 'remove', index: Number(i) });
-      if (selected === Number(i)) select(null);
+    async remove(i) {
+      const index = Number(i);
+      const lost = dependentsOf(store.state.slots, index);
+      const rows = lost.map(rowText).join('\n');
+      if (lost.length && !await confirm(root.querySelector<HTMLDialogElement>('#graph-confirm-remove')!, i18n.t('remove.body', { rows }))) return;
+      for (const each of [index, ...lost]) pause(each);
+      if (selected !== null && [index, ...lost].includes(selected)) select(null);
+      send({ type: 'remove', index });
     },
     create(i) {
       const item = itemsOf(store.state)[Number(i)]!;
@@ -330,9 +340,7 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
     },
     add: addRow,
     keep(i) {
-      const index = Number(i);
-      const name = present(store.state, i18n)[`name${index}`];
-      sheets.add({ expression: [name, store.state.slots[index]!.text.trim()].filter(Boolean).join(' '), result: '' });
+      sheets.add({ expression: rowText(Number(i)), result: '' });
     },
     list: () => showRows(!all),
     tab(id) {
@@ -438,7 +446,7 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') setFull(false);
     const step = { ArrowLeft: [40, 0], ArrowRight: [-40, 0], ArrowUp: [0, 40], ArrowDown: [0, -40] }[event.key];
-    if (!step || isEditing() || document.querySelector(':popover-open:not(.toast)')) return;
+    if (!step || isEditing() || isCovered()) return;
     event.preventDefault();
     move(step[0]!, step[1]!);
   }, listeners);

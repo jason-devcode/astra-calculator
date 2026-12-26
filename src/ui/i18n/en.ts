@@ -39,6 +39,7 @@ export default {
   'history.clear': 'Clear history',
   'history.close': 'Close',
   'history.empty': 'Your calculations will appear here.',
+  'dialog.cancel': 'Cancel',
   'sheets.open': 'Open sheets',
   'sheets.label': 'Sheets and notes',
   'sheets.keep': 'Save to sheet',

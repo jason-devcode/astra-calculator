@@ -205,6 +205,10 @@ export function parse(source: string, lookup: Lookup = () => undefined, lenient 
   return tree;
 }
 
+/** Nombres de una letra que usa un texto, exista o no lo que nombran. */
+export const namesIn = (source: string): Set<string> =>
+  new Set(tokenize(source, () => undefined, true).filter(({ type, text }) => type === 'name' && !NAMES.includes(text)).map(({ text }) => text));
+
 export interface Compiled {
   readonly formula: Formula;
   readonly usesX: boolean;

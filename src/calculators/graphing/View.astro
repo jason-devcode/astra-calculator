@@ -1,5 +1,6 @@
 ---
 import AppBar from '@/ui/AppBar.astro';
+import Confirm from '@/ui/Confirm.astro';
 import Icon from '@/ui/Icon.astro';
 import Key from '@/ui/Key.astro';
 import Segmented from '@/ui/Segmented.astro';
@@ -84,4 +85,5 @@ const rows = Array.from({ length: SLOTS }, (_, i) => i);
     ))}
   </section>
   <Settings id="graph-settings" />
+  <Confirm id="graph-confirm-remove" title={t('remove.title')} accept={t('remove.accept')} />
 </div>

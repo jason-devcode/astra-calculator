@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analyse, type Item } from '../document';
+import { analyse, dependentsOf, type Item } from '../document';
 
 const items = (...texts: string[]): Item[] => analyse(texts.map((text) => ({ text, visible: true })));
 const value = (item: Item | undefined, x: number) => (item?.kind === 'function' ? item.formula(x, 0) : undefined);
@@ -50,4 +50,19 @@ describe('unas filas usan otras, en cualquier orden', () => {
   it('un hueco vacío no define nada', () => {
     expect(analyse([null, { text: 'x', visible: false }])).toMatchObject([{ kind: 'empty' }, { kind: 'function', name: 'g' }]);
   });
+});
+
+describe('qué depende de una fila', () => {
+  const lost = (index: number, ...texts: string[]) => dependentsOf(texts.map((text) => ({ text, visible: true })), index);
+  it('lo que la usa y, a su vez, lo que usa a eso', () => {
+    const rows = ['a = 2', 'a x^2', 'g(x) = f(x+1)', 'b = 2a', '(b, 1)', 'x + 1', 'x^2 + y^2 = a'];
+    // La fila 1 no tiene nombre: es g por su sitio, pero la 2 ya se llama g. Así que nadie la usa.
+    expect(lost(0, ...rows)).toEqual([1, 3, 4, 6]);
+    expect(lost(3, ...rows)).toEqual([4]);
+    expect(lost(5, ...rows)).toEqual([]);
+  });
+  it('por el nombre automático también', () => expect(lost(0, 'x^2', 'f(x) + 1', '2g(x)')).toEqual([1, 2]));
+  it('una letra dentro de una función no es un uso', () => expect(lost(0, 's = 1', 'sin(x)', 'asin(x) + abs(x)')).toEqual([]));
+  it('una fila con otro error también cuenta', () => expect(lost(0, 'a = 1', 'z a', 'a +')).toEqual([1, 2]));
+  it('un ciclo no lo deja colgado', () => expect(lost(0, 'a = b', 'b = a')).toEqual([1]));
 });

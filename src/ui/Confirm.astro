@@ -1,0 +1,16 @@
+---
+/** Pregunta antes de algo que afecta a más de lo que se ve. Se abre con `confirm` de `confirm.ts`. */
+import { mark, textOf, type Text } from './text';
+import { ui } from './texts';
+
+interface Props { id: string; title: Text; accept: Text }
+const { id, title, accept } = Astro.props;
+---
+<dialog id={id} class="dialog" aria-labelledby={`${id}-title`}>
+  <h2 id={`${id}-title`} class="text-lg font-medium" {...mark({ text: title })}>{textOf(title)}</h2>
+  <p class="dialog-body"></p>
+  <form method="dialog">
+    <button class="text-button" value="cancel" {...mark({ text: ui('dialog.cancel') })}>{textOf(ui('dialog.cancel'))}</button>
+    <button class="text-button" value="accept" {...mark({ text: accept })}>{textOf(accept)}</button>
+  </form>
+</dialog>

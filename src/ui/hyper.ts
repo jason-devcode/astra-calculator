@@ -80,6 +80,9 @@ export function bindView(root: ParentNode): (view: View) => void {
 /** Si el usuario está escribiendo en un campo: el teclado y el portapapeles son suyos. */
 export const isEditing = (): boolean => document.activeElement?.matches('input, textarea') ?? false;
 
+/** Si hay un panel o una pregunta delante: las teclas no son para lo que hay detrás. */
+export const isCovered = (): boolean => document.querySelector(':popover-open:not(.toast), dialog[open]') !== null;
+
 /** Un único listener por raíz para clics y otro para teclado. */
 export function bindActions(root: HTMLElement, handlers: Handlers): Dispose {
   const stop = new AbortController();
@@ -113,7 +116,7 @@ export function bindActions(root: HTMLElement, handlers: Handlers): Dispose {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     // Un control enfocado con Tab conserva su Enter, y un panel abierto su Escape.
     if (event.key === 'Enter' && (event.target as Element).closest('button, a')) return;
-    if (isEditing() || document.querySelector(':popover-open:not(.toast)')) return;
+    if (isEditing() || isCovered()) return;
     const element = keys.get(event.key);
     if (!element) return;
     event.preventDefault();

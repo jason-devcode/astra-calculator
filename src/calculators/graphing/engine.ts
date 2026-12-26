@@ -1,4 +1,4 @@
-import type { Slot } from './document';
+import { dependentsOf, type Slot } from './document';
 import { defaults, NAME_LIMIT, THICKNESS, type Settings, type TextSetting, type Toggle } from './settings';
 import type { Slider } from './slider';
 import { initialWindow, type Window } from './window';
@@ -14,7 +14,9 @@ export interface State {
 }
 export type Action =
   | { type: 'edit'; index: number; text: string }
-  | { type: 'toggle' | 'remove'; index: number }
+  | { type: 'toggle'; index: number }
+  /** Quita la fila y las que dependen de ella. */
+  | { type: 'remove'; index: number }
   | { type: 'slider'; index: number; slider: Slider }
   | { type: 'add' }
   /** Crea el deslizador que le falta a una función. */
@@ -50,7 +52,8 @@ export function reduce(state: State, action: Action): State {
       return slot ? put(action.index, { ...slot, visible: !slot.visible }) : state;
     }
     case 'remove': {
-      const next = put(action.index, null);
+      const lost = [action.index, ...dependentsOf(slots, action.index)];
+      const next = { ...state, slots: slots.map((slot, i) => (lost.includes(i) ? null : slot)) };
       return next.slots.some(Boolean) ? next : { ...state, slots: initialState.slots };
     }
     case 'add':
