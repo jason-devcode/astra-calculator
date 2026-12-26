@@ -5,12 +5,10 @@ import { persist, restore } from '@/core/persist';
 import { createStore } from '@/core/store';
 import { bindCaret } from '@/ui/caret';
 import { bindActions, bindView } from '@/ui/hyper';
-import { codecs } from './codecs';
+import { ANGLES, codecs } from './codecs';
 import type { Angle } from './contracts';
 import { initialState, reduce, type Action, type State } from './engine';
 import { createPresenter } from './view-model';
-
-const ANGLES: readonly unknown[] = ['deg', 'rad', 'grad'];
 
 const mount: Mount = (root, { storage, i18n }) => {
   const angle = storage.get('angle');
