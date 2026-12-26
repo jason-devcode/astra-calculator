@@ -102,6 +102,16 @@ test('el tamaño muestra los bits y, debajo, el nombre de la palabra', async ({ 
   expect(name.height).toBeLessThan(number.height);
 });
 
+for (const [width, height, minimum] of [[320, 568, 20], [412, 915, 36], [640, 1000, 36]] as const) {
+  test(`los símbolos del teclado se ven bien en ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    for (const name of ['Dividir', 'Multiplicar', 'Restar', 'Sumar', 'Cambiar signo', 'Calcular']) {
+      const box = await page.getByRole('button', { name, exact: true }).locator('svg').boundingBox();
+      expect(box!.height, name).toBeGreaterThanOrEqual(minimum);
+    }
+  });
+}
+
 // El peor caso visual: 64 bits a 1 en cada tamaño soportado.
 for (const [width, height] of [[320, 568], [360, 640], [412, 915], [740, 360], [768, 1024], [1280, 800]] as const) {
   test(`cabe sin desbordar en ${width}×${height}`, async ({ page }) => {

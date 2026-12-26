@@ -26,7 +26,14 @@ export const operationIcons: Readonly<Record<string, Drawing>> = {
   rcl: { d: left + carry },
   rcr: { d: right + carry },
   mod: { d: 'M18 6 6 18M5 7.5a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M14 16.5a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0' },
+  add: { d: 'M12 5v14M5 12h14' },
+  sub: { d: 'M5 12h14' },
+  mul: { d: 'M6.5 6.5l11 11M17.5 6.5l-11 11' },
+  div: { d: 'M5 12h14M11.2 6a.8.8 0 1 0 1.6 0 .8.8 0 1 0-1.6 0M11.2 18a.8.8 0 1 0 1.6 0 .8.8 0 1 0-1.6 0' },
+  neg: { d: 'M12 4v10M7 9h10M7 19h10' },
 };
+
+export const equalsIcon: Drawing = { d: 'M5 9h14M5 15h14' };
 
 export const memoryIcons = {
   clear: { d: chip + 'M10 10l4 4M14 10l-4 4' },

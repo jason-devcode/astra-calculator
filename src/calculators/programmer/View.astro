@@ -3,7 +3,7 @@ import AppBar from '@/ui/AppBar.astro';
 import Icon from '@/ui/Icon.astro';
 import Key from '@/ui/Key.astro';
 import Segmented from '@/ui/Segmented.astro';
-import { memoryIcons, operationIcons, tabIcons } from './icons';
+import { equalsIcon, memoryIcons, operationIcons, tabIcons } from './icons';
 import { operations } from './operations';
 import './style.css';
 
@@ -71,13 +71,13 @@ const nibbles = Array.from({ length: 16 }, (_, i) => 15 - i);
         <Key do="do:clearEntry" name="Borrar entrada" keys={['Delete']}>CE</Key>
         <Key do="do:clear" name="Borrar todo" keys={['Escape']}>C</Key>
         <Key do="do:backspace" name="Borrar último dígito" keys={['Backspace']}><Icon name="backspace" /></Key>
-        <Key do="op:div" name={op('div').name} keys={op('div').keys}>{op('div').label}</Key>
+        <Key do="op:div" name={op('div').name} keys={op('div').keys}><Icon drawing={operationIcons['div']!} /></Key>
         {rows.flat().map((k) => typeof k === 'number'
           ? <Key do={`digit:${k}`} enabled={`d${k}`} kind="digit" keys={k > 9 ? [hex(k), hex(k).toLowerCase()] : [hex(k)]}>{hex(k)}</Key>
-          : <Key do={`op:${k}`} name={op(k).name} keys={op(k).keys}>{op(k).label}</Key>)}
-        <Key do="op:neg" name={op('neg').name} keys={op('neg').keys} class="col-span-2">{op('neg').label}</Key>
+          : <Key do={`op:${k}`} name={op(k).name} keys={op(k).keys}><Icon drawing={operationIcons[k]!} /></Key>)}
+        <Key do="op:neg" name={op('neg').name} keys={op('neg').keys} class="col-span-2"><Icon drawing={operationIcons['neg']!} /></Key>
         <Key do="digit:0" kind="digit" keys={['0']} class="col-span-2">0</Key>
-        <Key do="do:equals" name="Calcular" kind="primary" keys={['=', 'Enter']} class="col-span-2">=</Key>
+        <Key do="do:equals" name="Calcular" kind="primary" keys={['=', 'Enter']} class="col-span-2"><Icon drawing={equalsIcon} /></Key>
       </div>
     </div>
 
