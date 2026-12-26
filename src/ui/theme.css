@@ -91,8 +91,13 @@
     }
   }
 
-  /* El icono muestra el tema actual. */
-  :root:not([data-theme='dark']) .theme-dark, [data-theme='dark'] .theme-light { display: none; }
+  /* Solo se ve el modo activo: automático, claro u oscuro. */
+  [data-theme-toggle] {
+    > span { display: none; justify-items: center; }
+    svg { @apply size-5; }
+    small { @apply text-[10px] leading-3; }
+  }
+  [data-theme-mode='auto'] [data-theme-toggle] > .theme-auto, [data-theme-mode='light'] [data-theme-toggle] > .theme-light, [data-theme-mode='dark'] [data-theme-toggle] > .theme-dark { display: grid; }
 
   .app-bar { @apply flex h-12 shrink-0 items-center gap-1 pl-2; }
   .app-bar h1 { @apply flex-1 pl-2 text-lg font-medium; }

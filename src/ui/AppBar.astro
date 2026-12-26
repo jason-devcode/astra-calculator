@@ -5,8 +5,10 @@ interface Props { title: string }
 <header class="app-bar">
   <button type="button" class="icon-button" popovertarget="nav" aria-label="Cambiar de calculadora"><Icon name="menu" /></button>
   <h1>{Astro.props.title}</h1>
-  <button type="button" class="icon-button" data-theme-toggle aria-label="Tema oscuro" title="Cambiar entre tema claro y oscuro">
-    <span class="theme-light"><Icon name="sun" /></span><span class="theme-dark"><Icon name="moon" /></span>
+  <button type="button" class="icon-button" data-theme-toggle aria-label="Tema: automático" title="Cambiar el tema: automático, claro u oscuro">
+    <span class="theme-auto"><Icon name="auto" /><small>Auto</small></span>
+    <span class="theme-light"><Icon name="sun" /><small>Claro</small></span>
+    <span class="theme-dark"><Icon name="moon" /><small>Oscuro</small></span>
   </button>
   <slot />
 </header>
