@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Color de fondo del tema claro, en src/ui/theme.css -->
+  <color name="astra_surface">#B4C5D7</color>
+</resources>

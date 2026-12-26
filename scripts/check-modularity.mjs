@@ -21,8 +21,8 @@ async function scenario(name, removed) {
   const dir = mkdtempSync(join(tmpdir(), 'astra-'));
   try {
     cpSync(root, dir, { recursive: true, filter: (path) => path === root || !skip.has(basename(path)) });
-    cpSync(join(root, 'src-tauri/tauri.conf.json'), join(dir, 'src-tauri/tauri.conf.json'));
-    cpSync(join(root, 'src-tauri/Cargo.toml'), join(dir, 'src-tauri/Cargo.toml'));
+    // De lo nativo, solo lo que miran los tests: `target` y `gen` pesan gigas.
+    for (const part of ['tauri.conf.json', 'Cargo.toml', 'android']) cpSync(join(root, 'src-tauri', part), join(dir, 'src-tauri', part), { recursive: true });
     symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'));
     if (removed) rmSync(join(dir, 'src/calculators', removed), { recursive: true });
     await run('node', ['scripts/new-calculator.mjs', 'demo', 'Demo'], { cwd: dir });

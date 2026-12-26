@@ -25,7 +25,7 @@
 </section>
 <section id="task-release" data-kind="task" data-status="done">
   <h2>Compilar y publicar solo</h2>
-  <p>Cada subida a <code>main</code> que pasa los tests compila AppImage, deb e instalador de Windows, abre la app en ambos sistemas y renueva la versión <code>nightly</code> con sus hashes SHA-256. Los archivos no van firmados.</p>
+  <p>Cada subida a <code>main</code> que pasa los tests compila AppImage, deb, instalador de Windows y los APK, abre la app en los tres sistemas y renueva la versión <code>nightly</code> con sus hashes SHA-256. Los de Linux y Windows no van firmados.</p>
   <p>Para una versión definitiva: cambiar <code>version</code> en <code>package.json</code>, hacer commit y subir la etiqueta <code>vX.Y.Z</code> correspondiente. Si no coinciden, no se publica.</p>
 </section>
 <section id="task-standard" data-kind="task" data-status="todo">
@@ -40,9 +40,16 @@
   <h2>Calculadora gráfica</h2>
   <p>Primera en usar <code>services.graphics</code>.</p>
 </section>
-<section id="task-android" data-kind="task" data-status="todo">
+<section id="task-android" data-kind="task" data-status="done">
   <h2>APK de Android</h2>
-  <p>Después de escritorio: <code>pnpm tauri android init</code>, <code>pnpm tauri android dev</code> en un emulador y <code>pnpm tauri android build --apk</code>. Revisar márgenes seguros y el botón Atrás.</p>
+  <p>GitHub compila un APK por arquitectura: <code>arm64-v8a</code> (ARMv8-A), <code>armeabi-v7a</code> (ARMv7-A), <code>x86</code> y <code>x86_64</code>. Después <code>scripts/check-android.mjs</code> los abre en un emulador, hace una cuenta pulsando la pantalla y comprueba que las barras del sistema no tapan la app. El emulador es de 64 bits: los dos de 32 bits se compilan y se revisan, pero no se abren.</p>
+  <p>Versiones: de Android 7.0 (API 24, el mínimo de Tauri) a Android 16 (API 36, con la que se compila). En el emulador se prueba con Android 15. La interfaz necesita Android System WebView 114 o posterior, por <code>popover</code>. No se ha probado en otras versiones.</p>
+  <p>El proyecto de Android se genera en cada compilación (<code>src-tauri/gen/</code> no se guarda); los iconos salen de <code>src-tauri/icons/android/</code>, y la actividad y los colores de las barras, de <code>src-tauri/android/</code>.</p>
+</section>
+<section id="android-key" data-kind="guide">
+  <h2>Clave de firma de Android</h2>
+  <p>Android solo actualiza una app si la versión nueva lleva la misma firma. La clave está en los secretos del repositorio, nunca en el código: <code>ANDROID_KEYSTORE_BASE64</code> (el <code>.jks</code> en base64) y <code>ANDROID_KEYSTORE_PASSWORD</code>. Sin ellos, la <code>nightly</code> usa una firma temporal y las versiones definitivas no se publican.</p>
+  <p>Quien pierda el <code>.jks</code> o su contraseña no podrá actualizar la app ya instalada: hay que guardar copia fuera de GitHub, que no permite recuperarlos.</p>
 </section>
 </main>
 </body>

@@ -177,9 +177,154 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  android:
+    name: Build for Android
+    needs: tests
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      RUST: 1.101.0
+      NDK: 29.0.14206865
+      SDK: 36
+      BUILD_TOOLS: 36.0.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that the tag matches the version
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - name: Install Android tools
+        run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          (yes || true) | sdkmanager --licenses >/dev/null
+          sdkmanager "ndk;$NDK" "platforms;android-$SDK" "build-tools;$BUILD_TOOLS" >/dev/null
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK" >> "$GITHUB_ENV"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/build-tools/$BUILD_TOOLS" >> "$GITHUB_PATH"
+      - run: |
+          rustup toolchain install "$RUST" --profile minimal --no-self-update && rustup default "$RUST"
+          rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.21.0
+          cache: pnpm
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            src-tauri/target
+          key: android-rust-${{ env.RUST }}-ndk-${{ env.NDK }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+      - run: pnpm install --frozen-lockfile
+      - name: Create the Android project with our icon and activity
+        run: |
+          pnpm tauri android init --ci
+          main=src-tauri/gen/android/app/src/main
+          cp -r src-tauri/icons/android/. src-tauri/android/res/. "$main/res/"
+          test -f "$main/java/dev/jasondevcode/astra/MainActivity.kt" # se sustituye, no se añade otra
+          cp src-tauri/android/MainActivity.kt "$main/java/dev/jasondevcode/astra/"
+      - run: pnpm tauri android build --ci --apk --split-per-abi --target aarch64 armv7 i686 x86_64
+      - name: Sign
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/astra.jks"
+            echo "::notice title=Android signature::Signed with the project key"
+          elif [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "::error::A final release needs the project key: see docs/tasks.html#android-key"; exit 1
+          else
+            PASSWORD=$(openssl rand -hex 24)
+            keytool -genkeypair -keystore "$RUNNER_TEMP/astra.jks" -storepass "$PASSWORD" -alias astra -keyalg RSA -keysize 4096 -validity 60 -dname 'CN=Astra Calculator nightly' 2>/dev/null
+            echo "::warning title=Android signature::Signed with a temporary key: each nightly has to be installed from scratch"
+          fi
+          export PASSWORD
+          version=$(node -p "require('./package.json').version")
+          mkdir out
+          find src-tauri/gen/android/app/build/outputs/apk -name '*.apk'
+          for pair in arm64:arm64-v8a arm:armeabi-v7a x86:x86 x86_64:x86_64; do
+            apk="out/astra-calculator-$version-android-${pair#*:}.apk"
+            zipalign -P 16 4 "$(find "src-tauri/gen/android/app/build/outputs/apk/${pair%%:*}/release" -name '*.apk')" "$apk"
+            apksigner sign --ks "$RUNNER_TEMP/astra.jks" --ks-pass env:PASSWORD "$apk"
+            apksigner verify "$apk"
+            certificate=$(apksigner verify --print-certs "$apk" | grep -oP 'SHA-256 digest: \K\w+' | head -1)
+            # Cada APK lleva solo su arquitectura, y nuestro icono: el centro es la estrella, #F5C04F.
+            test "$(unzip -Z1 "$apk" | grep -oP '^lib/\K[^/]+' | sort -u)" = "${pair#*:}"
+            unzip -p "$apk" "$(aapt2 dump resources "$apk" | grep -A6 'mipmap/ic_launcher$' | grep -oP 'res/\S+\.png' | head -1)" > icon.png
+            convert icon.png -format '%[fx:int(255*p{w/2,h/2}.r)] %[fx:int(255*p{w/2,h/2}.g)] %[fx:int(255*p{w/2,h/2}.b)]' info: | tee /dev/stderr | awk '{ d=($1-245)^2+($2-192)^2+($3-79)^2; exit d>600 }'
+          done
+          echo "::notice title=Android certificate::SHA-256 $certificate"
+          rm "$RUNNER_TEMP/astra.jks" out/*.idsig 2>/dev/null || true
+          ls -l out
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundle-Android
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
+
+  # Que compile no basta: se instala y se hace una cuenta pulsando la pantalla.
+  # Aparte, porque el emulador necesita para él el disco y la memoria de la máquina.
+  android-emulator:
+    name: Open on Android
+    needs: android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read # descargar los APK
+    env:
+      IMAGE: system-images;android-35;google_apis;x86_64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: gh run download "$RUN" --name bundle-Android --dir out
+        env:
+          RUN: ${{ github.run_id }}
+          GH_TOKEN: ${{ github.token }}
+      - name: Start the emulator
+        run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          { echo "$ANDROID_HOME/platform-tools"; echo "$ANDROID_HOME/emulator"; } >> "$GITHUB_PATH"
+          # avdmanager y emulator no buscan en la misma carpeta si no se les dice.
+          export ANDROID_AVD_HOME="$HOME/.android/avd" && mkdir -p "$ANDROID_AVD_HOME"
+          (yes || true) | sdkmanager --licenses >/dev/null
+          sdkmanager platform-tools emulator "$IMAGE" >/dev/null
+          sudo chmod 666 /dev/kvm # aceleración: sin ella tardaría muchos minutos en arrancar
+          echo no | avdmanager create avd --name test --package "$IMAGE" --device pixel_6 >/dev/null
+          nohup emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 4096 >emulator.log 2>&1 &
+          emulator=$!
+          for _ in $(seq 120); do # 4 minutos como mucho
+            kill -0 $emulator 2>/dev/null || break # se ha cerrado: no hay nada que esperar
+            [ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null)" = 1 ] && ready=yes && break
+            sleep 2
+          done
+          if [ -z "${ready:-}" ]; then
+            { emulator -accel-check | tail -2; adb devices; tail -25 emulator.log; } | sed ':a;N;$!ba;s/\n/%0A/g;s/^/::error title=The emulator did not start::/'
+            exit 1
+          fi
+          echo "::notice title=Emulator::Ready after $SECONDS seconds"
+          adb shell settings put system screen_off_timeout 1800000
+      - run: node scripts/check-android.mjs out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: android-screens
+          path: android-*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
   release:
     name: Publish release
-    needs: build
+    needs: [build, android-emulator]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -196,7 +341,7 @@ jobs:
           cd files
           sha256sum astra-calculator-* | tee ../SHA256SUMS.txt
           mv ../SHA256SUMS.txt .
-          test "$(wc -l < SHA256SUMS.txt)" -eq 3
+          test "$(wc -l < SHA256SUMS.txt)" -eq 7
       - name: Publish
         run: |
           {
@@ -208,8 +353,12 @@ jobs:
             echo "| \`…-windows-x64-setup.exe\` | Windows 10 and 11, installer |"
             echo "| \`…-linux-x64.AppImage\` | Any recent Linux distribution, no installation |"
             echo "| \`…-linux-x64.deb\` | Debian, Ubuntu and derivatives |"
+            echo "| \`…-android-arm64-v8a.apk\` | Android phones and tablets from about 2017 on (ARMv8-A, 64-bit) |"
+            echo "| \`…-android-armeabi-v7a.apk\` | Older Android phones (ARMv7-A, 32-bit) |"
+            echo "| \`…-android-x86_64.apk\` | Recent emulators and Chromebooks |"
+            echo "| \`…-android-x86.apk\` | Older 32-bit x86 devices and emulators |"
             echo
-            echo "The files are not digitally signed, so Windows may show a warning before opening the installer."
+            echo "The Windows and Linux files are not digitally signed, so Windows may show a warning before opening the installer."
             echo
             echo "### Check your download"
             echo

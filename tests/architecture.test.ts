@@ -107,6 +107,12 @@ describe('documentación', () => {
     expect(versions('data-action')).toEqual(Object.fromEntries(uses.map(([, name, , version]) => [name, version])));
   });
 
+  it('las barras de Android llevan el fondo de cada tema', () => {
+    const surfaces = [...read('src/ui/theme.css').matchAll(/--surface: (#\w{6})/g)].map((m) => m[1]!.toUpperCase());
+    const android = ['values', 'values-night'].map((folder) => /astra_surface">(#\w{6})/.exec(read(`src-tauri/android/res/${folder}/astra.xml`))![1]);
+    expect(android).toEqual(surfaces);
+  });
+
   it('la versión visible coincide con el atributo', () => {
     for (const row of pages.get(resolve('docs/dependencies.html'))!.querySelectorAll('[data-version]')) {
       expect(row.children[1]!.textContent).toBe(row.getAttribute('data-version'));
