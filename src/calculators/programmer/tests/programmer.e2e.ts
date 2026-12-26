@@ -165,6 +165,19 @@ test('en inglés no queda ningún texto en español', async ({ page }) => {
   ].sort());
 });
 
+test('todo botón con icono tiene tooltip, y cambia con el idioma', async ({ page }) => {
+  const tooltips = () => page.locator('main button:has(svg)').evaluateAll((all) =>
+    all.map((el) => ({ name: el.getAttribute('aria-label'), tooltip: el.getAttribute('title') })));
+  const spanish = await tooltips();
+  expect(spanish.filter(({ tooltip }) => !tooltip)).toEqual([]);
+  expect(spanish.map(({ tooltip }) => tooltip)).toEqual(expect.arrayContaining(['Historial', 'Borrar historial', 'Cerrar', 'Y lógico', 'Usar memoria']));
+  await page.getByRole('button', { name: /^Idioma:/ }).click();
+  await expect(page.getByRole('heading', { name: 'Programmer' })).toBeVisible();
+  const english = await tooltips();
+  expect(english.map(({ tooltip }) => tooltip)).toEqual(expect.arrayContaining(['History', 'Clear history', 'Close', 'Logical AND', 'Recall memory']));
+  expect(english.filter(({ tooltip }, i) => tooltip === spanish[i]!.tooltip && tooltip !== 'Bits')).toEqual([]);
+});
+
 test('cambiar de idioma conserva la cuenta en curso', async ({ page }) => {
   await page.keyboard.type('1000+234');
   await page.getByRole('button', { name: /^Idioma:/ }).click();

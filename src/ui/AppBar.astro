@@ -8,7 +8,7 @@ const t = texts('ui', es);
 const { title } = Astro.props;
 ---
 <header class="app-bar">
-  <button type="button" class="icon-button" popovertarget="nav" {...mark({ label: t('nav.open') })}><Icon name="menu" /></button>
+  <button type="button" class="icon-button" popovertarget="nav" {...mark({ label: t('nav.open'), title: t('nav.open') })}><Icon name="menu" /></button>
   <h1 {...mark({ text: title })}>{textOf(title)}</h1>
   <button type="button" class="icon-button" data-theme-toggle {...mark({ title: t('theme.hint') })}>
     <span class="theme-auto"><Icon name="auto" /><small>Auto</small></span>

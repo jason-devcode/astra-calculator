@@ -59,7 +59,7 @@
   <h2>Idiomas</h2>
   <p>Español e inglés. Automático (inicial) usa el idioma del sistema, o inglés si es otro. Solo se descarga el idioma en uso y se cambia sin recargar.</p>
   <ul>
-    <li><strong>Texto fijo:</strong> en <code>.astro</code>, <code>const t = texts(manifest.id, es)</code> y pasar <code>t('clave')</code> a los componentes, o <code>{...mark({ label: t('clave') })}</code> a un nodo propio. El HTML se compila en español y el shell traduce los nodos marcados.</li>
+    <li><strong>Texto fijo, también tooltips:</strong> en <code>.astro</code>, <code>const t = texts(manifest.id, es)</code> y pasar <code>t('clave')</code> a los componentes, o <code>{...mark({ label: t('clave') })}</code> a un nodo propio. El HTML se compila en español y el shell traduce los nodos marcados.</li>
     <li><strong>Texto que cambia:</strong> <code>services.i18n.t('clave')</code> en el presentador. Los motores no contienen frases, solo códigos.</li>
     <li><strong>Añadir un idioma:</strong> incluirlo en <code>LANGS</code> (<code>src/core/contracts.ts</code>), en <code>public/boot.js</code> y en <code>AppBar</code>, y crear su archivo en cada carpeta <code>i18n/</code>. TypeScript avisa de las claves que falten.</li>
   </ul>

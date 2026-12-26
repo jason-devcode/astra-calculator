@@ -40,7 +40,7 @@ const nibbles = Array.from({ length: 16 }, (_, i) => 15 - i);
 <div class="prog">
   <div class="prog-read">
     <AppBar title={manifest.title}>
-      <button type="button" class="icon-button prog-history-button" popovertarget="programmer-history" {...mark({ label: t('history.label') })}><Icon name="history" /></button>
+      <button type="button" class="icon-button prog-history-button" popovertarget="programmer-history" {...mark({ label: t('history.label'), title: t('history.label') })}><Icon name="history" /></button>
     </AppBar>
     <div class="prog-display">
       <p class="prog-expression" data-text="expression"></p>
@@ -118,8 +118,8 @@ const nibbles = Array.from({ length: 16 }, (_, i) => 15 - i);
   <aside id="programmer-history" popover class="side-sheet side-sheet-end prog-history" {...mark({ label: t('history.label') })}>
     <div class="app-bar">
       <h2 class="flex-1 pl-2 font-medium" {...mark({ text: t('history.label') })}>{textOf(t('history.label'))}</h2>
-      <button type="button" class="icon-button" data-do="do:clearHistory" data-show="hasHistory" {...mark({ label: t('history.clear') })} hidden><Icon name="delete" /></button>
-      <button type="button" class="icon-button prog-history-button" popovertarget="programmer-history" {...mark({ label: t('history.close') })}><Icon name="close" /></button>
+      <button type="button" class="icon-button" data-do="do:clearHistory" data-show="hasHistory" {...mark({ label: t('history.clear'), title: t('history.clear') })} hidden><Icon name="delete" /></button>
+      <button type="button" class="icon-button prog-history-button" popovertarget="programmer-history" {...mark({ label: t('history.close'), title: t('history.close') })}><Icon name="close" /></button>
     </div>
     <p class="px-4 text-on-variant" data-show="hasHistory=false" {...mark({ text: t('history.empty') })}>{textOf(t('history.empty'))}</p>
     <div class="prog-history-list" data-each="history">
