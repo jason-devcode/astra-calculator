@@ -159,7 +159,7 @@ test('en inglés no queda ningún texto en español', async ({ page }) => {
   const same = [...new Set(await texts())].filter((text) => spanish.has(text));
   // Lo único común son símbolos, siglas y nombres propios.
   expect(same.filter((text) => /[a-záéíóúñ]{3}/i.test(text)).sort()).toEqual([
-    'And', 'Astra Calculator', 'Auto', 'BIN', 'BYTE', 'BYTE, 8 bits', 'Bits', 'DEC', 'DWORD', 'DWORD, 32 bits', 'HEX', 'Lsh', 'Mod', 'Nand', 'Nor',
+    'And', 'Astra Calculator', 'Auto', 'BIN', 'BYTE', 'BYTE, 8 bits', 'Bits', 'DEC', 'DWORD', 'DWORD, 32 bits', 'HEX', 'Lsh', 'Nand', 'Nor',
     'Not', 'OCT', 'QWORD', 'QWORD, 64 bits', 'RcL', 'RcR', 'RoL', 'RoR', 'Rsh', 'WORD', 'WORD, 16 bits', 'Xor',
     ...Array.from({ length: 64 }, (_, i) => `Bit ${i}`),
   ].sort());
@@ -282,6 +282,16 @@ test('un historial dañado no impide abrir', async ({ page }) => {
     await expect(value(page)).toHaveText('2');
   }
   expect(errors).toEqual([]);
+});
+
+test('el resto de la división se pulsa y se lee como %', async ({ page }) => {
+  const mod = page.getByRole('button', { name: 'Resto de la división' });
+  await expect(mod).toHaveAttribute('title', 'Resto de la división'); // no es un porcentaje
+  await page.keyboard.type('17');
+  await mod.click();
+  await expect(page.locator('[data-calculator=programmer] .calc-expression')).toHaveText('17 %');
+  await page.keyboard.type('5=');
+  await expect(value(page)).toHaveText('2');
 });
 
 test('la memoria está en el panel lateral y la pantalla avisa si guarda algo', async ({ page, isMobile }) => {

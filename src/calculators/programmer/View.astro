@@ -76,7 +76,7 @@ const nibbles = Array.from({ length: 16 }, (_, i) => 15 - i);
         ? <Key do={`digit:${k}`} enabled={`d${k}`} kind="digit" keys={k > 9 ? [hex(k), hex(k).toLowerCase()] : [hex(k)]}>{hex(k)}</Key>
         : <Key do={`op:${k}`} name={ui(`op.${k}`)} keys={op(k).keys}><Icon drawing={arithmetic[k]} /></Key>)}
       <Key do="op:neg" kind="digit" name={ui('op.neg')} keys={op('neg').keys}><Icon drawing={arithmetic.neg} /></Key>
-      <Key do="op:mod" name={ui('op.mod')} keys={op('mod').keys}>{op('mod').label}</Key>
+      <Key do="op:mod" name={ui('op.mod')} keys={op('mod').keys}><Icon drawing={arithmetic.mod} /></Key>
       <Key do="digit:0" kind="digit" keys={['0']} class="col-span-2">0</Key>
       <Key do="do:equals" name={ui('key.equals')} kind="primary" keys={['=', 'Enter']} class="col-span-2"><Icon drawing={arithmetic.equals} /></Key>
     </div>

@@ -18,7 +18,7 @@ export const arithmetic: Operation[] = [
     },
   },
   {
-    id: 'mod', label: 'Mod', keys: ['%'], place: 'pad', arity: 2, precedence: 3,
+    id: 'mod', label: '%', keys: ['%'], place: 'pad', arity: 2, precedence: 3,
     apply(a, b, env) {
       nonZero(b);
       return read(a, env) % read(b, env);

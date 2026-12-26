@@ -165,6 +165,16 @@ test('un historial dañado no impide abrir', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('el resto de la división se pulsa y se lee como %', async ({ page }) => {
+  const mod = page.getByRole('button', { name: 'Resto de la división' });
+  await expect(mod).toHaveAttribute('title', 'Resto de la división'); // no es un porcentaje
+  await page.keyboard.type('17');
+  await mod.click();
+  await expect(page.locator('[data-calculator=scientific] .calc-expression')).toHaveText('17 %');
+  await page.keyboard.type('5=');
+  await expect(value(page)).toHaveText('2');
+});
+
 test('la memoria está en el panel lateral y la pantalla avisa si guarda algo', async ({ page, isMobile }) => {
   const root = page.locator('[data-calculator=scientific]');
   const panel = async () => isMobile && page.getByRole('button', { name: 'Historial y memoria' }).click();

@@ -42,7 +42,7 @@ const rows = [[7, 8, 9, 'mul'], [4, 5, 6, 'sub'], [1, 2, 3, 'add']] as const;
       <div role="group" {...mark({ label: t('tray.more') })}>
         <Key do="do:open" name={ui('key.open')} keys={['(']}>(</Key>
         <Key do="do:close" name={ui('key.close')} keys={[')']}>)</Key>
-        <Key do="op:mod" name={ui('op.mod')} keys={op('mod').keys}>Mod</Key>
+        <Key do="op:mod" name={ui('op.mod')} keys={op('mod').keys}>{op('mod').label}</Key>
         <Key do="do:exponent" name={t('key.exponent')} keys={['x']}>Exp</Key>
         <Key do="do:second" name={t('key.second')} pressed="second"><span {...mark({ text: t('key.second.label') })}>{textOf(t('key.second.label'))}</span></Key>
         <Key do="do:hyperbolic" name={t('key.hyperbolic')} pressed="hyperbolic">Hyp</Key>
