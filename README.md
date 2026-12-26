@@ -4,7 +4,7 @@
 
 # Astra Calculator
 
-**A programmer and scientific calculator for desktop and Android, built with Tauri, Astro and vanilla TypeScript.**
+**A programmer, scientific and standard calculator for desktop and Android, built with Tauri, Astro and vanilla TypeScript.**
 
 [![Tests](https://github.com/jason-devcode/astra-calculator/actions/workflows/tests.yml/badge.svg)](https://github.com/jason-devcode/astra-calculator/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-31447e.svg)](LICENSE)
@@ -72,6 +72,10 @@ Logic gates, shifts, rotations (also through carry), parentheses with precedence
 </table>
 
 Trigonometry in degrees, radians and gradians, hyperbolic functions, logarithms, powers, roots, factorials and scientific notation. Expressions read as you would write them: `5 + sin(30°)`. Exact cases are exact: the sine of 180° is 0, and the tangent of 90° is reported as undefined.
+
+### Standard
+
+Everyday sums with exact decimals. After `+` or `−`, a percentage applies to the running total: `200 + 10%` is `220`.
 
 ### Light theme
 
@@ -144,13 +148,14 @@ flowchart TD
     shell["<b>shell</b><br>finds, mounts and unmounts calculators"]
     sci["<b>calculators/scientific</b>"]
     prog["<b>calculators/programmer</b>"]
+    std["<b>calculators/standard</b>"]
     next["<b>calculators/…</b>"]
     ui["<b>ui</b><br>components, themes, declarative bindings"]
     core["<b>core</b><br>contracts, expressions, decimals, storage"]
     render["<b>render</b><br>WebGL with Canvas 2D fallback"]
-    shell -. "injects storage, language and graphics" .-> sci & prog & next
+    shell -. "injects storage, language and graphics" .-> sci & prog & std & next
     shell --> render
-    sci & prog & next --> ui & core
+    sci & prog & std & next --> ui & core
     render --> core
 ```
 
@@ -195,8 +200,8 @@ Every push runs all of them on GitHub Actions. Expected values always come from 
 
 - [x] Programmer calculator
 - [x] Scientific calculator
+- [x] Standard calculator
 - [x] Automatic builds for Linux, Windows and Android
-- [ ] Standard calculator
 - [ ] Graphing calculator, drawn with WebGL
 
 ## License
