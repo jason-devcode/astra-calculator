@@ -51,18 +51,29 @@ test('el panel de bits edita el valor y respeta el ancho', async ({ page }) => {
 });
 
 test('sin signo, BYTE admite 255; con signo los mismos bits son -1', async ({ page }) => {
-  const sign = page.getByRole('button', { name: 'Decimal con signo' });
+  const signed = page.getByRole('button', { name: 'Decimal con signo' });
+  const unsigned = page.getByRole('button', { name: 'Decimal sin signo' });
   await page.getByRole('button', { name: 'BYTE, 8 bits' }).click();
-  await expect(sign).toHaveAttribute('aria-pressed', 'true');
-  await sign.click();
-  await expect(sign).toHaveText('Sin signo');
+  await expect(signed).toHaveAttribute('aria-pressed', 'true');
+  await unsigned.click();
+  await expect(signed).toHaveAttribute('aria-pressed', 'false');
   await page.keyboard.type('255');
   await expect(value(page)).toHaveText('255');
-  await sign.click();
+  await signed.click();
   await expect(value(page)).toHaveText('-1');
-  await sign.click();
+  await unsigned.click();
   await page.reload();
-  await expect(sign).toHaveAttribute('aria-pressed', 'false'); // se recuerda
+  await expect(unsigned).toHaveAttribute('aria-pressed', 'true'); // se recuerda
+});
+
+test('el selector de signo enseña las dos opciones y destaca del fondo', async ({ page }) => {
+  for (const name of ['Con signo', 'Sin signo']) await expect(page.getByText(name, { exact: true })).toBeVisible();
+  const [selector, sizes] = await page.evaluate(() => ['sign', 'width'].map((name) => {
+    const group = document.querySelector(`[data-do^="${name}:"]`)!.parentElement!;
+    return { background: getComputedStyle(group).backgroundColor, page: getComputedStyle(document.body).backgroundColor };
+  }));
+  expect(selector!.background).not.toBe(selector!.page);
+  expect(selector).toEqual(sizes); // mismo aspecto que el selector de tamaño
 });
 
 for (const [size, unsigned, signed] of [
@@ -73,15 +84,14 @@ for (const [size, unsigned, signed] of [
 ] as const) {
   test(`${size}: los dos máximos se escriben en pantalla`, async ({ page }) => {
     const grouped = (n: string) => n.replace(/\B(?=(\d{3})+$)/g, '.');
-    const sign = page.getByRole('button', { name: 'Decimal con signo' });
     await page.getByRole('button', { name: size, exact: true }).click();
     await page.keyboard.type(signed);
     await expect(value(page)).toHaveText(grouped(signed));
-    await sign.click();
+    await page.getByRole('button', { name: 'Decimal sin signo' }).click();
     await page.keyboard.press('Escape');
     await page.keyboard.type(unsigned);
     await expect(value(page)).toHaveText(grouped(unsigned));
-    await sign.click();
+    await page.getByRole('button', { name: 'Decimal con signo' }).click();
     await expect(value(page)).toHaveText('-1');
   });
 }

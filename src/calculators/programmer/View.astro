@@ -17,6 +17,10 @@ const widths = [
 const tabs = [
   { value: 'pad', text: 'Teclado', caption: 'Teclado', icon: tabIcons.pad }, { value: 'bits', text: 'Bits', caption: 'Bits', icon: tabIcons.bits },
 ];
+const signs = [
+  { value: 'signed', text: 'Con signo', caption: 'Con signo', hint: 'Decimal con signo', icon: signIcons.signed },
+  { value: 'unsigned', text: 'Sin signo', caption: 'Sin signo', hint: 'Decimal sin signo', icon: signIcons.unsigned },
+];
 const memory = [
   ['clear', 'Borrar memoria'], ['recall', 'Usar memoria'], ['add', 'Sumar a la memoria'],
   ['subtract', 'Restar de la memoria'], ['store', 'Guardar en memoria'],
@@ -57,12 +61,7 @@ const nibbles = Array.from({ length: 16 }, (_, i) => 15 - i);
       <Segmented label="Tamaño de palabra" name="width" options={widths} />
     </div>
     <div class="prog-memory">
-      <button type="button" class="text-button prog-sign" data-do="sign" data-pressed="signed" aria-label="Decimal con signo"
-        title="Leer los decimales con signo o sin signo">
-        <span data-show="signed"><Icon drawing={signIcons.signed} /></span>
-        <span data-show="signed=false" hidden><Icon drawing={signIcons.unsigned} /></span>
-        <small data-text="signName">Signo</small>
-      </button>
+      <Segmented label="Lectura de los decimales" name="sign" options={signs} />
       {memory.map(([action, name]) => (
         <button type="button" class="text-button" data-do={`memory:${action}`} aria-label={name} title={name}
           data-enabled={action === 'clear' || action === 'recall' ? 'memory' : undefined}><Icon drawing={memoryIcons[action]} /></button>

@@ -40,8 +40,8 @@ const mount: Mount = (root, { storage }) => {
       send({ type: 'width', width: Number(arg) as Width });
       storage.set('width', store.state.width);
     },
-    sign() {
-      send({ type: 'sign', signed: !store.state.signed });
+    sign(arg) {
+      send({ type: 'sign', signed: arg === 'signed' });
       storage.set('signed', store.state.signed);
     },
     tab(arg) {

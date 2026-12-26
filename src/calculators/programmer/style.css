@@ -36,11 +36,9 @@
 .prog-controls > :last-child { flex: 2; } /* cuatro opciones con nombre frente a dos iconos */
 .prog-controls .segmented { height: 48px; }
 .prog-controls svg { width: 24px; height: 24px; stroke-width: 2; }
-.prog-memory { display: grid; grid-template-columns: repeat(6, 1fr); align-items: center; }
-.prog-sign { place-content: center; justify-items: center; padding: 0; white-space: nowrap; }
-.prog-sign[aria-pressed='true'] { color: var(--primary); }
-.prog-sign svg { width: 20px; height: 20px; }
-.prog-sign small { font-size: 10px; line-height: 12px; }
+.prog-memory { display: grid; grid-template-columns: minmax(116px, 2fr) repeat(5, minmax(0, 1fr)); align-items: center; }
+.prog-memory .segmented > button { white-space: nowrap; }
+.prog-memory .segmented svg { width: 20px; height: 20px; stroke-width: 2.25; }
 
 .prog-pad { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
 /* Dos grupos: lógica y mover bits. Cada uno crece por filas; a partir de tres en total, se desplaza. */
@@ -83,7 +81,8 @@
   .prog-bits { gap: 4px; }
   .prog-nibble small { display: none; } /* no cabe con holgura */
   .prog-memory .text-button { height: 28px; }
-  .prog-sign svg { width: 16px; height: 16px; }
+  .prog-memory .segmented { height: 36px; }
+  .prog-memory .segmented svg { width: 16px; height: 16px; }
 }
 @media (min-width: 600px) {
   .prog-bits:not([data-width='8']) { grid-template-columns: repeat(4, 1fr); }

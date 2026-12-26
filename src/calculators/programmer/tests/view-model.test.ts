@@ -27,7 +27,7 @@ describe('vista', () => {
     const state = reduce(press('250 add 5 =', start(10, 8, false)), { type: 'sign', signed: true });
     const view = createPresenter()(state);
     expect(view['history']).toEqual([{ text: '250 + 5 =', result: '255', do: 'recall:0' }]);
-    expect(view).toMatchObject({ dec: '-1', signed: true });
+    expect(view).toMatchObject({ dec: '-1', sign: 'signed' });
   });
   it('no rehace el historial si no cambia', () => {
     const present = createPresenter();

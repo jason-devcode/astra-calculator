@@ -42,8 +42,7 @@ export function createPresenter(): (state: State) => View {
     const text = show(value, base, state);
     const view: Record<string, unknown> = {
       base, width,
-      signed: state.signed,
-      signName: state.signed ? 'Signo' : 'Sin signo',
+      sign: state.signed ? 'signed' : 'unsigned',
       value: state.error ?? text,
       size: state.error || text.length > 40 ? 's' : text.length > 14 ? 'm' : 'l',
       error: state.error !== null,
