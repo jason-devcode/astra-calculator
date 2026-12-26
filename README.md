@@ -43,7 +43,7 @@ Several calculators share one small core, like planets around the same star. Eac
 - **Graphs that respond.** Functions, equations such as `x² + y² = 9`, draggable points and sliders. Tap a curve to read roots, extremes and intersections.
 - **Calculation sheets.** Save results from any calculator with your own notes, in as many named sheets as you need.
 - **Fits your system.** Light, dark or automatic theme; English, Spanish or automatic language.
-- **Light.** About 37 KB of compressed JavaScript in total, with no third-party runtime libraries. Each calculator and language is loaded only when needed.
+- **Light.** About 39 KB of compressed JavaScript in total, with no third-party runtime libraries. Each calculator and language is loaded only when needed.
 - **Responsive.** Designed mobile first, from 320 px wide phones to desktop windows.
 
 ## Tour
