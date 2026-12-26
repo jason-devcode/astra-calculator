@@ -8,7 +8,7 @@ export const arithmeticIcons = {
   sub: { d: 'M5 12h14' },
   mul: { d: 'M6.5 6.5l11 11M17.5 6.5l-11 11' },
   div: { d: 'M5 12h14M11.2 6a.8.8 0 1 0 1.6 0 .8.8 0 1 0-1.6 0M11.2 18a.8.8 0 1 0 1.6 0 .8.8 0 1 0-1.6 0' },
-  neg: { d: 'M12 4v10M7 9h10M7 19h10' },
+  neg: { d: 'M6.5 4.5v7M3 8h7M16.5 5l-8 14M14.5 17H21' }, // +/−
   equals: { d: 'M5 9h14M5 15h14' },
 } satisfies Record<string, Drawing>;
 

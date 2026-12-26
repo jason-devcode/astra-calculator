@@ -56,7 +56,7 @@ const rows = [[7, 8, 9, 'mul'], [4, 5, 6, 'sub'], [1, 2, 3, 'add']] as const;
       {rows.flat().map((k) => typeof k === 'number'
         ? <Key do={`digit:${k}`} kind="digit" keys={[String(k)]}>{k}</Key>
         : <Key do={`op:${k}`} name={ui(`op.${k}`)} keys={op(k).keys}><Icon drawing={arithmetic[k]} /></Key>)}
-      <Key do="op:neg" name={ui('op.neg')} keys={op('neg').keys}><Icon drawing={arithmetic.neg} /></Key>
+      <Key do="op:neg" kind="digit" name={ui('op.neg')} keys={op('neg').keys}><Icon drawing={arithmetic.neg} /></Key>
       <Key do="digit:0" kind="digit" keys={['0']}>0</Key>
       <Key do="do:point" name={t('key.point')} kind="digit" keys={['.', ',']}><span data-text="point">,</span></Key>
       <Key do="do:equals" name={ui('key.equals')} kind="primary" keys={['=', 'Enter']}><Icon drawing={arithmetic.equals} /></Key>

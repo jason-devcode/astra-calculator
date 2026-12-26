@@ -17,3 +17,14 @@ for (const colorScheme of ['dark', 'light'] as const) {
     for (const step of steps) expect(step).toBeGreaterThanOrEqual(24);
   });
 }
+
+test('la tecla de signo es +/− y del color de los números', async ({ page }) => {
+  await page.goto('/');
+  const sign = page.getByRole('button', { name: 'Cambiar signo' });
+  const digit = page.locator('main:not([hidden]) .key-digit:enabled').first();
+  await expect(sign).toBeVisible();
+  const background = (el: Element) => getComputedStyle(el).backgroundColor;
+  expect(await sign.evaluate(background)).toBe(await digit.evaluate(background));
+  // Cuatro trazos: los dos del más, la barra y el menos.
+  expect((await sign.locator('path').getAttribute('d'))!.match(/M/g)).toHaveLength(4);
+});
