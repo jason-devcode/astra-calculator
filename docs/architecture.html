@@ -63,7 +63,8 @@
     <tr><td><code>data-do="accion:arg"</code></td><td>Al pulsar, llama a <code>handlers.accion("arg")</code></td></tr>
     <tr><td><code>data-key="Enter ="</code></td><td>Teclas físicas que pulsan el nodo</td></tr>
     <tr><td><code>data-text</code>, <code>data-show</code>, <code>data-pressed</code>, <code>data-enabled</code></td><td>Reflejan un valor de la vista; las condiciones admiten <code>x</code> o <code>x=valor</code></td></tr>
-    <tr><td><code>data-set="x"</code></td><td>Escribe el valor en el atributo <code>data-x</code></td></tr>
+    <tr><td><code>data-set="x"</code></td><td>Escribe el valor en el atributo <code>data-x</code>; con <code>y=x</code>, en <code>data-y</code></td></tr>
+    <tr><td><code>data-value</code>, <code>data-input="accion:arg"</code></td><td>Contenido de un campo de texto y qué hacer al escribir en él. Mientras tanto, la calculadora no recibe teclas ni portapapeles</td></tr>
     <tr><td><code>data-each="lista"</code></td><td>Repite su <code>&lt;template&gt;</code> por elemento</td></tr>
   </table>
   <p><code>Calculator</code> es la estructura completa: barra, pantalla, zona de trabajo y panel lateral con memoria e historial. Sus comentarios dicen qué datos espera de la vista.</p>

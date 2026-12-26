@@ -3,6 +3,7 @@
  * separadores de miles o grupos: así no se mueve cuando estos cambian al escribir.
  */
 import type { Dispose } from '@/core/contracts';
+import { isEditing } from './hyper';
 
 const isSeparator = (char: string, thousands: string): boolean => char === ' ' || char === thousands;
 
@@ -64,7 +65,7 @@ export function bindCaret(root: HTMLElement, options: { thousands(): string; cur
   };
   document.addEventListener('keydown', (event) => {
     const move = moves[event.key];
-    if (!move || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || document.querySelector(':popover-open')) return;
+    if (!move || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || isEditing() || document.querySelector(':popover-open:not(.toast)')) return;
     event.preventDefault();
     options.place(move());
   }, stop);

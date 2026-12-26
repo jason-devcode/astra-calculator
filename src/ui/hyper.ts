@@ -7,7 +7,9 @@
  *   data-show="x"          visible si se cumple
  *   data-pressed="x"       aria-pressed
  *   data-enabled="x"       disabled = no se cumple
- *   data-set="x"           escribe view.x en el atributo data-x
+ *   data-set="x"           escribe view.x en el atributo data-x; con "y=x", en data-y
+ *   data-value="x"         valor de un campo de texto
+ *   data-input="accion:arg" al escribir en el campo llama a handlers.accion("arg", texto)
  *   data-each="x"          repite su <template> por cada elemento de view.x (array inmutable)
  *
  * Condición: "x" (verdadero) o "x=valor" (igualdad como texto).
@@ -15,7 +17,7 @@
 import type { Dispose } from '@/core/contracts';
 
 export type View = Readonly<Record<string, unknown>>;
-export type Handlers = Readonly<Record<string, (arg: string) => void>>;
+export type Handlers = Readonly<Record<string, (arg: string, text: string) => void>>;
 
 const test = (view: View, expression: string): boolean => {
   const [key, expected] = expression.split('=') as [string, string?];
@@ -32,7 +34,17 @@ const binders: Record<string, Binder> = {
   show: { read: test, write: (el, value) => void (el.hidden = !value) },
   pressed: { read: test, write: (el, value) => el.setAttribute('aria-pressed', String(value)) },
   enabled: { read: test, write: (el, value) => void ((el as HTMLButtonElement).disabled = !value) },
-  set: { read: (v, x) => v[x], write: (el, value, x) => el.setAttribute(`data-${x}`, String(value)) },
+  set: {
+    read: (v, x) => v[x.split('=').at(-1)!],
+    write: (el, value, x) => el.setAttribute(`data-${x.split('=')[0]}`, String(value)),
+  },
+  value: {
+    read: (v, x) => String(v[x] ?? ''),
+    write(el, value) {
+      const field = el as HTMLInputElement;
+      if (field.value !== value) field.value = value as string; // sin mover el cursor de quien escribe
+    },
+  },
   each: {
     read: (v, x) => v[x],
     write(el, value) {
@@ -65,16 +77,27 @@ export function bindView(root: ParentNode): (view: View) => void {
   };
 }
 
+/** Si el usuario está escribiendo en un campo: el teclado y el portapapeles son suyos. */
+export const isEditing = (): boolean => document.activeElement?.matches('input, textarea') ?? false;
+
 /** Un único listener por raíz para clics y otro para teclado. */
 export function bindActions(root: HTMLElement, handlers: Handlers): Dispose {
   const stop = new AbortController();
   const { signal } = stop;
+  const call = (action: string, text = ''): void => {
+    const [name, ...arg] = action.split(':');
+    handlers[name!]?.(arg.join(':'), text);
+  };
 
   root.addEventListener('click', (event) => {
     const target = (event.target as Element).closest<HTMLElement>('[data-do]');
     if (!target || !root.contains(target)) return;
-    const [name, ...arg] = target.dataset['do']!.split(':');
-    handlers[name!]?.(arg.join(':'));
+    call(target.dataset['do']!);
+  }, { signal });
+
+  root.addEventListener('input', (event) => {
+    const field = event.target as HTMLInputElement;
+    if (field.dataset['input']) call(field.dataset['input'], field.value);
   }, { signal });
 
   // El ratón no roba el foco: así Enter sigue siendo «igual» tras pulsar una tecla.
@@ -90,7 +113,7 @@ export function bindActions(root: HTMLElement, handlers: Handlers): Dispose {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     // Un control enfocado con Tab conserva su Enter, y un panel abierto su Escape.
     if (event.key === 'Enter' && (event.target as Element).closest('button, a')) return;
-    if (document.querySelector(':popover-open')) return;
+    if (isEditing() || document.querySelector(':popover-open:not(.toast)')) return;
     const element = keys.get(event.key);
     if (!element) return;
     event.preventDefault();

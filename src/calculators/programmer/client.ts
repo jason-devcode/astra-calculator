@@ -3,7 +3,7 @@ import { persist, persistPart, restore } from '@/core/persist';
 import { createStore } from '@/core/store';
 import { bindCaret } from '@/ui/caret';
 import { bindFit } from '@/ui/fit';
-import { bindActions, bindView } from '@/ui/hyper';
+import { bindActions, bindView, isEditing } from '@/ui/hyper';
 import { codecs, session, SESSION_KEYS } from './codecs';
 import type { Base, Width } from './contracts';
 import { initialState, reduce, tidy, type Action, type State } from './engine';
@@ -69,11 +69,12 @@ const mount: Mount = (root, { storage, i18n }) => {
 
   const clipboard = new AbortController();
   document.addEventListener('copy', (event) => {
-    if (getSelection()?.toString() || store.state.error) return; // copia normal de lo seleccionado
+    if (isEditing() || getSelection()?.toString() || store.state.error) return; // copia normal de lo seleccionado
     event.clipboardData?.setData('text/plain', format(store.state.value, store.state.base, store.state.width, store.state.signed));
     event.preventDefault();
   }, clipboard);
   document.addEventListener('paste', (event) => {
+    if (isEditing()) return;
     const value = parseNumber(event.clipboardData?.getData('text/plain') ?? '', store.state.base, i18n.t('thousands'));
     if (value !== null) send({ type: 'enter', value });
   }, clipboard);

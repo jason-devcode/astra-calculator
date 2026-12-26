@@ -7,7 +7,7 @@ import { persist, persistPart, restore } from '@/core/persist';
 import { createStore, type Store } from '@/core/store';
 import { bindCaret } from './caret';
 import { bindFit } from './fit';
-import { bindActions, bindView, type Handlers, type View } from './hyper';
+import { bindActions, bindView, isEditing, type Handlers, type View } from './hyper';
 
 interface Options<C extends object, S extends DecimalState<C>, A> {
   readonly initial: S;
@@ -53,11 +53,12 @@ export function mountDecimal<C extends object, S extends DecimalState<C>, A = ne
 
   const clipboard = new AbortController();
   document.addEventListener('copy', (event) => {
-    if (getSelection()?.toString() || store.state.error) return; // copia normal de lo seleccionado
+    if (isEditing() || getSelection()?.toString() || store.state.error) return; // copia normal de lo seleccionado
     event.clipboardData?.setData('text/plain', localize(formatDecimal(store.state.value, store.state.exponential), '', i18n.t('point')));
     event.preventDefault();
   }, clipboard);
   document.addEventListener('paste', (event) => {
+    if (isEditing()) return;
     const value = parsePasted(event.clipboardData?.getData('text/plain') ?? '', i18n.t('thousands'), i18n.t('point'));
     if (value) send({ type: 'enter', value });
   }, clipboard);

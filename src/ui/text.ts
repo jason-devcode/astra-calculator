@@ -31,6 +31,8 @@ export const textOf = plain;
 
 /** Traduce los nodos marcados. `lookup` devuelve undefined si ese diccionario no está cargado. */
 export function translateNodes(root: ParentNode, lang: Lang, lookup: (namespace: string, key: string) => string | undefined): void {
+  // Las plantillas también: de ellas saldrán los próximos elementos de las listas.
+  for (const template of root.querySelectorAll('template')) translateNodes(template.content, lang, lookup);
   for (const target of ['text', 'label', 'title'] as const) {
     for (const node of root.querySelectorAll(`[data-t-${target}]`)) {
       const source = node.getAttribute(`data-t-${target}`)!;
