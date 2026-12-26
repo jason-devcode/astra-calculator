@@ -55,6 +55,20 @@ function bars() {
   return { status: frame('statusBars'), navigation: frame('navigationBars') };
 }
 
+/** Con la letra del sistema ampliada, el número no puede invadir lo que tiene debajo. */
+async function checkLargeText() {
+  await tap('Switch calculator');
+  await tap('Programmer');
+  const binary = await until('la fila BIN', (nodes) => nodes.find(({ name }) => /^BIN\b/.test(name)));
+  shell('input', 'tap', String((binary.left + binary.right) >> 1), String((binary.top + binary.bottom) >> 1));
+  for (const digit of '10100110') await tap(digit);
+  // El mismo texto está en la pantalla y en la fila BIN: interesa el de arriba.
+  const number = await until('1010 0110', (nodes) => nodes.filter(({ text }) => text === '1010 0110').sort((a, b) => a.top - b.top)[0]);
+  const sign = await until('el selector de signo', named('Signed decimal'));
+  assert(number.bottom <= sign.top, `El número (hasta ${number.bottom}) invade el selector de signo (desde ${sign.top})`);
+  await tap('Clear all');
+}
+
 async function check(file, abi) {
   try {
     shell('pm', 'uninstall', APP);
@@ -66,6 +80,7 @@ async function check(file, abi) {
   const title = await until('el título', (nodes) => ['Standard', 'Scientific', 'Programmer'].map((name) => named(name)(nodes)).find(Boolean));
   for (const key of ['5', 'Add', '3', 'Calculate']) await tap(key);
   await until('el resultado 8', (nodes) => nodes.find(({ text, right, bottom, top }) => text === '8' && right > title.right && bottom - top > 60));
+  await checkLargeText();
   const { status, navigation } = bars();
   const equals = await until('la tecla =', named('Calculate'));
   writeFileSync(`android-${abi}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e8 }));
@@ -88,6 +103,7 @@ process.on('uncaughtException', (error) => {
   process.exit(1);
 });
 
+shell('settings', 'put', 'system', 'font_scale', '1.3'); // letra ampliada, como la tiene mucha gente
 const supported = shell('getprop', 'ro.product.cpu.abilist').trim().split(',');
 console.log(`El emulador admite: ${supported.join(', ')}`);
 const names = { 'arm64-v8a': 'arm64-v8a', 'armeabi-v7a': 'armeabi-v7a', x86: 'x86', x86_64: 'x86_64' };
