@@ -113,6 +113,12 @@ describe('documentación', () => {
     expect(android).toEqual(surfaces);
   });
 
+  it('las ramas de trabajo no compilan: solo main y las versiones definitivas', () => {
+    const jobs = read('.github/workflows/tests.yml').split(/^  (?=[\w-]+:$)/m).filter((job) => job.includes('tauri build') || job.includes('tauri android build'));
+    expect(jobs).toHaveLength(2);
+    for (const job of jobs) expect(job).toContain("if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))");
+  });
+
   it('la versión visible coincide con el atributo', () => {
     for (const row of pages.get(resolve('docs/dependencies.html'))!.querySelectorAll('[data-version]')) {
       expect(row.children[1]!.textContent).toBe(row.getAttribute('data-version'));
