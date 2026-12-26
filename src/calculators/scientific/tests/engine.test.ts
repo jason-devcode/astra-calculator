@@ -42,7 +42,7 @@ describe('ángulos', () => {
 describe('límites', () => {
   it.each([
     ['1 div 0 =', 'divideByZero'], ['0 inverse', 'divideByZero'], ['0 pow 1 neg =', 'divideByZero'], ['5 root 0 =', 'divideByZero'],
-    ['0 ln', 'domain'], ['5 neg ln', 'domain'], ['2 neg sqrt', 'domain'], ['2 asin', 'domain'], ['2 neg pow 0.5 =', 'domain'], ['0.5 acosh', 'domain'], ['1 atanh', 'domain'],
+    ['0 ln', 'domain'], ['5 neg ln', 'domain'], ['2 neg sqrt', 'domain'], ['4 neg root 2 =', 'domain'], ['8 neg root 2.5 =', 'domain'], ['2 asin', 'domain'], ['2 neg pow 0.5 =', 'domain'], ['0.5 acosh', 'domain'], ['1 atanh', 'domain'],
     ['2.5 factorial', 'factorial'], ['3 neg factorial', 'factorial'], ['3249 factorial', 'factorial'],
     ['100000 exp', 'overflow'], ['10 pow 10000 =', 'overflow'], ['1 EXP 50 sin', 'tooLarge'],
   ])('%s → %s', (keys, code) => expect(run(keys, 'rad')).toBe(code));
