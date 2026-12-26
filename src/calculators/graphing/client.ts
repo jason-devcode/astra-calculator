@@ -194,10 +194,13 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
     });
   }
 
+  const caret = document.createElement('i');
+  caret.className = 'math-caret';
+
   /** Pinta en la fórmula el cursor o la selección del campo que se está editando. */
   function showCaret(): void {
+    let shown = false;
     maths.forEach((math, i) => {
-      math.querySelector('.math-caret')?.remove();
       for (const part of math.querySelectorAll('.math-selected')) part.classList.remove('math-selected');
       const field = fields[i]!;
       if (!math.firstElementChild || field !== document.activeElement) return;
@@ -211,13 +214,13 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
       }
       const at = caretAt(math, start);
       if (!at) return;
-      const caret = document.createElement('i');
-      caret.className = 'math-caret';
       const { left, top, width } = math.getBoundingClientRect();
       Object.assign(caret.style, { left: `${at.x - left + math.scrollLeft}px`, top: `${at.top - top}px`, height: `${at.height}px` });
-      math.append(caret);
+      if (caret.parentElement !== math) math.append(caret); // siempre el mismo: recrearlo en cada aviso parpadea
+      shown = true;
       if (at.x > left + width - 8 || at.x < left + 8) math.scrollLeft += at.x - left - width / 2;
     });
+    if (!shown) caret.remove();
   }
 
   /** Lleva la selección de la fila hasta `focus`, sin partir ninguna estructura. */
