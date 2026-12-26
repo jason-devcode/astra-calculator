@@ -36,8 +36,11 @@
 .graph-line { display: flex; align-items: center; }
 .graph-swatch { display: grid; flex-shrink: 0; width: 44px; height: 48px; place-items: center; border-radius: var(--corner); }
 .graph-swatch[hidden] ~ .graph-field { margin-left: 44px; }
-.graph-swatch span { width: 20px; height: 20px; border: 2px solid var(--curve); border-radius: var(--corner); }
-.graph-swatch[aria-pressed='true'] span { background: var(--curve); }
+/* El color de la curva con un ojo: a la vista, relleno; oculta, tachado y sin rellenar. */
+.graph-swatch span { display: grid; width: 32px; height: 32px; place-items: center; border: 2px solid var(--curve); border-radius: var(--corner); color: var(--curve); }
+.graph-swatch[aria-pressed='true'] span { background: var(--curve); color: var(--digit); }
+.graph-swatch svg { width: 22px; height: 22px; }
+.graph-swatch[aria-pressed='true'] svg + svg, .graph-swatch[aria-pressed='false'] svg:first-child { display: none; }
 .graph-name-of { flex-shrink: 0; color: var(--on-variant); white-space: nowrap; }
 .graph-name-of:not(:empty) { padding-right: 6px; }
 .graph-field { position: relative; flex: 1; min-width: 0; margin-block: 4px; border-radius: var(--corner); background: var(--digit); }

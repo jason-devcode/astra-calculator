@@ -51,8 +51,13 @@ test('dibuja cada función y ecuación donde toca, y nada donde no', async ({ pa
   expect(await painted(page, 2, 1)).toBe(false);
   await field(page, 0).fill('x=2');
   await expect.poll(() => painted(page, 2, 2.5)).toBe(true);
-  await row(page, 0).getByRole('button', { name: 'Mostrar u ocultar la curva' }).click();
+  const eye = row(page, 0).getByRole('button', { name: 'Mostrar u ocultar la curva' });
+  await eye.click();
   await expect.poll(() => painted(page, 2, 2.5)).toBe(false);
+  await expect(eye).toHaveAttribute('aria-pressed', 'false');
+  await expect(eye.locator('svg:visible')).toHaveCount(1);
+  await eye.click();
+  await expect.poll(() => painted(page, 2, 2.5)).toBe(true);
 });
 
 test('tocar la curva lee sus valores, y sus puntos notables atraen', async ({ page }) => {
