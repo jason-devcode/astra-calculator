@@ -27,5 +27,6 @@ export const operationIcons: Readonly<Record<string, Drawing>> = {
 export const tabIcons = {
   // Calculadora: pantalla y teclas.
   pad: { d: 'M6 2.5h12a1.5 1.5 0 0 1 1.5 1.5v16a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 20V4A1.5 1.5 0 0 1 6 2.5zM8 6.5h8M8 12h.01M12 12h.01M16 12h.01M8 17h.01M12 17h.01M16 17h.01' },
-  bits: { d: 'M7 3.5c-3 0-4.5 3.5-4.5 8.5s1.5 8.5 4.5 8.5 4.5-3.5 4.5-8.5S10 3.5 7 3.5zM15.5 7.5l4.5-4v17' },
+  // Unos y ceros en dos filas: 10 / 01.
+  bits: { d: 'M5.5 4.5 7.5 3v7.5M16.5 3c-1.7 0-2.6 1.4-2.6 3.75s.9 3.75 2.6 3.75 2.6-1.4 2.6-3.75S18.2 3 16.5 3zM7 13.5c-1.7 0-2.6 1.4-2.6 3.75S5.3 21 7 21s2.6-1.4 2.6-3.75S8.7 13.5 7 13.5zM15 15l2-1.5V21' },
 } satisfies Record<string, Drawing>;
