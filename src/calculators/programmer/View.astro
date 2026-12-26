@@ -90,14 +90,17 @@ const nibbles = Array.from({ length: 16 }, (_, i) => 15 - i);
       </div>
     </div>
 
-    <div class="prog-bits" data-show="tab=bits" role="group" aria-label="Bits" hidden>
+    <div class="prog-bits" data-show="tab=bits" data-set="width" role="group" aria-label="Bits" hidden>
       {nibbles.map((n) => (
-        <div class="prog-nibble">
+        <div class="prog-nibble" data-show={`w${n * 4}`}>
           {[3, 2, 1, 0].map((i) => {
             const bit = n * 4 + i;
-            return <button type="button" data-do={`bit:${bit}`} data-text={`b${bit}`} data-pressed={`b${bit}`} data-enabled={`w${bit}`} aria-label={`Bit ${bit}`}>0</button>;
+            return (
+              <button type="button" data-do={`bit:${bit}`} data-pressed={`b${bit}`} aria-label={`Bit ${bit}`}>
+                <span data-text={`b${bit}`}>0</span><small>{bit}</small>
+              </button>
+            );
           })}
-          <small aria-hidden="true">{n * 4}</small>
         </div>
       ))}
     </div>

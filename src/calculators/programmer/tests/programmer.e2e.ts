@@ -47,7 +47,7 @@ test('el panel de bits edita el valor y respeta el ancho', async ({ page }) => {
   await page.getByRole('button', { name: 'Bits', exact: true }).click();
   await page.getByRole('button', { name: 'Bit 7', exact: true }).click();
   await expect(value(page)).toHaveText('-128');
-  await expect(page.getByRole('button', { name: 'Bit 8', exact: true })).toBeDisabled();
+  await expect(page.locator('.prog-bits button:visible')).toHaveCount(8); // los que no existen no se muestran
 });
 
 test('explica el error y se recupera', async ({ page }) => {
@@ -112,6 +112,24 @@ test('las compuertas van arriba, los movimientos de bits abajo, y todas con su n
   ]);
 });
 
+for (const [width, height, minimum] of [[360, 640, 18], [412, 915, 24], [629, 900, 28]] as const) {
+  test(`el panel de bits se lee bien en ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.getByRole('button', { name: 'Bits', exact: true }).click();
+    for (const size of ['QWORD, 64 bits', 'BYTE, 8 bits']) {
+      await page.getByRole('button', { name: size }).click();
+      const bit = page.getByRole('button', { name: 'Bit 0', exact: true });
+      const [digit, index, gap] = await bit.evaluate((el) => {
+        const [span, small] = [el.querySelector('span')!, el.querySelector('small')!];
+        return [parseFloat(getComputedStyle(span).fontSize), small.textContent, small.getBoundingClientRect().top - span.getBoundingClientRect().bottom];
+      });
+      expect(digit).toBeGreaterThanOrEqual(minimum);
+      expect(index).toBe('0');
+      expect(gap).toBeLessThanOrEqual(4); // el índice, pegado a su bit
+    }
+  });
+}
+
 test('el tamaño muestra los bits y, debajo, el nombre de la palabra', async ({ page }) => {
   const widths = page.locator('[data-do^="width:"]');
   await expect(widths).toHaveText([/^64\s*QWORD$/, /^32\s*DWORD$/, /^16\s*WORD$/, /^8\s*BYTE$/]);
@@ -147,7 +165,7 @@ for (const [width, height] of [[320, 568], [360, 640], [412, 915], [740, 360], [
           if (r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5 || r.left < -0.5) out.push(`${name} fuera`);
           if (r.width < 24 || r.height < 24) out.push(`${name} mide ${r.width.toFixed()}×${r.height.toFixed()}`);
           const small = el.querySelector('small')?.getBoundingClientRect();
-          if (small && (small.bottom > r.bottom + 0.5 || small.top < r.top)) out.push(`${name} corta su nombre`);
+          if (small?.height && (small.bottom > r.bottom + 0.5 || small.top < r.top)) out.push(`${name} corta su nombre`);
           if (el.scrollWidth > el.clientWidth + 1) out.push(`${name} recorta su texto`);
         }
         const shown = document.querySelector<HTMLElement>('.prog-value')!;
