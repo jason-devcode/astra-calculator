@@ -36,7 +36,7 @@ const rows = Array.from({ length: SLOTS }, (_, i) => i);
   <section class="graph-panel" data-show="mode=panel" data-set="rows" {...mark({ label: t('functions') })}>
     <div class="graph-rows">
       {rows.map((i) => (
-        <div class="graph-row" data-show={`used${i}`} data-set={`active=active${i}`} style={`--curve: var(--curve-${i % COLORS})`} hidden={i > 0}>
+        <div class="graph-row" data-show={`used${i}`} data-set={`active=active${i}`} data-color={i % COLORS} hidden={i > 0}>
           <div class="graph-line">
             <button type="button" class="graph-swatch" data-do={`toggle:${i}`} data-pressed={`visible${i}`} data-show={`drawn${i}`} {...mark({ label: t('toggle'), title: t('toggle') })}><span></span></button>
             <span class="graph-name-of" data-text={`name${i}`}></span>
@@ -61,9 +61,9 @@ const rows = Array.from({ length: SLOTS }, (_, i) => i);
       <Key do="add" name={t('add')} enabled="canAdd" class="graph-add"><Icon name="add" /></Key>
     </div>
     {TABS.map(({ id, columns, keys }) => (
-      <div class={`graph-keys graph-keys-${id}`} data-show={`tab=${id}`} data-set="upper" role="group" style={`--columns: ${columns}`} {...mark({ label: t('keyboard') })} hidden={id !== TABS[0]!.id}>
+      <div class={`graph-keys graph-keys-${id}`} data-show={`tab=${id}`} data-set="upper" role="group" data-columns={columns} {...mark({ label: t('keyboard') })} hidden={id !== TABS[0]!.id}>
         {keys.map(({ label, insert, action, digit, wide }) => (
-          <button type="button" class:list={['key', digit && 'key-digit']} style={wide && `grid-column: span ${wide}`} data-do={action ? `press:${action}` : `type:${insert}`}
+          <button type="button" class:list={['key', digit && 'key-digit']} data-wide={wide} data-do={action ? `press:${action}` : `type:${insert}`}
             data-pressed={action === 'shift' ? 'upper' : undefined} {...action && mark({ label: t(`key.${action}`), title: t(`key.${action}`) })}>{label}</button>
         ))}
       </div>

@@ -25,6 +25,13 @@
 .graph-panel { grid-row: 3; display: flex; flex-direction: column; min-width: 0; max-height: 62vh; padding-top: 4px; }
 .graph-rows { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 8px; }
 .graph-row { margin-bottom: 4px; border-radius: var(--corner); background: var(--container); }
+/* Por atributos: la app instalada no admite `style` en el HTML (CSP). */
+[data-color='0'] { --curve: var(--curve-0); }
+[data-color='1'] { --curve: var(--curve-1); }
+[data-color='2'] { --curve: var(--curve-2); }
+[data-color='3'] { --curve: var(--curve-3); }
+[data-color='4'] { --curve: var(--curve-4); }
+[data-color='5'] { --curve: var(--curve-5); }
 .graph-line { display: flex; align-items: center; }
 .graph-swatch { display: grid; flex-shrink: 0; width: 44px; height: 48px; place-items: center; border-radius: var(--corner); }
 .graph-swatch[hidden] ~ .graph-field { margin-left: 44px; }
@@ -66,7 +73,12 @@
 .graph-bar .segmented { flex: 1; height: 44px; }
 .graph-bar > .key { width: 56px; height: 44px; }
 .graph-list { grid-auto-flow: column; }
-.graph-keys { display: grid; flex-shrink: 0; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-auto-rows: clamp(34px, 5.6vh, 48px); gap: 4px; padding: 0 8px 8px; }
+.graph-keys { display: grid; flex-shrink: 0; grid-auto-rows: clamp(34px, 5.6vh, 48px); gap: 4px; padding: 0 8px 8px; }
+.graph-keys[data-columns='6'] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.graph-keys[data-columns='8'] { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.graph-keys[data-columns='10'] { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+.graph-keys [data-wide='2'] { grid-column: span 2; }
+.graph-keys [data-wide='3'] { grid-column: span 3; }
 .graph-keys .key { font-size: 16px; }
 .graph-keys .key-digit { font-size: 19px; }
 .graph-keys-letters[data-upper='true'] .key { text-transform: uppercase; }

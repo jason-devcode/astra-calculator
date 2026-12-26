@@ -42,6 +42,10 @@ describe('límites entre módulos', () => {
     expect(mentions).toEqual([]);
   });
 
+  it('ningún HTML lleva `style`: la CSP de la app instalada lo bloquea', () => {
+    expect(sources.filter((path) => path.endsWith('.astro') && /\sstyle=/.test(read(path)))).toEqual([]);
+  });
+
   it('cada calculadora tiene los archivos del contrato', () => {
     const missing = calculators.flatMap((id) =>
       ['View.astro', 'client.ts', 'module.html', 'i18n/es.ts', 'i18n/en.ts'].filter((file) => !existsSync(join('src/calculators', id, file))).map((file) => `${id}/${file}`));
