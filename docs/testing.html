@@ -28,6 +28,7 @@
 <section id="test-notes" data-kind="guide">
   <h2>Notas</h2>
   <ul>
+    <li><code>pnpm test:module programmer</code> pasa los tests de ese módulo y los de arquitectura, que son los que garantizan que no puede afectar a otros. En <code>core</code> y <code>ui</code>, de los que dependen todos, incluye los de unidad de todo el proyecto.</li>
     <li>Antes de teclear, un test de navegador espera a que la calculadora tenga <code>data-mounted</code>: el HTML se ve antes de que responda.</li>
     <li>GitHub ejecuta todo en cada subida y en cada pull request (<code>.github/workflows/tests.yml</code>). Allí los límites de tiempo son el triple, porque las máquinas son compartidas. Un test de navegador que falla y pasa al repetirlo sale anotado como «flaky» en la página de la ejecución: es un aviso para arreglarlo, no para ignorarlo.</li>
     <li>Los tests de navegador usan el Chrome del sistema (<code>channel: 'chrome'</code>).</li>

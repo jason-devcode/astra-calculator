@@ -24,6 +24,7 @@
     "check": "astro check",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:module": "node scripts/test-module.mjs",
     "test:e2e": "playwright test",
     "test:modularity": "node scripts/check-modularity.mjs",
     "verify": "pnpm check && pnpm test && pnpm build && pnpm test:e2e && pnpm test:modularity",

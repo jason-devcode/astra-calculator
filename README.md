@@ -186,6 +186,7 @@ Start with [docs/index.html](docs/index.html). Each calculator documents itself 
 
 ```bash
 pnpm test      # unit, precision, memory and performance tests
+pnpm test:module programmer    # only one module
 pnpm verify    # everything, including browser tests (requires Chrome)
 ```
 
