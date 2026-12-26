@@ -47,6 +47,11 @@ describe('límites entre módulos', () => {
   });
 });
 
+it('los tests esperan a fc.assert, que es asíncrono: sin ello un fallo no cuenta', () => {
+  const loose = globSync('src/**/*.test.ts').filter((path) => /^\s*fc\.assert\(/m.test(read(path)));
+  expect(loose).toEqual([]);
+});
+
 describe('documentación', () => {
   const load = (path: string) => {
     const { document } = new Window();

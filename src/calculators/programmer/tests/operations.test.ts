@@ -30,14 +30,14 @@ describe('32 bits frente a los operadores nativos', () => {
   const u = (n: number) => BigInt(n >>> 0);
 
   it.each(Object.keys(native))('%s', (id) => {
-    fc.assert(fc.property(int, int, (a, b) => {
+    return fc.assert(fc.property(int, int, (a, b) => {
       fc.pre(b !== 0 || (id !== 'div' && id !== 'mod'));
       expect(apply(id, 32, u(a), u(b))).toBe(u(native[id]!(a, b)));
     }), { numRuns: 500 });
   });
 
   it('desplazamientos', () => {
-    fc.assert(fc.property(int, fc.integer({ min: 0, max: 31 }), (a, n) => {
+    return fc.assert(fc.property(int, fc.integer({ min: 0, max: 31 }), (a, n) => {
       expect(apply('lsh', 32, u(a), BigInt(n))).toBe(u(a << n));
       expect(apply('rsh', 32, u(a), BigInt(n))).toBe(u(a >> n));
       expect(apply('rshl', 32, u(a), BigInt(n))).toBe(BigInt(a >>> n));
@@ -58,7 +58,7 @@ describe('64 bits: precisión más allá de 2^53', () => {
   });
   it('cociente y resto cumplen a = q·b + r, con r del signo de a', () => {
     const i64 = fc.bigInt({ min: -(2n ** 63n) + 1n, max: 2n ** 63n - 1n });
-    fc.assert(fc.property(i64, i64, (a, b) => {
+    return fc.assert(fc.property(i64, i64, (a, b) => {
       fc.pre(b !== 0n);
       const M = 2n ** 64n;
       const u = (n: bigint) => (n < 0n ? n + M : n);

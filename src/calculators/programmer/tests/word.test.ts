@@ -20,7 +20,7 @@ const anyInt = fc.bigInt({ min: -(2n ** 63n), max: 2n ** 64n - 1n });
 
 describe('complemento a dos', () => {
   it('coincide con los arrays tipados en todos los anchos', () => {
-    fc.assert(fc.property(anyInt, anyWidth, (n, width) => {
+    return fc.assert(fc.property(anyInt, anyWidth, (n, width) => {
       const expected = hardware(BigInt.asUintN(64, n), width);
       expect(wrap(n, width)).toBe(expected.u);
       expect(signed(wrap(n, width), width)).toBe(expected.s);
@@ -50,7 +50,7 @@ describe('formato', () => {
     expect(group('0', 2)).toBe('0');
   });
   it('en 32 bits equivale a leer el texto con parseInt', () => {
-    fc.assert(fc.property(fc.integer({ min: 0, max: 2 ** 32 - 1 }), fc.constantFrom(2, 8, 16), (n, base) => {
+    return fc.assert(fc.property(fc.integer({ min: 0, max: 2 ** 32 - 1 }), fc.constantFrom(2, 8, 16), (n, base) => {
       expect(parseInt(format(BigInt(n), base as 2 | 8 | 16, 32), base)).toBe(n);
     }));
   });

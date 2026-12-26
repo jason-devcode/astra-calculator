@@ -130,7 +130,7 @@ it('ninguna secuencia de teclas rompe el estado', () => {
     fc.record({ type: fc.constant('bit' as const), index: fc.nat(63) }),
     fc.record({ type: fc.constant('memory' as const), op: fc.constantFrom('store' as const, 'recall' as const, 'add' as const, 'subtract' as const, 'clear' as const) }),
   );
-  fc.assert(fc.property(fc.array(action, { maxLength: 60 }), (actions) => {
+  return fc.assert(fc.property(fc.array(action, { maxLength: 60 }), (actions) => {
     let state = initialState;
     for (const a of actions) {
       state = reduce(state, a);
