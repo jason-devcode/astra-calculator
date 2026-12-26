@@ -1,6 +1,6 @@
 import type { I18n } from '@/core/contracts';
 import type { View } from '@/ui/hyper';
-import { analyse, type Item } from './document';
+import { analyse, usesAsFunction, type Item } from './document';
 import { blankRow, type State } from './engine';
 import type { Formula } from './formula';
 import { readUnit } from './settings';
@@ -97,8 +97,9 @@ export function present(state: State, { t }: Words): View {
     view[`valid${i}`] = item.kind !== 'empty' && item.kind !== 'error';
     view[`drawn${i}`] = item.kind !== 'value';
     view[`error${i}`] = item.kind === 'error' ? t(`error.${item.code}`, { name: item.name }) : '';
-    // Una letra suelta sin definir: se ofrece crearla.
-    const missing = item.kind === 'error' && item.code === 'unknown' && /^\p{L}$/u.test(item.name) && blankRow(state) >= 0;
+    // Una letra suelta sin definir: se ofrece crearla como número, salvo que se use como función.
+    const missing = item.kind === 'error' && item.code === 'unknown' && /^\p{L}$/u.test(item.name)
+      && !usesAsFunction(slot?.text ?? '', item.name) && blankRow(state) >= 0;
     view[`missing${i}`] = missing;
     view[`create${i}`] = missing ? t('create', { name: item.name }) : '';
     view[`slider${i}`] = item.kind === 'value' && item.slider;

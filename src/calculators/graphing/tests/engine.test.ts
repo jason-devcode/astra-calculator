@@ -37,6 +37,16 @@ describe('deslizadores y puntos', () => {
     expect(present(state, i18n)).toMatchObject({ missing0: true, create0: 'Crear a' });
     expect(present(reduce(state, { type: 'create', name: 'a' }), i18n)).toMatchObject({ valid0: true, text1: 'a = 1', slider1: true, value1: 1 });
   });
+  it('al borrar algo que otras filas usan, estas lo dicen y se recuperan cuando vuelve', () => {
+    const state = play(edit(0, 'a x'), edit(1, 'a = 2'), edit(2, 'f(x) + 1'));
+    const without = reduce(state, { type: 'remove', index: 1 });
+    expect(present(without, i18n)).toMatchObject({ error0: '«a» no está definido', create0: 'Crear a', error2: 'Hay un error en «f»', missing2: false });
+    expect(present(reduce(without, { type: 'create', name: 'a' }), i18n)).toMatchObject({ valid0: true, valid2: true });
+  });
+  it('a una función borrada no se le ofrece un número', () => {
+    const state = reduce(play(edit(0, 'x'), edit(1, 'f(x) + 1'), edit(2, 'c(x+1)')), { type: 'remove', index: 0 });
+    expect(present(state, i18n)).toMatchObject({ error1: '«f» no está definido', missing1: false, missing2: true });
+  });
   it('moverlos reescribe la fila', () => {
     expect(withValue('a=1', 0.1 + 0.2)).toBe('a = 0.3');
     expect(withValue('k = 2', 1e-7)).toBe('k = 0.000000100000'); // «1e-7» se leería como 1 · e − 7

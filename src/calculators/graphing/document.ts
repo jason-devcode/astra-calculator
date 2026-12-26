@@ -20,6 +20,10 @@ export type Item =
 
 /** Nombre de la función de cada hueco si no se le da otro, como en GeoGebra. */
 const AUTOMATIC = [...'fghpqrstuvwk'];
+
+/** Si `text` usa ese nombre como función: `f(x)` sí; `a(x + 1)`, que es un producto, no. */
+export const usesAsFunction = (text: string, name: string): boolean =>
+  AUTOMATIC.includes(name) && new RegExp(`${name}\\s*\\(`, 'i').test(text);
 const LITERAL = /^\s*[-−]?\s*(\d+([.,]\d*)?|[.,]\d+)\s*$/;
 
 type Row =
