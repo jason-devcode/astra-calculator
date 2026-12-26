@@ -4,7 +4,7 @@
 
 # Astra Calculator
 
-**A programmer, scientific and standard calculator for desktop and Android, built with Tauri, Astro and vanilla TypeScript.**
+**A programmer, graphing, scientific and standard calculator for desktop and Android, built with Tauri, Astro and vanilla TypeScript.**
 
 [![Tests](https://github.com/jason-devcode/astra-calculator/actions/workflows/tests.yml/badge.svg)](https://github.com/jason-devcode/astra-calculator/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-31447e.svg)](LICENSE)
@@ -14,6 +14,13 @@
 ![Tailwind CSS 4](https://img.shields.io/badge/Tailwind_CSS-4-31447e?logo=tailwindcss&logoColor=white)
 
 <img src="docs/screenshots/programmer-desktop.png" width="840" alt="Programmer calculator masking a hexadecimal number, with its value in four bases, logic gates, history and memory">
+
+<table>
+<tr>
+<td align="center"><img src="docs/screenshots/graphing-desktop.png" width="590" alt="Graphing calculator with a cubic, a circle, a tangent and a point, showing the maximum of the cubic, light theme"></td>
+<td align="center"><img src="docs/screenshots/graphing-phone.png" width="190" alt="The same graph on a phone, dark theme, with a slider under it"></td>
+</tr>
+</table>
 
 </div>
 
@@ -33,6 +40,7 @@ Several calculators share one small core, like planets around the same star. Eac
 - **Exact decimals.** `0.1 + 0.2` is `0.3`. The scientific calculator works with 40 significant digits and shows 20.
 - **Edit anywhere.** Click between two digits, or use the arrow keys, to insert or delete right there. Results can be corrected too.
 - **Remembers your work.** History, memory and preferences are still there when you reopen the app.
+- **Graphs that respond.** Functions, equations such as `x² + y² = 9`, draggable points and sliders. Tap a curve to read roots, extremes and intersections.
 - **Calculation sheets.** Save results from any calculator with your own notes, in as many named sheets as you need.
 - **Fits your system.** Light, dark or automatic theme; English, Spanish or automatic language.
 - **Light.** About 18 KB of compressed JavaScript in total, with no third-party runtime libraries. Each calculator and language is loaded only when needed.
@@ -56,6 +64,10 @@ Several calculators share one small core, like planets around the same star. Eac
 </table>
 
 Logic gates, shifts, rotations (also through carry), parentheses with precedence, and a bit editor. Overflow wraps around exactly as it would in a register.
+
+### Graphing
+
+Works the way GeoGebra's graphing calculator does. Type `x^2 - 3`, `g(x) = f(x) + 1`, `x² + y² = 9` or `(1, 2)`; write `a = 2` to get a slider. Drag to move, pinch or scroll to zoom, and tap a curve to read it.
 
 ### Scientific
 
@@ -150,13 +162,16 @@ flowchart TD
     sci["<b>calculators/scientific</b>"]
     prog["<b>calculators/programmer</b>"]
     std["<b>calculators/standard</b>"]
+    plot["<b>calculators/graphing</b>"]
     next["<b>calculators/…</b>"]
     ui["<b>ui</b><br>components, themes, declarative bindings"]
     core["<b>core</b><br>contracts, expressions, decimals, storage"]
+    sheets["<b>sheets</b><br>saved calculations with notes"]
     render["<b>render</b><br>WebGL with Canvas 2D fallback"]
-    shell -. "injects storage, language and graphics" .-> sci & prog & std & next
-    shell --> render
-    sci & prog & std & next --> ui & core
+    shell -. "injects storage, language and graphics" .-> sci & prog & std & plot & next
+    shell --> render & sheets
+    sheets --> ui & core
+    sci & prog & std & plot & next --> ui & core
     render --> core
 ```
 
@@ -205,7 +220,7 @@ Every push runs all of them on GitHub Actions. Expected values always come from 
 - [x] Standard calculator
 - [x] Automatic builds for Linux, Windows and Android
 - [x] Calculation sheets with notes
-- [ ] Graphing calculator, drawn with WebGL
+- [x] Graphing calculator, drawn with WebGL
 
 ## License
 

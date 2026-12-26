@@ -44,6 +44,20 @@ try {
     await type('DEADBEEF&FF00FF00');
     await shot('programmer-desktop');
   }
+  for (const [name, view] of [['graphing-desktop', { ...desktop, theme: 'light' }], ['graphing-phone', phone]]) {
+    const { page, press, shot } = await open(browser, 'graphing', view);
+    const rows = ['a x^3 - 3x', 'a = 1', 'x² + y² = 9', 'tan x', 'A = (4, 3)'];
+    for (const [i, text] of rows.entries()) {
+      if (i > 0) await press('add');
+      await page.locator('.graph-text').nth(i).fill(text);
+    }
+    await page.locator('.graph-text').last().blur();
+    const { x, y, width, height } = await page.locator('.graph-plot').boundingBox();
+    await page.mouse.click(x + width / 2 - 20, y + height / 2 - 40); // elige la cúbica por su máximo, en (−1, 2)
+    await page.mouse.click(x + width / 2 - 20, y + height / 2 - 40);
+    await page.locator('.graph-reading').waitFor();
+    await shot(name);
+  }
   for (const theme of ['dark', 'light']) {
     const { type, shot } = await open(browser, 'scientific', { ...desktop, theme });
     await type('0.1+0.2=');
