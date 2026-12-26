@@ -88,7 +88,7 @@ function atCaret(state: State): { high: bigint; low: bigint; unit: bigint; negat
 const admitsMinus = ({ base, signed }: State): boolean => base === 10 && signed;
 
 /** El cursor y el signo pendiente solo existen mientras se escribe. */
-function tidy(state: State): State {
+export function tidy(state: State): State {
   if (state.minus && (state.mode !== 'typing' || state.value !== 0n || !admitsMinus(state))) state = { ...state, minus: false };
   if (state.caret === 0) return state;
   const value = shown(state);

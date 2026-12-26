@@ -29,7 +29,7 @@
 <section id="contract-services" data-kind="contract" data-source="src/core/contracts.ts">
   <h2>Servicios inyectados</h2>
   <ul>
-    <li><code>storage</code>: guarda preferencias, con espacio de nombres por calculadora. Lo leído es <code>unknown</code>: hay que validarlo. Para guardar partes del estado, <code>persist</code> y <code>restore</code> de <code>src/core/persist.ts</code> con un <code>Codec</code> por parte, que descarta lo dañado.</li>
+    <li><code>storage</code>: guarda preferencias, con espacio de nombres por calculadora. Lo leído es <code>unknown</code>: hay que validarlo. Para guardar partes del estado, <code>persist</code> y <code>restore</code> de <code>src/core/persist.ts</code> con un <code>Codec</code> por parte, que descarta lo dañado. La cuenta a medias va aparte, con <code>flowCodec</code> y <code>persistPart</code>, porque sus datos solo valen juntos.</li>
     <li><code>i18n</code>: <code>t(clave, huecos?)</code> con los textos de la propia calculadora y los comunes de <code>src/ui/i18n/</code>, ya cargados, y <code>subscribe</code> para repintar al cambiar de idioma.</li>
     <li><code>graphics.scene(host, draw, prefer?)</code>: crea un canvas y llama a <code>draw(surface, ancho, alto)</code> al montar, al redimensionar y si cambia el backend.</li>
   </ul>

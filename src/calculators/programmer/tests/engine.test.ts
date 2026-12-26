@@ -2,7 +2,7 @@ import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { Base, Width } from '../contracts';
 import { HISTORY_LIMIT } from '@/core/flow';
-import { codecs } from '../codecs';
+import { codecs, session } from '../codecs';
 import { initialState, reduce, type Action, type State } from '../engine';
 import { format } from '../word';
 import { operations } from '../operations';
@@ -198,6 +198,21 @@ describe('historial', () => {
   it('no crece sin límite', () => {
     const state = press('1 add 1 = '.repeat(HISTORY_LIMIT + 20), start());
     expect(state.history).toHaveLength(HISTORY_LIMIT);
+  });
+});
+
+describe('guardar la cuenta a medias', () => {
+  const through = (state: State) => session.decode(JSON.parse(JSON.stringify(session.encode(state))));
+  it.each(['5 add 3', '( 2 add ( 7', '( 1 add 2 )', 'neg', '12 neg', '6 mul 7 =', '200 sub 1 add'])('%s sigue donde estaba', (keys) => {
+    const state = reduce(press(keys, start(10, 16)), { type: 'caret', after: 0 });
+    const back = { ...start(10, 16), ...through(state) };
+    for (const next of ['=', '4 =', 'add 1 =']) expect(press(next, back).value).toBe(press(next, state).value);
+  });
+  it('descarta bits que no caben en su ancho', () => {
+    const stored = session.encode(press('200 add 1', start(16, 16))) as object;
+    expect(session.decode({ ...stored, width: 8 })).toBeUndefined();
+    expect(session.decode({ ...stored, width: 12 })).toBeUndefined();
+    expect(session.decode(stored)).toBeDefined();
   });
 });
 

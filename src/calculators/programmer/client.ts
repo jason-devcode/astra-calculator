@@ -1,12 +1,12 @@
 import type { Mount } from '@/core/contracts';
-import { persist, restore } from '@/core/persist';
+import { persist, persistPart, restore } from '@/core/persist';
 import { createStore } from '@/core/store';
 import { bindCaret } from '@/ui/caret';
 import { bindFit } from '@/ui/fit';
 import { bindActions, bindView } from '@/ui/hyper';
-import { codecs } from './codecs';
+import { codecs, session, SESSION_KEYS } from './codecs';
 import type { Base, Width } from './contracts';
-import { initialState, reduce, type Action, type State } from './engine';
+import { initialState, reduce, tidy, type Action, type State } from './engine';
 import { createPresenter } from './view-model';
 import { format, parseNumber } from './word';
 
@@ -17,11 +17,13 @@ const mount: Mount = (root, { storage, i18n }) => {
   const base = storage.get('base');
   const width = storage.get('width');
   const signed = storage.get('signed') !== false; // con signo salvo que se haya elegido lo contrario
-  const store = createStore<State, Action>({
+  const settings: State = {
     ...initialState, ...restore<State>(storage, codecs), signed,
     ...(BASES.includes(base) && { base: base as Base }),
     ...(WIDTHS.includes(width) && { width: width as Width }),
-  }, reduce);
+  };
+  const unfinished = session.decode(storage.get('session'));
+  const store = createStore<State, Action>(unfinished?.width === settings.width ? tidy({ ...settings, ...unfinished }) : settings, reduce);
 
   const present = createPresenter(i18n);
   const patch = bindView(root);
@@ -76,7 +78,12 @@ const mount: Mount = (root, { storage, i18n }) => {
     if (value !== null) send({ type: 'enter', value });
   }, clipboard);
 
-  const subscriptions = [persist(store, storage, codecs), store.subscribe(render), i18n.subscribe(render)];
+  const subscriptions = [
+    persist(store, storage, codecs),
+    persistPart(store, storage, 'session', SESSION_KEYS, session.encode),
+    store.subscribe(render),
+    i18n.subscribe(render),
+  ];
   render();
   return () => {
     for (const unsubscribe of subscriptions) unsubscribe();
