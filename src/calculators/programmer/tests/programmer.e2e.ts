@@ -288,6 +288,13 @@ test('copia el valor y pega números', async ({ page }) => {
   expect(result).toBe('1234');
 });
 
+test('las tarjetas de bits y el historial usan la esquina común', async ({ page }) => {
+  await page.keyboard.type('1+1=');
+  const radii = await page.evaluate(() => ['.prog-nibble', '.calc-history-list button', '.key'].map((selector) =>
+    getComputedStyle(document.querySelector(`[data-calculator=programmer] ${selector}`)!).borderTopLeftRadius));
+  expect(new Set(radii).size).toBe(1);
+});
+
 test('el selector de signo no tapa el número más largo', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.keyboard.type('0-1=');

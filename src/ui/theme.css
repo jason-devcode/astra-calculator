@@ -3,6 +3,7 @@
 /* Roles de color de Material 3. Un solo acento (luz de estrella); lo demás es neutro. */
 :root {
   color-scheme: light;
+  --corner: 4px; /* única medida de esquina: casi recta */
   --surface: #f8f9fc;
   --container: #eceef3;
   --container-high: #dee1e8;
@@ -35,6 +36,7 @@
   --color-primary: var(--primary);
   --color-on-primary: var(--on-primary);
   --color-error: var(--error);
+  --radius-control: var(--corner);
   --font-sans: Roboto, system-ui, sans-serif;
   --font-mono: 'Roboto Mono', ui-monospace, 'DejaVu Sans Mono', monospace;
 }
@@ -51,7 +53,7 @@
 @layer components {
   /* Tecla. Variantes: key-digit, key-primary. */
   .key {
-    @apply grid min-h-0 min-w-0 place-items-center rounded-xl bg-container text-base;
+    @apply grid min-h-0 min-w-0 place-items-center rounded-control bg-container text-base;
     &:hover { background: color-mix(in srgb, var(--on-surface) 8%, var(--container)); }
     &:active { background: color-mix(in srgb, var(--on-surface) 18%, var(--container)); }
     &:disabled { @apply bg-transparent opacity-35; }
@@ -70,24 +72,18 @@
     &:active { background: color-mix(in srgb, var(--on-primary) 18%, var(--primary)); }
   }
 
-  /* Botón de texto y de icono. */
-  .text-button {
-    @apply grid h-9 place-items-center rounded-full px-2 text-sm font-medium text-on-variant;
-    &:hover { @apply bg-container; }
-    &:active { @apply bg-container-high; }
-    &:disabled { @apply bg-transparent opacity-35; }
-  }
+  /* Botón de icono. */
   .icon-button {
-    @apply grid size-12 shrink-0 place-items-center rounded-full text-on-variant;
+    @apply grid size-12 shrink-0 place-items-center rounded-control text-on-variant;
     &:hover { @apply bg-container; }
     &:active { @apply bg-container-high; }
   }
 
   /* Selector segmentado. */
   .segmented {
-    @apply flex h-10 rounded-full bg-container p-1;
+    @apply flex h-10 rounded-control bg-container p-1;
     > button {
-      @apply grid min-w-0 flex-1 place-content-center justify-items-center rounded-full text-sm leading-4 font-medium text-on-variant;
+      @apply grid min-w-0 flex-1 place-content-center justify-items-center rounded-control text-sm leading-4 font-medium text-on-variant;
       &[aria-pressed='true'] { @apply bg-container-high text-primary; }
       > small { @apply text-[10px] leading-3; }
     }
@@ -124,7 +120,7 @@
   .side-sheet-end { @apply left-auto right-0; }
 
   .nav-item {
-    @apply mx-3 flex h-12 items-center rounded-full px-4 font-medium;
+    @apply mx-3 flex h-12 items-center rounded-control px-4 font-medium;
     &:hover { @apply bg-container-high; }
     &[aria-current='page'] { @apply bg-container-high text-primary; }
   }
