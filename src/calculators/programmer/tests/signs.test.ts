@@ -15,6 +15,13 @@ const widths = [
   { width: 64, half: '9223372036854775808', top: '9223372036854775807', full: '18446744073709551615', third: '3074457345618258602', Signed: BigInt64Array, Unsigned: BigUint64Array },
 ] as const;
 
+const notices = {
+  8: ['BYTE con signo: de −128 a 127', 'BYTE sin signo: de 0 a 255', 'BYTE: caben 8 bits'],
+  16: ['WORD con signo: de −32.768 a 32.767', 'WORD sin signo: de 0 a 65.535', 'WORD: caben 16 bits'],
+  32: ['DWORD con signo: de −2³¹ a 2³¹−1', 'DWORD sin signo: de 0 a 2³²−1', 'DWORD: caben 32 bits'],
+  64: ['QWORD con signo: de −2⁶³ a 2⁶³−1', 'QWORD sin signo: de 0 a 2⁶⁴−1', 'QWORD: caben 64 bits'],
+} as const;
+
 describe.each(widths)('$width bits', ({ width, half, top, full, third, Signed, Unsigned }) => {
   const shorter = (n: string) => n.slice(0, -1);
 
@@ -47,6 +54,16 @@ describe.each(widths)('$width bits', ({ width, half, top, full, third, Signed, U
       expect(run(`${half} div 3 =`, 10, width, false)).toBe(third);
       expect(run(`${half} mod 3 =`, 10, width, false)).toBe('2');
     });
+  });
+
+  it('explica el límite cuando un dígito no cabe, y lo retira al seguir', () => {
+    const [signed, unsigned, bits] = notices[width];
+    const rejected = press(half, start(10, width));
+    expect(rejected).toMatchObject({ notice: signed, error: null });
+    expect(press('add', rejected).notice).toBeNull();
+    expect(press(`${full}0`, start(10, width, false)).notice).toBe(unsigned);
+    expect(press('F'.repeat(width / 4 + 1), start(16, width)).notice).toBe(bits);
+    expect(press(top, start(10, width)).notice).toBeNull();
   });
 
   it('cambiar la lectura no altera los bits', () => {

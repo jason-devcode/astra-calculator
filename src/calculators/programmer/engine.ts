@@ -30,6 +30,8 @@ export interface State extends Env {
   readonly memory: bigint | null;
   readonly history: readonly HistoryEntry[];
   readonly error: string | null;
+  /** Aviso pasajero que no interrumpe la cuenta; lo retira la siguiente acción. */
+  readonly notice: string | null;
 }
 
 export type Action =
@@ -47,7 +49,7 @@ export type Action =
 
 export const initialState: State = {
   base: 10, width: 64, signed: true, carry: false, value: 0n, tokens: [], mode: 'result',
-  repeat: null, memory: null, history: [], error: null,
+  repeat: null, memory: null, history: [], error: null, notice: null,
 };
 
 const number = (value: Word): Token => ({ type: 'number', value });
@@ -96,6 +98,23 @@ function limits({ base, width, signed }: State): readonly [min: bigint, max: big
   return base === 10 && signed ? [-size / 2n, size / 2n - 1n] : [0n, size - 1n];
 }
 
+const NAMES: Record<Width, string> = { 8: 'BYTE', 16: 'WORD', 32: 'DWORD', 64: 'QWORD' };
+// Con 32 y 64 bits las potencias se leen mejor que diez o veinte cifras.
+const RANGES: Record<Width, readonly [signed: string, unsigned: string]> = {
+  8: ['de −128 a 127', 'de 0 a 255'],
+  16: ['de −32.768 a 32.767', 'de 0 a 65.535'],
+  32: ['de −2³¹ a 2³¹−1', 'de 0 a 2³²−1'],
+  64: ['de −2⁶³ a 2⁶³−1', 'de 0 a 2⁶⁴−1'],
+};
+
+/** Deja el valor como estaba y explica qué números caben. */
+function rejected(state: State): State {
+  const { base, width, signed } = state;
+  const range = RANGES[width][signed ? 0 : 1];
+  const notice = base === 10 ? `${NAMES[width]} ${signed ? 'con' : 'sin'} signo: ${range}` : `${NAMES[width]}: caben ${width} bits`;
+  return { ...state, notice };
+}
+
 type Handlers = { [K in Action['type']]: (state: State, action: Extract<Action, { type: K }>) => State };
 
 /** Un comando por acción. Son funciones puras: (estado, acción) → estado. */
@@ -107,7 +126,7 @@ const handlers: Handlers = {
     const current = typing ? shown(state) : 0n;
     const next = current * base + BigInt(current < 0n ? -digit : digit);
     const [min, max] = limits(state);
-    return next < min || next > max ? state : setOperand(state, wrap(next, state.width), 'typing');
+    return next < min || next > max ? rejected(state) : setOperand(state, wrap(next, state.width), 'typing');
   },
 
   operation(state, { id }) {
@@ -179,7 +198,7 @@ const handlers: Handlers = {
 
   enter(state, { value }) {
     const [min, max] = limits(state);
-    if (value < min || value > max) throw new CalcError(`No cabe en ${state.width} bits`);
+    if (value < min || value > max) return rejected(state);
     return { ...setOperand(state, wrap(value, state.width)), repeat: null };
   },
 
@@ -213,6 +232,7 @@ export function reduce(state: State, action: Action): State {
     if (!ALLOWED_ON_ERROR.has(action.type)) return state;
     state = { ...state, error: null };
   }
+  if (state.notice !== null) state = { ...state, notice: null };
   try {
     return (handlers[action.type] as (s: State, a: Action) => State)(state, action);
   } catch (error) {

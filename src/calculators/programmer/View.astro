@@ -38,6 +38,7 @@ const nibbles = Array.from({ length: 16 }, (_, i) => 15 - i);
     </AppBar>
     <div class="prog-display">
       <p class="prog-expression" data-text="expression"></p>
+      <p class="prog-notice" role="status" data-text="notice"></p>
       <output class="prog-value" data-text="value" data-set="size" data-show="error=false">0</output>
       <p class="prog-error" role="alert" data-text="value" data-show="error" hidden></p>
     </div>

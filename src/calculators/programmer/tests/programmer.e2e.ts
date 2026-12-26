@@ -86,6 +86,22 @@ for (const [size, unsigned, signed] of [
   });
 }
 
+test('avisa cuando un número no cabe, sin perder lo escrito ni mover nada', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.getByRole('button', { name: 'WORD, 16 bits', exact: true }).click();
+  await page.keyboard.type('3276');
+  const before = await value(page).boundingBox();
+  await page.keyboard.type('8');
+  const notice = page.getByRole('status').filter({ hasText: 'WORD con signo: de −32.768 a 32.767' });
+  await expect(notice).toBeVisible();
+  expect(await notice.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true); // se lee entero
+  expect(await value(page).boundingBox()).toEqual(before);
+  await expect(value(page)).toHaveText('3.276');
+  await page.keyboard.type('7');
+  await expect(notice).toBeHidden();
+  await expect(value(page)).toHaveText('32.767');
+});
+
 test('explica el error y se recupera', async ({ page }) => {
   await page.keyboard.type('5/0=');
   await expect(page.getByRole('alert')).toHaveText('No se puede dividir por cero');

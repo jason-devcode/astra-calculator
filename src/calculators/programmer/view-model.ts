@@ -47,7 +47,8 @@ export function createPresenter(): (state: State) => View {
       value: state.error ?? text,
       size: state.error || text.length > 40 ? 's' : text.length > 14 ? 'm' : 'l',
       error: state.error !== null,
-      expression: describe(state.tokens, base, state),
+      notice: state.notice,
+      expression: state.notice ? '' : describe(state.tokens, base, state), // el aviso ocupa su sitio
       hex: show(value, 16, state), dec: show(value, 10, state), oct: show(value, 8, state), bin: show(value, 2, state),
       memory: state.memory !== null,
       history: history(state),

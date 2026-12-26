@@ -42,14 +42,14 @@ describe('pegar números', () => {
   ] as const)('%s en base %i', (text, base, expected) => expect(parseNumber(text, base)).toBe(expected));
   it.each([['1.5', 10], ['12', 2], ['hola', 10], ['', 10], ['0x1F', 10]] as const)('rechaza %s en base %i', (text, base) =>
     expect(parseNumber(text, base)).toBeNull());
-  it('el rango depende del signo', () => {
-    expect(reduce(start(10, 8), { type: 'enter', value: 255n }).error).toContain('8 bits');
-    expect(reduce(start(10, 8, false), { type: 'enter', value: 255n }).value).toBe(255n);
-    expect(reduce(start(10, 8, false), { type: 'enter', value: -1n }).error).toContain('8 bits');
-    expect(reduce(start(16, 8), { type: 'enter', value: 255n }).value).toBe(255n);
+  it('si no cabe, avisa y conserva lo que había', () => {
+    const before = press('7', start(10, 8));
+    expect(reduce(before, { type: 'enter', value: 255n })).toMatchObject({ value: 7n, notice: 'BYTE con signo: de −128 a 127' });
+    expect(reduce(before, { type: 'enter', value: -128n })).toMatchObject({ value: 0x80n, notice: null });
   });
-  it('avisa si no cabe en vez de truncar', () => {
-    expect(reduce(start(10, 8), { type: 'enter', value: 256n }).error).toContain('8 bits');
-    expect(reduce(start(10, 8), { type: 'enter', value: -128n }).value).toBe(0x80n);
+  it('sin signo o en HEX, 255 cabe en 8 bits y -1 no', () => {
+    expect(reduce(start(10, 8, false), { type: 'enter', value: 255n }).value).toBe(255n);
+    expect(reduce(start(16, 8), { type: 'enter', value: 255n }).value).toBe(255n);
+    expect(reduce(start(10, 8, false), { type: 'enter', value: -1n }).notice).toBe('BYTE sin signo: de 0 a 255');
   });
 });
