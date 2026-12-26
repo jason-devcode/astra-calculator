@@ -1,7 +1,7 @@
 import { CalcError, type Base, type Env, type Width, type Word } from './contracts';
 import { evaluate, type Token } from './evaluate';
 import { operations } from './operations';
-import { resize, signed, wrap } from './word';
+import { read, resize, wrap } from './word';
 
 export const HISTORY_LIMIT = 50;
 const TOKEN_LIMIT = 500;
@@ -10,6 +10,7 @@ export interface HistoryEntry {
   readonly tokens: readonly Token[];
   readonly value: Word;
   readonly width: Width;
+  readonly signed: boolean;
 }
 
 export interface State extends Env {
@@ -25,7 +26,7 @@ export interface State extends Env {
   readonly mode: 'typing' | 'result' | 'waiting' | 'closed';
   /** Última operación, para repetirla con `=`. */
   readonly repeat: { readonly id: string; readonly rhs: Word } | null;
-  /** Con signo, para que sobreviva a los cambios de ancho. */
+  /** El número, no sus bits, para que sobreviva a los cambios de ancho. */
   readonly memory: bigint | null;
   readonly history: readonly HistoryEntry[];
   readonly error: string | null;
@@ -37,6 +38,7 @@ export type Action =
   | { type: 'open' | 'close' | 'equals' | 'backspace' | 'clear' | 'clearEntry' }
   | { type: 'base'; base: Base }
   | { type: 'width'; width: Width }
+  | { type: 'sign'; signed: boolean }
   | { type: 'bit'; index: number }
   | { type: 'enter'; value: bigint }
   | { type: 'memory'; op: 'store' | 'recall' | 'add' | 'subtract' | 'clear' }
@@ -44,7 +46,7 @@ export type Action =
   | { type: 'clearHistory' };
 
 export const initialState: State = {
-  base: 10, width: 64, carry: false, value: 0n, tokens: [], mode: 'result',
+  base: 10, width: 64, signed: true, carry: false, value: 0n, tokens: [], mode: 'result',
   repeat: null, memory: null, history: [], error: null,
 };
 
@@ -85,6 +87,15 @@ function binary(state: State, id: string): State {
 
 const cleared = (state: State): State => ({ ...state, value: 0n, tokens: [], mode: 'result', repeat: null, carry: false });
 
+/** El valor tal como se escribe en la base activa. */
+const shown = (state: State): bigint => (state.base === 10 ? read(state.value, state) : state.value);
+
+/** Mayor y menor número que se puede escribir. Solo DEC admite negativos; el resto muestra bits. */
+function limits({ base, width, signed }: State): readonly [min: bigint, max: bigint] {
+  const size = 1n << BigInt(width);
+  return base === 10 && signed ? [-size / 2n, size / 2n - 1n] : [0n, size - 1n];
+}
+
 type Handlers = { [K in Action['type']]: (state: State, action: Extract<Action, { type: K }>) => State };
 
 /** Un comando por acción. Son funciones puras: (estado, acción) → estado. */
@@ -93,13 +104,10 @@ const handlers: Handlers = {
     if (digit >= state.base) return state;
     const typing = state.mode === 'typing';
     const base = BigInt(state.base);
-    if (state.base === 10) {
-      const current = typing ? signed(state.value, state.width) : 0n;
-      const next = current * base + BigInt(current < 0n ? -digit : digit);
-      return BigInt.asIntN(state.width, next) === next ? setOperand(state, wrap(next, state.width), 'typing') : state;
-    }
-    const next = (typing ? state.value : 0n) * base + BigInt(digit);
-    return wrap(next, state.width) === next ? setOperand(state, next, 'typing') : state;
+    const current = typing ? shown(state) : 0n;
+    const next = current * base + BigInt(current < 0n ? -digit : digit);
+    const [min, max] = limits(state);
+    return next < min || next > max ? state : setOperand(state, wrap(next, state.width), 'typing');
   },
 
   operation(state, { id }) {
@@ -132,7 +140,7 @@ const handlers: Handlers = {
     const { value, carry } = evaluate.expression(tokens, state);
     const last = tokens.at(-1)!;
     const operator = tokens.at(-2);
-    const entry: HistoryEntry = { tokens, value, width: state.width };
+    const entry: HistoryEntry = { tokens, value, width: state.width, signed: state.signed };
     return {
       ...state, value, carry, tokens: [], mode: 'result',
       repeat: last.type === 'number' && operator?.type === 'operator' ? { id: operator.id, rhs: last.value } : null,
@@ -142,9 +150,7 @@ const handlers: Handlers = {
 
   backspace(state) {
     if (state.mode !== 'typing') return state;
-    const { base, width } = state;
-    const current = base === 10 ? signed(state.value, width) : state.value;
-    return { ...state, value: wrap(current / BigInt(base), width) };
+    return { ...state, value: wrap(shown(state) / BigInt(state.base), state.width) };
   },
 
   clear: cleared,
@@ -156,7 +162,7 @@ const handlers: Handlers = {
 
   width(state, { width }) {
     if (width === state.width) return state;
-    const cast = (word: Word) => resize(word, state.width, width);
+    const cast = (word: Word) => resize(word, state.width, width, state.signed);
     return {
       ...state, width, value: cast(state.value),
       tokens: state.tokens.map((t) => (t.type === 'number' ? number(cast(t.value)) : t)),
@@ -164,17 +170,21 @@ const handlers: Handlers = {
     };
   },
 
+  // Cambia la lectura, no los bits.
+  sign: (state, { signed }) =>
+    signed === state.signed ? state : { ...state, signed, mode: state.mode === 'typing' ? 'result' : state.mode },
+
   bit: (state, { index }) =>
     index >= state.width ? state : setOperand(state, state.value ^ (1n << BigInt(index))),
 
   enter(state, { value }) {
-    const bits = BigInt(state.width);
-    if (value < -(1n << (bits - 1n)) || value >= 1n << bits) throw new CalcError(`No cabe en ${state.width} bits`);
+    const [min, max] = limits(state);
+    if (value < min || value > max) throw new CalcError(`No cabe en ${state.width} bits`);
     return { ...setOperand(state, wrap(value, state.width)), repeat: null };
   },
 
   memory(state, { op }) {
-    const current = signed(state.value, state.width);
+    const current = read(state.value, state);
     const memory = state.memory ?? 0n;
     switch (op) {
       case 'store': return { ...state, memory: current };
@@ -187,7 +197,7 @@ const handlers: Handlers = {
 
   recall(state, { index }) {
     const entry = state.history[index];
-    return entry ? { ...setOperand(state, resize(entry.value, entry.width, state.width)), repeat: null } : state;
+    return entry ? { ...setOperand(state, resize(entry.value, entry.width, state.width, entry.signed)), repeat: null } : state;
   },
 
   clearHistory: (state) => ({ ...state, history: [] }),
@@ -195,7 +205,7 @@ const handlers: Handlers = {
 
 /** Con un error en pantalla solo se admite lo que parte de cero o no toca el valor. */
 const ALLOWED_ON_ERROR = new Set<Action['type']>([
-  'digit', 'enter', 'open', 'backspace', 'clear', 'clearEntry', 'base', 'width', 'recall', 'clearHistory',
+  'digit', 'enter', 'open', 'backspace', 'clear', 'clearEntry', 'base', 'width', 'sign', 'recall', 'clearHistory',
 ]);
 
 export function reduce(state: State, action: Action): State {

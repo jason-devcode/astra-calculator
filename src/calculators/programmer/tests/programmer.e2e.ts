@@ -50,6 +50,42 @@ test('el panel de bits edita el valor y respeta el ancho', async ({ page }) => {
   await expect(page.locator('.prog-bits button:visible')).toHaveCount(8); // los que no existen no se muestran
 });
 
+test('sin signo, BYTE admite 255; con signo los mismos bits son -1', async ({ page }) => {
+  const sign = page.getByRole('button', { name: 'Decimal con signo' });
+  await page.getByRole('button', { name: 'BYTE, 8 bits' }).click();
+  await expect(sign).toHaveAttribute('aria-pressed', 'true');
+  await sign.click();
+  await expect(sign).toHaveText('Sin signo');
+  await page.keyboard.type('255');
+  await expect(value(page)).toHaveText('255');
+  await sign.click();
+  await expect(value(page)).toHaveText('-1');
+  await sign.click();
+  await page.reload();
+  await expect(sign).toHaveAttribute('aria-pressed', 'false'); // se recuerda
+});
+
+for (const [size, unsigned, signed] of [
+  ['BYTE, 8 bits', '255', '127'],
+  ['WORD, 16 bits', '65535', '32767'],
+  ['DWORD, 32 bits', '4294967295', '2147483647'],
+  ['QWORD, 64 bits', '18446744073709551615', '9223372036854775807'],
+] as const) {
+  test(`${size}: los dos máximos se escriben en pantalla`, async ({ page }) => {
+    const grouped = (n: string) => n.replace(/\B(?=(\d{3})+$)/g, '.');
+    const sign = page.getByRole('button', { name: 'Decimal con signo' });
+    await page.getByRole('button', { name: size, exact: true }).click();
+    await page.keyboard.type(signed);
+    await expect(value(page)).toHaveText(grouped(signed));
+    await sign.click();
+    await page.keyboard.press('Escape');
+    await page.keyboard.type(unsigned);
+    await expect(value(page)).toHaveText(grouped(unsigned));
+    await sign.click();
+    await expect(value(page)).toHaveText('-1');
+  });
+}
+
 test('explica el error y se recupera', async ({ page }) => {
   await page.keyboard.type('5/0=');
   await expect(page.getByRole('alert')).toHaveText('No se puede dividir por cero');
@@ -88,7 +124,7 @@ test('copia el valor y pega números', async ({ page }) => {
 });
 
 test('la memoria usa iconos con nombre accesible', async ({ page }) => {
-  const buttons = await page.locator('.prog-memory button').evaluateAll((all) =>
+  const buttons = await page.locator('[data-do^="memory:"]').evaluateAll((all) =>
     all.map((el) => ({ text: el.textContent!.trim(), name: el.getAttribute('aria-label'), hint: el.getAttribute('title'), drawing: el.querySelector('path')?.getAttribute('d') })));
   expect(buttons.filter((b) => b.text || !b.name || !b.hint || !b.drawing)).toEqual([]);
   expect(new Set(buttons.map((b) => b.drawing)).size).toBe(buttons.length); // ninguno repetido

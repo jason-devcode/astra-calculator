@@ -3,7 +3,7 @@ import AppBar from '@/ui/AppBar.astro';
 import Icon from '@/ui/Icon.astro';
 import Key from '@/ui/Key.astro';
 import Segmented from '@/ui/Segmented.astro';
-import { equalsIcon, memoryIcons, operationIcons, tabIcons } from './icons';
+import { equalsIcon, memoryIcons, operationIcons, signIcons, tabIcons } from './icons';
 import { operations } from './operations';
 import './style.css';
 
@@ -56,6 +56,12 @@ const nibbles = Array.from({ length: 16 }, (_, i) => 15 - i);
       <Segmented label="Tamaño de palabra" name="width" options={widths} />
     </div>
     <div class="prog-memory">
+      <button type="button" class="text-button prog-sign" data-do="sign" data-pressed="signed" aria-label="Decimal con signo"
+        title="Leer los decimales con signo o sin signo">
+        <span data-show="signed"><Icon drawing={signIcons.signed} /></span>
+        <span data-show="signed=false" hidden><Icon drawing={signIcons.unsigned} /></span>
+        <small data-text="signName">Signo</small>
+      </button>
       {memory.map(([action, name]) => (
         <button type="button" class="text-button" data-do={`memory:${action}`} aria-label={name} title={name}
           data-enabled={action === 'clear' || action === 'recall' ? 'memory' : undefined}><Icon drawing={memoryIcons[action]} /></button>

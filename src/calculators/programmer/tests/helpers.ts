@@ -23,9 +23,9 @@ export function press(keys: string, from: State): State {
   }, from);
 }
 
-export const start = (base: Base = 10, width: Width = 64): State => ({ ...initialState, base, width });
+export const start = (base: Base = 10, width: Width = 64, signed = true): State => ({ ...initialState, base, width, signed });
 
-export const run = (keys: string, base: Base = 10, width: Width = 64): string => {
-  const state = press(keys, start(base, width));
-  return state.error ?? format(state.value, base, width);
+export const run = (keys: string, base: Base = 10, width: Width = 64, signed = true): string => {
+  const state = press(keys, start(base, width, signed));
+  return state.error ?? format(state.value, base, width, signed);
 };

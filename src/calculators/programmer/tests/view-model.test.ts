@@ -23,6 +23,12 @@ describe('vista', () => {
     state = reduce(reduce(state, { type: 'width', width: 8 }), { type: 'base', base: 16 });
     expect(present(state)['history']).toEqual([{ text: 'FA + A =', result: '104', do: 'recall:0' }]);
   });
+  it('el historial conserva la lectura con que se calculó', () => {
+    const state = reduce(press('250 add 5 =', start(10, 8, false)), { type: 'sign', signed: true });
+    const view = createPresenter()(state);
+    expect(view['history']).toEqual([{ text: '250 + 5 =', result: '255', do: 'recall:0' }]);
+    expect(view).toMatchObject({ dec: '-1', signed: true });
+  });
   it('no rehace el historial si no cambia', () => {
     const present = createPresenter();
     const state = press('1 add 1 =', start());
@@ -36,6 +42,12 @@ describe('pegar números', () => {
   ] as const)('%s en base %i', (text, base, expected) => expect(parseNumber(text, base)).toBe(expected));
   it.each([['1.5', 10], ['12', 2], ['hola', 10], ['', 10], ['0x1F', 10]] as const)('rechaza %s en base %i', (text, base) =>
     expect(parseNumber(text, base)).toBeNull());
+  it('el rango depende del signo', () => {
+    expect(reduce(start(10, 8), { type: 'enter', value: 255n }).error).toContain('8 bits');
+    expect(reduce(start(10, 8, false), { type: 'enter', value: 255n }).value).toBe(255n);
+    expect(reduce(start(10, 8, false), { type: 'enter', value: -1n }).error).toContain('8 bits');
+    expect(reduce(start(16, 8), { type: 'enter', value: 255n }).value).toBe(255n);
+  });
   it('avisa si no cabe en vez de truncar', () => {
     expect(reduce(start(10, 8), { type: 'enter', value: 256n }).error).toContain('8 bits');
     expect(reduce(start(10, 8), { type: 'enter', value: -128n }).value).toBe(0x80n);

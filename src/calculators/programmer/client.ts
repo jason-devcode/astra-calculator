@@ -12,8 +12,9 @@ const WIDTHS: readonly unknown[] = [8, 16, 32, 64];
 const mount: Mount = (root, { storage }) => {
   const base = storage.get('base');
   const width = storage.get('width');
+  const signed = storage.get('signed') !== false; // con signo salvo que se haya elegido lo contrario
   const store = createStore<State, Action>({
-    ...initialState,
+    ...initialState, signed,
     ...(BASES.includes(base) && { base: base as Base }),
     ...(WIDTHS.includes(width) && { width: width as Width }),
   }, reduce);
@@ -39,6 +40,10 @@ const mount: Mount = (root, { storage }) => {
       send({ type: 'width', width: Number(arg) as Width });
       storage.set('width', store.state.width);
     },
+    sign() {
+      send({ type: 'sign', signed: !store.state.signed });
+      storage.set('signed', store.state.signed);
+    },
     tab(arg) {
       tab = arg;
       render();
@@ -48,7 +53,7 @@ const mount: Mount = (root, { storage }) => {
   const clipboard = new AbortController();
   document.addEventListener('copy', (event) => {
     if (getSelection()?.toString() || store.state.error) return; // copia normal de lo seleccionado
-    event.clipboardData?.setData('text/plain', format(store.state.value, store.state.base, store.state.width));
+    event.clipboardData?.setData('text/plain', format(store.state.value, store.state.base, store.state.width, store.state.signed));
     event.preventDefault();
   }, clipboard);
   document.addEventListener('paste', (event) => {

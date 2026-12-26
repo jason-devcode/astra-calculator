@@ -2,11 +2,15 @@ import type { Base, Width, Word } from './contracts';
 
 export const wrap = (n: bigint, width: Width): Word => BigInt.asUintN(width, n);
 export const signed = (word: Word, width: Width): bigint => BigInt.asIntN(width, word);
-/** Cambia de ancho como un `cast` de C: extiende el signo o trunca. */
-export const resize = (word: Word, from: Width, to: Width): Word => wrap(signed(word, from), to);
+/** El número que representa un patrón según la lectura elegida. */
+export const read = (word: Word, env: { readonly width: Width; readonly signed: boolean }): bigint =>
+  env.signed ? signed(word, env.width) : word;
+/** Cambia de ancho como un `cast` de C: extiende el signo (o ceros, sin signo) o trunca. */
+export const resize = (word: Word, from: Width, to: Width, isSigned = true): Word =>
+  wrap(read(word, { width: from, signed: isSigned }), to);
 
-export const format = (word: Word, base: Base, width: Width): string =>
-  (base === 10 ? signed(word, width) : word).toString(base).toUpperCase();
+export const format = (word: Word, base: Base, width: Width, isSigned = true): string =>
+  (base === 10 ? read(word, { width, signed: isSigned }) : word).toString(base).toUpperCase();
 
 const GROUPS: Record<Base, readonly [size: number, separator: string]> = {
   2: [4, ' '], 8: [3, ' '], 10: [3, '.'], 16: [4, ' '],

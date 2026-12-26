@@ -3,12 +3,14 @@
 export type Width = 8 | 16 | 32 | 64;
 export type Base = 2 | 8 | 10 | 16;
 
-/** Patrón de bits sin signo, siempre en [0, 2^width). El signo es solo una lectura. */
+/** Patrón de bits, siempre en [0, 2^width). El signo es solo una lectura (`Env.signed`). */
 export type Word = bigint;
 
 export interface Env {
   readonly width: Width;
   readonly carry: boolean;
+  /** Si los números se leen en complemento a dos. */
+  readonly signed: boolean;
 }
 
 /** Un resultado sin truncar; el motor lo ajusta al ancho. `carry` solo si la operación lo modifica. */

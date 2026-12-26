@@ -41,7 +41,7 @@ function expression(tokens: readonly Token[], env: Env, partial = false): Result
       pending.pop();
       const b = values.pop()!;
       const a = values.pop()!;
-      const result = binary(op, a, b, { width: env.width, carry });
+      const result = binary(op, a, b, { ...env, carry });
       values.push(result.value);
       carry = result.carry;
     }

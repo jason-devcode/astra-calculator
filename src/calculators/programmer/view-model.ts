@@ -1,16 +1,19 @@
 import type { View } from '@/ui/hyper';
-import type { Base, Width } from './contracts';
+import type { Base, Env } from './contracts';
 import type { State } from './engine';
 import type { Token } from './evaluate';
 import { operations } from './operations';
 import { format, group } from './word';
 
-const show = (value: bigint, base: Base, width: Width): string => group(format(value, base, width), base);
+/** Cómo leer los bits: ancho y signo. */
+type Reading = Pick<Env, 'width' | 'signed'>;
 
-const describe = (tokens: readonly Token[], base: Base, width: Width): string =>
+const show = (value: bigint, base: Base, { width, signed }: Reading): string => group(format(value, base, width, signed), base);
+
+const describe = (tokens: readonly Token[], base: Base, reading: Reading): string =>
   tokens.map((token) => {
     switch (token.type) {
-      case 'number': return show(token.value, base, width);
+      case 'number': return show(token.value, base, reading);
       case 'operator': return operations.get(token.id).label;
       case 'open': return '(';
       case 'close': return ')';
@@ -26,8 +29,8 @@ export function createPresenter(): (state: State) => View {
 
   function history({ history: source, base }: State): View[] {
     if (cached?.source !== source || cached.base !== base) {
-      const items = source.map(({ tokens, value, width }, index) => ({
-        text: `${describe(tokens, base, width)} =`, result: show(value, base, width), do: `recall:${index}`,
+      const items = source.map((entry, index) => ({
+        text: `${describe(entry.tokens, base, entry)} =`, result: show(entry.value, base, entry), do: `recall:${index}`,
       }));
       cached = { source, base, items };
     }
@@ -36,14 +39,16 @@ export function createPresenter(): (state: State) => View {
 
   return (state) => {
     const { value, base, width } = state;
-    const text = show(value, base, width);
+    const text = show(value, base, state);
     const view: Record<string, unknown> = {
       base, width,
+      signed: state.signed,
+      signName: state.signed ? 'Signo' : 'Sin signo',
       value: state.error ?? text,
       size: state.error || text.length > 40 ? 's' : text.length > 14 ? 'm' : 'l',
       error: state.error !== null,
-      expression: describe(state.tokens, base, width),
-      hex: show(value, 16, width), dec: show(value, 10, width), oct: show(value, 8, width), bin: show(value, 2, width),
+      expression: describe(state.tokens, base, state),
+      hex: show(value, 16, state), dec: show(value, 10, state), oct: show(value, 8, state), bin: show(value, 2, state),
       memory: state.memory !== null,
       history: history(state),
       hasHistory: state.history.length > 0,

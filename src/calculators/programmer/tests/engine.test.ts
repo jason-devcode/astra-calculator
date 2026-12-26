@@ -54,6 +54,25 @@ describe('entrada', () => {
   });
 });
 
+describe('con y sin signo', () => {
+  it('sin signo BYTE llega a 255 y con signo a 127', () => {
+    expect(run('255', 10, 8, false)).toBe('255');
+    expect(run('256', 10, 8, false)).toBe('25');
+    expect(run('255', 10, 8, true)).toBe('25');
+  });
+  it('cambiar la lectura no toca los bits', () => {
+    const state = reduce(press('255', start(10, 8, false)), { type: 'sign', signed: true });
+    expect(state.value).toBe(0xffn);
+    expect(reduce(state, { type: 'width', width: 16 }).value).toBe(0xffffn); // -1 sigue siendo -1
+  });
+  it('sin signo, ensanchar y usar la memoria conservan 255', () => {
+    let state = reduce(press('255', start(10, 8, false)), { type: 'memory', op: 'store' });
+    state = reduce(press('AC', state), { type: 'width', width: 32 });
+    expect(reduce(state, { type: 'memory', op: 'recall' }).value).toBe(255n);
+  });
+  it('sin signo se divide como positivo', () => expect(run('200 div 3 =', 10, 8, false)).toBe('66'));
+});
+
 describe('errores', () => {
   it('se muestran y cualquier dígito los limpia', () => {
     const failed = press('5 div 0 =', start());
@@ -127,6 +146,7 @@ it('ninguna secuencia de teclas rompe el estado', () => {
     { weight: 6, arbitrary: fc.constantFrom<Action[]>({ type: 'open' }, { type: 'close' }, { type: 'equals' }, { type: 'backspace' }, { type: 'clearEntry' }) },
     fc.record({ type: fc.constant('base' as const), base: fc.constantFrom<Base[]>(2, 8, 10, 16) }),
     fc.record({ type: fc.constant('width' as const), width: fc.constantFrom<Width[]>(8, 16, 32, 64) }),
+    fc.record({ type: fc.constant('sign' as const), signed: fc.boolean() }),
     fc.record({ type: fc.constant('bit' as const), index: fc.nat(63) }),
     fc.record({ type: fc.constant('memory' as const), op: fc.constantFrom('store' as const, 'recall' as const, 'add' as const, 'subtract' as const, 'clear' as const) }),
   );
@@ -137,6 +157,6 @@ it('ninguna secuencia de teclas rompe el estado', () => {
       expect(state.value >= 0n && state.value < 2n ** BigInt(state.width)).toBe(true);
     }
     // Siempre se puede terminar la cuenta y empezar otra.
-    expect(press('AC 2 add 3 =', { ...state, base: 10, width: 64 }).value).toBe(5n);
+    expect(press('AC 2 add 3 =', { ...state, base: 10, width: 64, signed: true }).value).toBe(5n);
   }), { numRuns: 500 });
 });

@@ -31,6 +31,9 @@ describe('complemento a dos', () => {
     expect(resize(0x7fn, 8, 64)).toBe(0x7fn);
     expect(resize(0x1234n, 16, 8)).toBe(0x34n);
   });
+  it('sin signo, al ensanchar rellena con ceros', () => {
+    expect(resize(0xffn, 8, 16, false)).toBe(0xffn);
+  });
 });
 
 describe('formato', () => {
@@ -45,6 +48,8 @@ describe('formato', () => {
   it('muestra decimal con signo y el resto como patrón de bits', () => {
     expect(format(0xffn, 10, 8)).toBe('-1');
     expect(format(0x80n, 10, 8)).toBe('-128');
+    expect(format(0xffn, 10, 8, false)).toBe('255');
+    expect(format(0xffffffffffffffffn, 10, 64, false)).toBe('18446744073709551615');
     expect(format(0xffn, 16, 8)).toBe('FF');
     expect(group('-9223372036854775808', 10)).toBe('-9.223.372.036.854.775.808');
     expect(group('0', 2)).toBe('0');

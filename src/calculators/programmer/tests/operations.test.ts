@@ -4,7 +4,7 @@ import type { Env, Width } from '../contracts';
 import { evaluate } from '../evaluate';
 import { operations } from '../operations';
 
-const env = (width: Width, carry = false): Env => ({ width, carry });
+const env = (width: Width, carry = false, signed = true): Env => ({ width, carry, signed });
 function apply(id: string, width: Width, ...args: bigint[]): bigint {
   const op = operations.get(id);
   return op.arity === 1
@@ -41,6 +41,25 @@ describe('32 bits frente a los operadores nativos', () => {
       expect(apply('lsh', 32, u(a), BigInt(n))).toBe(u(a << n));
       expect(apply('rsh', 32, u(a), BigInt(n))).toBe(BigInt(a >>> n));
     }));
+  });
+});
+
+describe('sin signo', () => {
+  const unsigned = (id: string, width: Width, a: bigint, b: bigint): bigint => {
+    const op = operations.get(id);
+    if (op.arity !== 2) throw new Error('debe ser binaria');
+    return evaluate.binary(op, a, b, env(width, false, false)).value;
+  };
+  it('división y resto coinciden con los de números positivos', () => {
+    const uint = fc.integer({ min: 0, max: 2 ** 32 - 1 });
+    return fc.assert(fc.property(uint, uint, (a, b) => {
+      fc.pre(b !== 0);
+      expect(unsigned('div', 32, BigInt(a), BigInt(b))).toBe(BigInt(Math.floor(a / b)));
+      expect(unsigned('mod', 32, BigInt(a), BigInt(b))).toBe(BigInt(a % b));
+    }));
+  });
+  it('un desplazamiento grande no se toma por negativo', () => {
+    expect(unsigned('lsh', 8, 1n, 0xffn)).toBe(0n);
   });
 });
 

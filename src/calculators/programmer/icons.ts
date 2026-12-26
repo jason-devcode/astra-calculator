@@ -32,6 +32,12 @@ export const operationIcons: Readonly<Record<string, Drawing>> = {
 
 export const equalsIcon: Drawing = { d: 'M5 9h14M5 15h14' };
 
+/** Con signo y sin signo. */
+export const signIcons = {
+  signed: { d: 'M12 4v10M7 9h10M7 19h10' },
+  unsigned: { d: 'M12 5v14M5 12h14' },
+} satisfies Record<string, Drawing>;
+
 export const memoryIcons = {
   clear: { d: chip + 'M10 10l4 4M14 10l-4 4' },
   recall: { d: chip + 'M12 15V9M9.5 11.5 12 9l2.5 2.5' },
