@@ -87,11 +87,12 @@ test('copia el valor y pega números', async ({ page }) => {
   expect(result).toBe('1234');
 });
 
-test('modo, tamaño, memoria y funciones son iconos con nombre accesible', async ({ page }) => {
-  const buttons = await page.locator('.prog-controls button, .prog-memory button, .prog-tray button').evaluateAll((all) =>
+test('modo, memoria y funciones son iconos con nombre accesible', async ({ page }) => {
+  const buttons = await page.locator('[data-do^="tab:"], .prog-memory button, .prog-tray button').evaluateAll((all) =>
     all.map((el) => ({ text: el.textContent!.trim(), name: el.getAttribute('aria-label'), hint: el.getAttribute('title'), drawing: el.querySelector('path')?.getAttribute('d') })));
   expect(buttons.filter((b) => b.text || !b.name || !b.hint || !b.drawing)).toEqual([]);
   expect(new Set(buttons.map((b) => b.drawing)).size).toBe(buttons.length); // ninguno repetido
+  await expect(page.locator('[data-do^="width:"]')).toHaveText(['64', '32', '16', '8']);
 });
 
 // El peor caso visual: 64 bits a 1 en cada tamaño soportado.

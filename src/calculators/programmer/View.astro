@@ -3,7 +3,7 @@ import AppBar from '@/ui/AppBar.astro';
 import Icon from '@/ui/Icon.astro';
 import Key from '@/ui/Key.astro';
 import Segmented from '@/ui/Segmented.astro';
-import { bytesIcon, memoryIcons, operationIcons, tabIcons } from './icons';
+import { memoryIcons, operationIcons, tabIcons } from './icons';
 import { operations } from './operations';
 import './style.css';
 
@@ -11,7 +11,7 @@ const bases = [['HEX', 16, 'hex'], ['DEC', 10, 'dec'], ['OCT', 8, 'oct'], ['BIN'
 const widths = [
   { value: 64, text: '64', hint: 'QWORD, 64 bits' }, { value: 32, text: '32', hint: 'DWORD, 32 bits' },
   { value: 16, text: '16', hint: 'WORD, 16 bits' }, { value: 8, text: '8', hint: 'BYTE, 8 bits' },
-].map((option) => ({ ...option, icon: bytesIcon(option.value / 8) }));
+];
 const tabs = [
   { value: 'pad', text: 'Teclado', icon: tabIcons.pad }, { value: 'bits', text: 'Bits', icon: tabIcons.bits },
 ];

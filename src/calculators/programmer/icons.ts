@@ -40,13 +40,3 @@ export const tabIcons = {
   pad: { d: [4, 10, 16].flatMap((y) => [4, 10, 16].map((x) => `M${x} ${y}h4v4h-4z`)).join(''), solid: true },
   bits: { d: 'M7.5 6C5 6 4 8.5 4 12s1 6 3.5 6 3.5-2.5 3.5-6-1-6-3.5-6zM15.5 8.5 19 6v12' },
 } satisfies Record<string, Drawing>;
-
-/** Un cuadrado por byte: 1, 2, 4 u 8. */
-export function bytesIcon(bytes: number): Drawing {
-  const columns = Math.min(bytes, 4);
-  const rows = bytes / columns;
-  const start = (n: number) => 12 - (n * 5.5 - 1.5) / 2;
-  const cells = Array.from({ length: bytes }, (_, i) =>
-    `M${start(columns) + (i % columns) * 5.5} ${start(rows) + Math.floor(i / columns) * 5.5}h4v4h-4z`);
-  return { d: cells.join(''), solid: true };
-}
