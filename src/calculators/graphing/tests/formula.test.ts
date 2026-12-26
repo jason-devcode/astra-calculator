@@ -2,12 +2,12 @@ import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { compile, FormulaError } from '../formula';
 
-const at = (text: string, x = 0): number => compile(text)(x);
+const at = (text: string, x = 0): number => compile(text).formula(x, 0);
 const failure = (text: string) => {
   try {
     compile(text);
   } catch (error) {
-    if (error instanceof FormulaError) return [error.code, error.at, error.name];
+    if (error instanceof FormulaError) return [error.code, error.name];
     throw error;
   }
   return null;
@@ -24,7 +24,7 @@ describe('leer funciones', () => {
     ['sin x', 1, 0.8414709848078965], ['sin 2x', 0.5, 0.8414709848078965], ['2sin(x)cos(x)', 0.5, 0.8414709848078965], ['xsin(x)', 1, 0.8414709848078965],
     ['sin x cos x', 0.5, 0.42073549240394825], ['sin(x)^2', 1, 0.7080734182735712], ['sin^2(x)', 1, 0.7080734182735712], ['sin²x', 1, 0.7080734182735712],
     ['√(x)', 9, 3], ['√x+1', 9, 4], ['√4x', 5, 10], ['x²+x³', 2, 12], ['6×7÷2−1', 0, 20], ['1.5+1,5', 0, 3], ['.5x', 4, 2],
-    ['y=x+1', 1, 2], ['f(x) = x²', 3, 9], ['Y = 2X', 3, 6], ['sen(1)', 0, 0.8414709848078965], ['tg(1)', 0, 1.5574077246549023],
+    ['2X', 3, 6], ['|x-5|', 2, 3], ['2|x|+1', -3, 7], ['|(|x|-5)|', -2, 3], ['sin^-1(1)', 0, 1.5707963267948966], ['arctan(1)', 0, 0.7853981633974483], ['sen(1)', 0, 0.8414709848078965], ['tg(1)', 0, 1.5574077246549023],
   ])('%s con x=%s da %s', (text, x, expected) => {
     expect(at(text, x)).toBeCloseTo(expected, 13);
   });
@@ -38,9 +38,9 @@ describe('leer funciones', () => {
 
 describe('errores que se pueden explicar', () => {
   it.each([
-    ['2+', ['incomplete', 2, '']], ['(x+1', ['incomplete', 4, '']], ['sin', ['incomplete', 3, '']],
-    ['x+1)', ['unexpected', 3, ')']], ['2**3', ['unexpected', 2, '*']], ['x $ 2', ['unexpected', 2, '$']], ['()', ['unexpected', 1, ')']], ['1.2.3', ['unexpected', 3, '.3']],
-    ['2+foo', ['unknown', 2, 'foo']], ['y', ['unknown', 0, 'y']], ['x+z', ['unknown', 2, 'z']],
+    ['2+', ['incomplete', '']], ['(x+1', ['incomplete', '']], ['sin', ['incomplete', '']],
+    ['x+1)', ['unexpected', ')']], ['2**3', ['unexpected', '*']], ['x $ 2', ['unexpected', '$']], ['()', ['unexpected', ')']], ['1.2.3', ['unexpected', '.3']],
+    ['2+foo', ['unknown', 'foo']], ['x+z', ['unknown', 'z']], ['2ax', ['unknown', 'a']], ['|x', ['incomplete', '']], ['x=2', ['unexpected', '=']], ['constructor', ['unknown', 'constructor']],
   ])('%s', (text, expected) => {
     expect(failure(text)).toEqual(expected);
   });
@@ -69,4 +69,12 @@ it('coincide con JavaScript en expresiones al azar', () => {
   return fc.assert(fc.property(tree, fc.double({ min: -10, max: 10, noNaN: true }), ([ours, theirs], x) => {
     expect(at(ours, x)).toEqual(new Function('x', `return ${theirs}`)(x));
   }), { numRuns: 500 });
+});
+
+it('usa lo que definen otras filas', () => {
+  const lookup = (name: string) => ({ a: 3, b: 4, f: (x: number) => x * x })[name];
+  expect(compile('ab', lookup).formula(0, 0)).toBe(12);
+  expect(compile('a f(x+1) + b', lookup).formula(1, 0)).toBe(16);
+  expect(compile('asin(1)', lookup).formula(0, 0)).toBeCloseTo(Math.PI / 2, 14); // no es a · sin
+  expect(compile('x² + y²')).toMatchObject({ usesX: true, usesY: true });
 });

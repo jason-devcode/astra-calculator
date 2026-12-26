@@ -8,7 +8,7 @@ const view: Window = { x: 0, y: 0, unit: 0.05 }; // 20 px por unidad: de −10 a
 
 /** Trazos continuos, en unidades de la gráfica. */
 function strokes(text: string, window = view): { x: number; y: number }[][] {
-  const points = sample(compile(text), window, size);
+  const points = sample(compile(text).formula, window, size);
   const all: { x: number; y: number }[][] = [[]];
   for (let i = 0; i < points.length; i += 2) {
     if (!Number.isFinite(points[i + 1]!)) all.push([]);
@@ -55,7 +55,7 @@ describe('muestrear', () => {
   });
   it('sin valores no dibuja nada, y todo cabe en lo que la tarjeta gráfica maneja', () => {
     expect(strokes('sqrt(-1-x^2)')).toEqual([]);
-    for (const value of sample(compile('exp(exp(x))'), view, size)) if (Number.isFinite(value)) expect(Math.abs(value)).toBeLessThan(2000);
+    for (const value of sample(compile('exp(exp(x))').formula, view, size)) if (Number.isFinite(value)) expect(Math.abs(value)).toBeLessThan(2000);
   });
 });
 

@@ -1,0 +1,53 @@
+/* Móvil: gráfica arriba y filas debajo. Apaisado o ancho: filas a la izquierda, como en GeoGebra. */
+.graph {
+  --curve-0: #1c3a86; --curve-1: #a3231a; --curve-2: #17612c; --curve-3: #7a2a8c; --curve-4: #854a00; --curve-5: #0b6470;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  height: 100%;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+[data-theme='dark'] .graph { --curve-0: #a9bcf8; --curve-1: #ff9d8f; --curve-2: #86d49a; --curve-3: #dda2f0; --curve-4: #efbf6b; --curve-5: #7dd3df; }
+
+.graph-area { position: relative; overflow: hidden; background: var(--digit); }
+.graph-plot { position: absolute; inset: 0; touch-action: none; cursor: crosshair; }
+.graph-labels { position: absolute; inset: 0; pointer-events: none; }
+.graph-labels > span { position: absolute; top: 0; left: 0; font-size: 12px; line-height: 16px; color: var(--on-variant); white-space: nowrap; }
+/* `translate` se suma al `transform` que coloca cada etiqueta. */
+.graph-tick-x { translate: -50% 0; }
+.graph-tick-y { translate: -100% -50%; }
+.graph-labels > .graph-name { font-size: 15px; font-weight: 500; color: var(--on-surface); }
+.graph-reading { position: absolute; left: 8px; top: 8px; max-width: calc(100% - 72px); padding: 6px 10px; border-radius: var(--corner); background: var(--container); pointer-events: none; white-space: pre-wrap; font-variant-numeric: tabular-nums; }
+.graph-zoom { position: absolute; right: 8px; bottom: 8px; display: grid; grid-auto-rows: 44px; width: 44px; gap: 4px; }
+
+.graph-panel { display: flex; flex-direction: column; min-width: 0; max-height: 45vh; }
+.graph-symbols { display: flex; flex-shrink: 0; gap: 4px; padding: 6px 8px; overflow-x: auto; scrollbar-width: none; }
+.graph-symbols .key { flex: 1 0 44px; height: 40px; font-size: 15px; }
+.graph-rows { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 8px; }
+.graph-row { margin-bottom: 4px; border-radius: var(--corner); background: var(--container); }
+.graph-line { display: flex; align-items: center; }
+.graph-swatch { display: grid; flex-shrink: 0; width: 44px; height: 48px; place-items: center; border-radius: var(--corner); }
+.graph-swatch[hidden] ~ .graph-text { margin-left: 44px; }
+.graph-swatch span { width: 20px; height: 20px; border: 2px solid var(--curve); border-radius: var(--corner); }
+.graph-swatch[aria-pressed='true'] span { background: var(--curve); }
+.graph-name-of { flex-shrink: 0; color: var(--on-variant); white-space: nowrap; }
+.graph-name-of:not(:empty) { padding-right: 6px; }
+/* 16 px: con menos, algunos móviles amplían la página al enfocar. */
+.graph-text { flex: 1; min-width: 0; height: 40px; padding: 0 8px; border-radius: var(--corner); background: var(--digit); font-size: 17px; user-select: text; }
+.graph-text::placeholder { color: var(--on-variant); opacity: 1; font-style: italic; }
+.graph-result { flex-shrink: 0; padding-left: 8px; font-variant-numeric: tabular-nums; }
+.graph-slider { display: block; width: calc(100% - 32px); height: 36px; margin: 0 16px; accent-color: var(--primary); }
+.graph-error { display: flex; align-items: center; justify-content: space-between; padding: 0 12px; color: var(--error); font-size: 13px; }
+.graph-error > span:not(:empty) { padding: 4px 0 8px; }
+.graph-add { width: 100%; height: 44px; }
+
+@media (orientation: landscape) and (max-height: 520px), (min-width: 840px) {
+  .graph { grid-template: auto minmax(0, 1fr) / clamp(280px, 40%, 400px) minmax(0, 1fr); }
+  .graph > .app-bar { grid-area: 1 / 1 / 2 / 3; }
+  .graph-panel { grid-area: 2 / 1; max-height: none; }
+  .graph-area { grid-area: 2 / 2; }
+  .graph-symbols { flex-wrap: wrap; overflow: visible; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .graph .app-bar { height: 40px; }
+  .graph-symbols { flex-wrap: nowrap; overflow-x: auto; }
+}

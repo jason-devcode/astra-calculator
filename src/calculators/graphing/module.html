@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><title>Módulo · Gráfica</title></head>
+<body>
+<main>
+<h1>Módulo: Gráfica</h1>
+<section id="graphing-purpose" data-kind="module">
+  <h2>Propósito</h2>
+  <p>Dibujar funciones y ecuaciones y explorarlas, con el manejo de la calculadora gráfica de GeoGebra.</p>
+</section>
+<section id="graphing-files" data-kind="map">
+  <h2>Archivos</h2>
+  <table>
+    <tr><td><code>formula.ts</code></td><td>Lee una expresión y la convierte en función.</td></tr>
+    <tr><td><code>document.ts</code></td><td>Qué es cada fila (función, número, punto o ecuación) y cómo se usan unas a otras.</td></tr>
+    <tr><td><code>plot.ts</code>, <code>contour.ts</code></td><td>Puntos de una función y de una ecuación.</td></tr>
+    <tr><td><code>special.ts</code></td><td>Raíces, máximos, mínimos y cortes.</td></tr>
+    <tr><td><code>window.ts</code></td><td>Trozo de plano visible, zoom y marcas de los ejes.</td></tr>
+    <tr><td><code>engine.ts</code>, <code>codecs.ts</code>, <code>view-model.ts</code></td><td>Estado, guardado y datos para la vista.</td></tr>
+    <tr><td><code>painter.ts</code>, <code>gestures.ts</code>, <code>client.ts</code></td><td>Dibujo, ratón y dedos, y conexión de todo.</td></tr>
+  </table>
+</section>
+<section id="graphing-rows" data-kind="rules">
+  <h2>Qué se puede escribir</h2>
+  <ul>
+    <li><strong>Función:</strong> <code>x^2 - 3</code>, <code>y = 2x</code> o <code>g(x) = f(x) + 1</code>. Sin nombre recibe uno según su fila: f, g, h, p…</li>
+    <li><strong>Número:</strong> <code>a = 2</code> es un deslizador; <code>b = 2a</code> se calcula solo. Si una función usa una letra sin definir, se ofrece crearla.</li>
+    <li><strong>Punto:</strong> <code>(1, 2)</code> o <code>A = (1, 2)</code>. Si sus coordenadas son números, se arrastra.</li>
+    <li><strong>Ecuación:</strong> cualquier igualdad con x e y, como <code>x² + y² = 9</code> o <code>x = 3</code>.</li>
+    <li>En una expresión valen el punto y la coma decimales. En un punto la coma separa, así que los decimales van con punto: <code>(1.5, 2)</code>.</li>
+    <li>El producto se puede omitir. <code>1/2x</code> es (1/2)·x, <code>sin 2x</code> es sin(2x), <code>sin²x</code> es (sin x)² y <code>sin^-1(x)</code> es el arcoseno. <code>log</code> es en base 10. Los ángulos van en radianes.</li>
+  </ul>
+</section>
+<section id="graphing-behavior" data-kind="rules">
+  <h2>Comportamiento</h2>
+  <ul>
+    <li>Las asíntotas y los escalones no se unen: <code>sample</code> parte el tramo con más salto hasta ver si se reduce, como en una pendiente, o persiste, como en un corte.</li>
+    <li>Tocar una curva la elige, lee el punto y marca sus puntos notables; los cercanos atraen. La y que se lee se calcula con la x que se lee.</li>
+    <li>Más de 40 puntos notables de un tipo no se marcan: taparían la curva.</li>
+    <li>Se guardan las filas y la ventana.</li>
+  </ul>
+</section>
+<section id="graphing-limits" data-kind="rules">
+  <h2>Lo que no hace</h2>
+  <ul>
+    <li>De GeoGebra faltan desigualdades, derivadas e integrales, listas, regresiones, construcciones geométricas, cálculo simbólico, 3D y la animación de deslizadores.</li>
+    <li>Las ecuaciones se detectan por cambio de signo: <code>(x − y)² = 0</code> no se dibuja, y una curva cerrada de menos de 6 píxeles puede no verse.</li>
+    <li><code>x^(1/3)</code> no tiene valor con x negativa; para eso está <code>cbrt(x)</code>.</li>
+    <li>Los cortes se buscan entre funciones, no con ecuaciones.</li>
+  </ul>
+</section>
+<section id="graphing-keys" data-kind="guide">
+  <h2>Teclado físico</h2>
+  <p>Fuera de los campos: flechas (mover), <code>+</code> y <code>-</code> (zoom), <code>0</code> (volver al centro). En un campo, Intro pasa a una fila nueva.</p>
+</section>
+</main>
+</body>
+</html>

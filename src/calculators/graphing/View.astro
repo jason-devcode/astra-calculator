@@ -1,0 +1,56 @@
+---
+import AppBar from '@/ui/AppBar.astro';
+import Icon from '@/ui/Icon.astro';
+import Key from '@/ui/Key.astro';
+import { mark, textOf, texts } from '@/ui/text';
+import { ui } from '@/ui/texts';
+import { SLOTS, TEXT_LIMIT } from './engine';
+import es from './i18n/es';
+import manifest from './manifest';
+import { COLORS } from './painter';
+import './graph.css';
+
+const t = texts(manifest.id, es);
+const rows = Array.from({ length: SLOTS }, (_, i) => i);
+/** Lo que cuesta encontrar en el teclado del móvil. */
+const symbols = ['x', 'y', '=', '(', ')', '^', '²', '√(', '|', 'π', 'sin(', 'cos(', 'tan(', 'ln('];
+---
+<div class="graph">
+  <AppBar title={manifest.title}>
+    <button type="button" class="icon-button" data-open-sheets {...mark({ label: ui('sheets.open'), title: ui('sheets.open') })}><Icon name="sheet" /></button>
+  </AppBar>
+  <div class="graph-area">
+    <div class="graph-plot" role="img" {...mark({ label: t('plot') })}></div>
+    <div class="graph-labels" aria-hidden="true"></div>
+    <output class="graph-reading" data-text="reading" data-show="reading" hidden></output>
+    <div class="graph-zoom">
+      <Key do="zoom:in" name={t('zoom.in')} keys={['+']}><Icon name="add" /></Key>
+      <Key do="zoom:out" name={t('zoom.out')} keys={['-']}><Icon drawing={{ d: 'M5 12h14' }} /></Key>
+      <Key do="reset" name={t('reset')} keys={['0']}><Icon drawing={{ d: 'M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8' }} /></Key>
+    </div>
+  </div>
+  <section class="graph-panel" {...mark({ label: t('functions') })}>
+    <div class="graph-symbols" role="group" {...mark({ label: t('insert') })}>
+      {symbols.map((symbol) => <Key do={`insert:${symbol}`}>{symbol.replace('(', symbol.length > 1 ? '' : '(')}</Key>)}
+    </div>
+    <div class="graph-rows">
+      {rows.map((i) => (
+        <div class="graph-row" data-show={`used${i}`} style={`--curve: var(--curve-${i % COLORS})`} hidden={i > 0}>
+          <div class="graph-line">
+            <button type="button" class="graph-swatch" data-do={`toggle:${i}`} data-pressed={`visible${i}`} data-show={`drawn${i}`} {...mark({ label: t('toggle'), title: t('toggle') })}><span></span></button>
+            <span class="graph-name-of" data-text={`name${i}`}></span>
+            <input class="graph-text" type="text" maxlength={TEXT_LIMIT} autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="next"
+              data-value={`text${i}`} data-input={`text:${i}`} {...mark({ label: t('row'), placeholder: t('example') })} />
+            <span class="graph-result" data-text={`result${i}`}></span>
+            <button type="button" class="icon-button" data-do={`keep:${i}`} data-show={`valid${i}`} {...mark({ label: ui('sheets.keep'), title: ui('sheets.keep') })} hidden><Icon name="keep" /></button>
+            <button type="button" class="icon-button" data-do={`remove:${i}`} {...mark({ label: t('remove'), title: t('remove') })}><Icon name="close" /></button>
+          </div>
+          <input class="graph-slider" type="range" data-value={`value${i}`} data-input={`slide:${i}`} data-show={`slider${i}`} {...mark({ label: t('slider') })} hidden />
+          <p class="graph-error" role="status"><span data-text={`error${i}`}></span>
+            <button type="button" class="text-button" data-do={`create:${i}`} data-show={`missing${i}`} data-text={`create${i}`} hidden></button></p>
+        </div>
+      ))}
+      <button type="button" class="key graph-add" data-do="add" data-enabled="canAdd" {...mark({ text: t('add') })}>{textOf(t('add'))}</button>
+    </div>
+  </section>
+</div>
