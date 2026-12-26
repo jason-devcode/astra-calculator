@@ -20,7 +20,19 @@
   <h2>Modelo de imagen</h2>
   <p>16,5 millones de parámetros: convoluciones y un transformador que lee una imagen de 512×128 y escribe el LaTeX símbolo a símbolo. Se entrena desde cero con MathWriting, con parte de las imágenes alteradas como si fueran fotos. En 8 bits ocupa 17,3 MB.</p>
   <p>Se eligen 8 bits: pierden poca precisión y los procesadores de móvil los calculan de forma directa. Con 4 bits se ahorrarían unos 9 MB con más riesgo, y los pesos -1, 0 y 1 exigen reentrenar.</p>
-  <p>Estado: entrenando. En validación, la mejor medida es de un 64,5 % de fórmulas perfectas (1.500 fórmulas, paso 42.500 de 60.000). Falta el examen final, que en otros modelos sale entre 9 y 12 puntos más bajo. El código de entrenamiento está fuera del repositorio.</p>
+  <p>Estado: entrenando. En validación, la mejor medida es de un 67,8 % de fórmulas perfectas (1.500 fórmulas, paso 50.000 de 60.000). Falta el examen final, que en otros modelos sale entre 9 y 12 puntos más bajo. El código de entrenamiento está fuera del repositorio.</p>
+</section>
+<section id="handwriting-symbols" data-kind="guide">
+  <h2>Reconocedor de símbolos</h2>
+  <p>Red convolucional de 580.000 parámetros (unos 0,6 MB en 8 bits) que mira un símbolo suelto en 32×32, separando los trazos por dirección. Entrenada con 7.810 ejemplos de 238 clases, con variaciones.</p>
+  <table>
+    <thead><tr><th>Prueba</th><th>A la primera</th><th>Entre las tres primeras</th></tr></thead>
+    <tbody>
+      <tr><td>233 símbolos de validación y examen</td><td>78,5 %</td><td>95,7 %</td></tr>
+      <tr><td>868 símbolos apartados del entrenamiento</td><td>74,2 %</td><td>93,0 %</td></tr>
+    </tbody>
+  </table>
+  <p>De los 50 fallos de la primera prueba, 29 son parejas que solas se escriben igual o casi: <code>x</code> y <code>X</code>, <code>c</code> y <code>C</code>, <code>0</code> y <code>o</code>. La red no ve el tamaño real; debe decidirlo la fórmula, comparando con los símbolos vecinos. Resolverlas todas daría un 91 % como máximo. La muestra es pequeña: unos 5 puntos de margen.</p>
 </section>
 <section id="handwriting-reference" data-kind="guide">
   <h2>Con qué se compara</h2>
