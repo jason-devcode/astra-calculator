@@ -84,7 +84,7 @@
   .segmented {
     @apply flex h-10 rounded-full bg-container p-1;
     > button {
-      @apply min-w-10 flex-1 rounded-full px-2 text-sm font-medium text-on-variant;
+      @apply grid min-w-10 flex-1 place-items-center rounded-full px-2 text-sm font-medium text-on-variant;
       &[aria-pressed='true'] { @apply bg-container-high text-primary; }
     }
   }

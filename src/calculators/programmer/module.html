@@ -14,6 +14,7 @@
     <tr><td><code>contracts.ts</code></td><td>Tipos y contrato <code>Operation</code></td></tr>
     <tr><td><code>word.ts</code></td><td>Complemento a dos, formato y lectura de números</td></tr>
     <tr><td><code>operations/</code></td><td>Funciones de la calculadora</td></tr>
+    <tr><td><code>icons.ts</code></td><td>Dibujos de modo, tamaño, memoria y funciones</td></tr>
     <tr><td><code>evaluate.ts</code></td><td>Precedencia y paréntesis (shunting-yard)</td></tr>
     <tr><td><code>engine.ts</code></td><td>Estado y acciones, puro</td></tr>
     <tr><td><code>view-model.ts</code></td><td>Estado → datos para la vista</td></tr>
@@ -22,7 +23,7 @@
 </section>
 <section id="programmer-add-function" data-kind="contract">
   <h2>Añadir una función</h2>
-  <p>Un objeto en una lista de <code>operations/</code>. Su tecla aparece sola en la bandeja y el resultado se ajusta solo al ancho.</p>
+  <p>Un objeto en una lista de <code>operations/</code>. Su tecla aparece sola en la bandeja y el resultado se ajusta solo al ancho. Opcional: un dibujo con el mismo <code>id</code> en <code>icons.ts</code>; sin él, la tecla muestra <code>label</code>.</p>
   <pre>{ id: 'popcount', label: 'Pop', name: 'Contar unos', arity: 1,
   apply: (a) =&gt; BigInt(a.toString(2).replaceAll('0', '').length) }</pre>
 </section>

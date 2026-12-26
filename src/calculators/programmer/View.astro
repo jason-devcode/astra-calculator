@@ -3,6 +3,7 @@ import AppBar from '@/ui/AppBar.astro';
 import Icon from '@/ui/Icon.astro';
 import Key from '@/ui/Key.astro';
 import Segmented from '@/ui/Segmented.astro';
+import { bytesIcon, memoryIcons, operationIcons, tabIcons } from './icons';
 import { operations } from './operations';
 import './style.css';
 
@@ -10,10 +11,13 @@ const bases = [['HEX', 16, 'hex'], ['DEC', 10, 'dec'], ['OCT', 8, 'oct'], ['BIN'
 const widths = [
   { value: 64, text: '64', hint: 'QWORD, 64 bits' }, { value: 32, text: '32', hint: 'DWORD, 32 bits' },
   { value: 16, text: '16', hint: 'WORD, 16 bits' }, { value: 8, text: '8', hint: 'BYTE, 8 bits' },
+].map((option) => ({ ...option, icon: bytesIcon(option.value / 8) }));
+const tabs = [
+  { value: 'pad', text: 'Teclado', icon: tabIcons.pad }, { value: 'bits', text: 'Bits', icon: tabIcons.bits },
 ];
 const memory = [
-  ['clear', 'MC', 'Borrar memoria'], ['recall', 'MR', 'Usar memoria'], ['add', 'M+', 'Sumar a la memoria'],
-  ['subtract', 'M−', 'Restar de la memoria'], ['store', 'MS', 'Guardar en memoria'],
+  ['clear', 'Borrar memoria'], ['recall', 'Usar memoria'], ['add', 'Sumar a la memoria'],
+  ['subtract', 'Restar de la memoria'], ['store', 'Guardar en memoria'],
 ] as const;
 const tray = operations.all().filter((op) => op.place !== 'pad');
 const op = (id: string) => operations.get(id);
@@ -43,19 +47,21 @@ const nibbles = Array.from({ length: 16 }, (_, i) => 15 - i);
 
   <div class="prog-work">
     <div class="prog-controls">
-      <Segmented label="Modo de entrada" name="tab" options={[{ value: 'pad', text: 'Teclado' }, { value: 'bits', text: 'Bits' }]} />
+      <Segmented label="Modo de entrada" name="tab" options={tabs} />
       <Segmented label="Tamaño de palabra" name="width" options={widths} />
     </div>
     <div class="prog-memory">
-      {memory.map(([action, text, name]) => (
+      {memory.map(([action, name]) => (
         <button type="button" class="text-button" data-do={`memory:${action}`} aria-label={name} title={name}
-          data-enabled={action === 'clear' || action === 'recall' ? 'memory' : undefined}>{text}</button>
+          data-enabled={action === 'clear' || action === 'recall' ? 'memory' : undefined}><Icon drawing={memoryIcons[action]} /></button>
       ))}
     </div>
 
     <div class="prog-pad" data-show="tab=pad">
       <div class="prog-tray" role="group" aria-label="Funciones">
-        {tray.map((o) => <Key do={`op:${o.id}`} name={o.name} keys={o.keys}>{o.label}</Key>)}
+        {tray.map((o) => <Key do={`op:${o.id}`} name={o.name} keys={o.keys}>
+          {operationIcons[o.id] ? <Icon drawing={operationIcons[o.id]!} /> : o.label}
+        </Key>)}
       </div>
       <div class="prog-keys">
         <Key do="do:open" name="Abrir paréntesis" keys={['(']}>(</Key>

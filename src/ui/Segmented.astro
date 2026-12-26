@@ -1,14 +1,20 @@
 ---
+import Icon from './Icon.astro';
+import type { Drawing } from './drawing';
+
 interface Props {
   label: string;
   /** Acción que se dispara y clave de la vista que marca la opción activa. */
   name: string;
-  options: readonly { value: string | number; text: string; hint?: string }[];
+  /** Con `icon`, `hint` (o `text`) pasa a ser su nombre accesible. */
+  options: readonly { value: string | number; text: string; hint?: string; icon?: Drawing }[];
 }
 const { label, name, options } = Astro.props;
 ---
 <div class="segmented" role="group" aria-label={label}>
-  {options.map(({ value, text, hint }) => (
-    <button type="button" data-do={`${name}:${value}`} data-pressed={`${name}=${value}`} aria-label={hint} title={hint}>{text}</button>
+  {options.map(({ value, text, hint = text, icon }) => (
+    <button type="button" data-do={`${name}:${value}`} data-pressed={`${name}=${value}`} aria-label={hint} title={hint}>
+      {icon ? <Icon drawing={icon} /> : text}
+    </button>
   ))}
 </div>
