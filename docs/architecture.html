@@ -42,6 +42,16 @@
   <h2>Decimales</h2>
   <p><code>Decimal</code> guarda <code>m·10^e</code> con un entero exacto: 0,1 + 0,2 es 0,3. Se calcula con 40 cifras y se muestran 20, de modo que 1 ÷ 3 × 3 da 1. Para cálculos intermedios sin redondear, <code>exact</code>. El número mientras se escribe, con su cursor, y los que se pegan son de <code>src/core/entry.ts</code>.</p>
 </section>
+<section id="decimal-calculator" data-kind="guide" data-source="src/core/decimal-engine.ts">
+  <h2>Calculadoras de decimales</h2>
+  <p>Las que trabajan con decimales solo aportan sus operaciones, su vista y sus textos. El resto es común:</p>
+  <table>
+    <tr><td><code>src/core/decimal-engine.ts</code></td><td><code>createDecimalReducer(operations, contextOf)</code>: números, operaciones, memoria e historial. Una calculadora con acciones propias las trata antes y delega el resto.</td></tr>
+    <tr><td><code>src/core/decimal-codecs.ts</code></td><td><code>decimalCodecs(operations, readContext)</code>: guardar y recuperar.</td></tr>
+    <tr><td><code>src/ui/decimal-presenter.ts</code></td><td><code>createDecimalPresenter(operations, i18n)</code>: los datos que espera <code>Calculator.astro</code>.</td></tr>
+    <tr><td><code>src/ui/decimal-client.ts</code></td><td><code>mountDecimal(root, services, opciones)</code>: teclas, cursor, portapapeles, guardado e idioma.</td></tr>
+  </table>
+</section>
 <section id="render" data-kind="module" data-source="src/render/">
   <h2>Dibujo</h2>
   <p>Usa WebGL. Si no está disponible, o si se pierde el contexto en marcha, pasa a Canvas 2D y redibuja; quien dibuja no se entera. En <code>polyline</code>, un punto no finito corta el trazo.</p>

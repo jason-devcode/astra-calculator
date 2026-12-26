@@ -71,7 +71,7 @@ export function restore<S>(storage: KeyValueStore, codecs: Codecs<S>): Partial<S
 }
 
 /** Guarda cada parte cuando cambia de referencia; escribir cifras no toca el disco. */
-export function persist<S, A>(store: Store<S, A>, storage: KeyValueStore, codecs: Codecs<S>): Dispose {
+export function persist<S>(store: Pick<Store<S, never>, 'state' | 'subscribe'>, storage: KeyValueStore, codecs: Codecs<S>): Dispose {
   let saved = store.state;
   return store.subscribe((state) => {
     for (const key of Object.keys(codecs) as (keyof S & string)[]) {
