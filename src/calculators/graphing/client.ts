@@ -5,8 +5,10 @@ import { bindActions, bindView, isEditing } from '@/ui/hyper';
 import { codecs } from './codecs';
 import { blankRow, initialState, reduce, type Action, type State } from './engine';
 import { bindGestures } from './gestures';
+import { draw } from './math';
 import { createPainter } from './painter';
 import type { Special } from './special';
+import { typeset } from './typeset';
 import { decimalsOf, describeSpecial, itemsOf, nearest, present, sliderRange, tracePoint, withPoint, withValue } from './view-model';
 import { initialWindow, pan, toPixel, toWorld, zoom, type Point } from './window';
 
@@ -19,6 +21,8 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
   const patch = bindView(root);
   const painter = createPainter(host, root.querySelector<HTMLElement>('.graph-labels')!, i18n);
   const fields = [...root.querySelectorAll<HTMLInputElement>('.graph-text')];
+  const maths = [...root.querySelectorAll<HTMLElement>('.graph-math')];
+  const composed: string[] = [];
   const sliders = [...root.querySelectorAll<HTMLInputElement>('.graph-slider')];
   const send = store.dispatch;
   const size = () => ({ width: host.clientWidth, height: host.clientHeight });
@@ -27,6 +31,8 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
   let selected: number | null = null;
   /** Lo que se está leyendo: un punto cualquiera de la curva elegida o uno notable. */
   let reading: { x: number } | Special | null = null;
+  let panel = storage.get('panel') !== false;
+  let full = false;
   let frame = 0;
   let disposed = false;
 
@@ -42,7 +48,15 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
       const { bound, step } = sliderRange(item.value);
       Object.assign(sliders[i]!, { min: String(-bound), max: String(bound), step: String(step) });
     });
-    patch({ ...present(store.state, i18n), reading: readout()?.text ?? '' });
+    store.state.slots.forEach((slot, i) => {
+      const text = slot?.text ?? '';
+      if (composed[i] === text) return;
+      composed[i] = text;
+      const formula = typeset(text);
+      maths[i]!.replaceChildren(...(formula ? [draw(formula)] : []));
+    });
+    const mode = full ? 'full' : panel ? 'panel' : 'plain';
+    patch({ ...present(store.state, i18n), reading: readout()?.text ?? '', panel, full, mode });
     // Varios movimientos entre dos fotogramas se dibujan una vez.
     frame ||= requestAnimationFrame(() => {
       frame = 0;
@@ -88,6 +102,15 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
   const scale = (factor: number, px = host.clientWidth / 2, py = host.clientHeight / 2): void =>
     send({ type: 'window', window: zoom(store.state.window, size(), px, py, factor) });
 
+  /** Llena la app siempre y, donde el sistema deja, también la pantalla. */
+  function setFull(next: boolean): void {
+    if (full === next) return;
+    full = next;
+    render();
+    if (full) void document.documentElement.requestFullscreen?.().catch(() => {});
+    else if (document.fullscreenElement) void document.exitFullscreen();
+  }
+
   function addRow(): void {
     send({ type: 'add' });
     fields[blankRow(store.state)]?.focus();
@@ -118,6 +141,12 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
       field.dispatchEvent(new Event('input', { bubbles: true }));
     },
     zoom: (direction) => scale(direction === 'in' ? 1.5 : 1 / 1.5),
+    full: () => setFull(!full),
+    panel() {
+      panel = !panel;
+      storage.set('panel', panel);
+      render();
+    },
     reset: () => send({ type: 'window', window: initialWindow }),
   });
 
@@ -131,7 +160,11 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
   root.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && fields.includes(event.target as HTMLInputElement)) addRow();
   }, listeners);
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement) setFull(false); // se salió con Escape o con un gesto del sistema
+  }, listeners);
   document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') setFull(false);
     const step = { ArrowLeft: [40, 0], ArrowRight: [-40, 0], ArrowUp: [0, 40], ArrowDown: [0, -40] }[event.key];
     if (!step || isEditing() || document.querySelector(':popover-open:not(.toast)')) return;
     event.preventDefault();
@@ -155,6 +188,7 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
 
   return () => {
     disposed = true;
+    if (document.fullscreenElement) void document.exitFullscreen();
     cancelAnimationFrame(frame);
     for (const unsubscribe of subscriptions) unsubscribe();
     stopActions();

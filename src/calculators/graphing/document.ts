@@ -30,7 +30,7 @@ type Row =
   | { readonly kind: 'equation'; readonly sides: readonly [string, string] };
 
 /** `(1, 2)` → las dos coordenadas; null si no es un punto. */
-function coordinates(text: string): [string, string] | null {
+export function coordinates(text: string): [string, string] | null {
   const inside = /^\s*\((.*)\)\s*$/s.exec(text)?.[1];
   if (inside === undefined) return null;
   let depth = 0;

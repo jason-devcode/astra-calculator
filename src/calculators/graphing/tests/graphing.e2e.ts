@@ -93,37 +93,88 @@ test('un punto se arrastra y su fila se actualiza; lo demás mueve la gráfica',
   await expect(field(page, 0)).toHaveValue('A = (3, -1)');
 });
 
-test('la rueda acerca hacia el puntero y el botón vuelve al centro', async ({ page }) => {
+test('la rueda acerca hacia el puntero y el botón recupera el zoom y el centro originales', async ({ page }) => {
   const ticks = page.locator('.graph-tick-x');
   const before = await ticks.allTextContents();
   await page.mouse.move(...await place(page, 0, 0));
   for (let i = 0; i < 12; i++) await page.mouse.wheel(0, -240); // al emular un móvil, cada giro llega dividido por la densidad
   await expect.poll(async () => Math.max(...(await ticks.allTextContents()).map((text) => Number(text.replace('−', '-').replace(',', '.'))))).toBeLessThan(3);
-  await page.getByRole('button', { name: 'Volver al centro' }).click();
+  await page.getByRole('button', { name: 'Volver a la vista original' }).click();
   await expect.poll(() => ticks.allTextContents()).toEqual(before);
 });
 
-test('pellizcar amplía', async ({ page }) => {
-  const ticks = page.locator('.graph-tick-x');
-  await expect(ticks.first()).toBeVisible();
-  const before = await ticks.allTextContents();
-  await page.locator('.graph-plot').evaluate((plot) => {
-    plot.setPointerCapture = () => {}; // los punteros de mentira no se pueden capturar
-    const { left, top, width, height } = plot.getBoundingClientRect();
-    const send = (type: string, pointerId: number, dx: number) => plot.dispatchEvent(new PointerEvent(type, {
-      pointerId, pointerType: 'touch', button: type === 'pointermove' ? -1 : 0, clientX: left + width / 2 + dx, clientY: top + height / 2, bubbles: true,
-    }));
-    send('pointerdown', 1, -20);
-    send('pointerdown', 2, 20);
-    for (let d = 25; d <= 100; d += 5) {
-      send('pointermove', 1, -d);
-      send('pointermove', 2, d);
-    }
-    send('pointerup', 1, -100);
-    send('pointerup', 2, 100);
-  });
-  await expect.poll(() => ticks.allTextContents()).not.toEqual(before);
-  await expect(reading(page)).toBeHidden();
+test('pellizcar con dos dedos amplía hacia donde están, y con uno se arrastra', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'necesita pantalla táctil');
+  await field(page, 0).fill('A = (2, 2)');
+  await field(page, 0).blur();
+  const name = page.locator('.graph-name');
+  await expect(name).toBeVisible();
+  const [cx, cy] = await place(page, 2, 2);
+  const touch = await page.context().newCDPSession(page);
+  const send = (type: string, ...points: [number, number][]) =>
+    touch.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+  const before = (await name.boundingBox())!;
+  // Dedos arriba y abajo del punto A: al separarlos, A no se mueve y el eje se aleja.
+  await send('touchStart', [cx, cy - 30]);
+  await send('touchStart', [cx, cy - 30], [cx, cy + 30]);
+  for (let d = 35; d <= 90; d += 5) await send('touchMove', [cx, cy - d], [cx, cy + d]);
+  await send('touchEnd');
+  const unit = () => page.evaluate(() => (JSON.parse(localStorage.getItem('astra.graphing.window')!) as { unit: number }).unit);
+  await expect.poll(unit).toBeCloseTo(0.05 / 3, 2);
+  const after = (await name.boundingBox())!;
+  expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(4);
+  const zoomed = await unit();
+  await send('touchStart', [cx - 60, cy]);
+  for (let d = 0; d <= 40; d += 5) await send('touchMove', [cx - 60 - d, cy]);
+  await send('touchEnd');
+  await expect.poll(async () => Math.round((await name.boundingBox())!.x - after.x)).toBeLessThan(-30);
+  expect(await unit()).toBe(zoomed);
+});
+
+test('a pantalla completa solo queda la gráfica, y Escape vuelve', async ({ page }) => {
+  const plot = page.locator('.graph-plot');
+  const viewport = await page.evaluate(() => innerWidth * innerHeight);
+  await page.getByRole('button', { name: 'Pantalla completa' }).click();
+  await expect(page.locator('.graph-panel')).toBeHidden();
+  await expect(page.locator('main:visible h1')).toBeHidden();
+  await expect.poll(async () => { const { width, height } = (await plot.boundingBox())!; return width * height; }).toBeGreaterThanOrEqual(viewport);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.graph-panel')).toBeVisible();
+  await expect(page.locator('main:visible h1')).toBeVisible();
+});
+
+test('el panel se oculta y se recuerda oculto', async ({ page }) => {
+  const before = (await page.locator('.graph-plot').boundingBox())!;
+  await page.getByRole('button', { name: 'Mostrar u ocultar las funciones' }).click();
+  await expect(page.locator('.graph-panel')).toBeHidden();
+  const after = (await page.locator('.graph-plot').boundingBox())!;
+  expect(after.width * after.height).toBeGreaterThan(before.width * before.height * 1.2);
+  expect(after.y + after.height).toBeCloseTo(page.viewportSize()!.height, 0);
+  expect(after.width).toBeCloseTo(page.viewportSize()!.width, 0);
+  await page.reload();
+  await expect(page.locator('[data-calculator=graphing] canvas')).toBeVisible();
+  await expect(page.locator('.graph-panel')).toBeHidden();
+  await page.getByRole('button', { name: 'Mostrar u ocultar las funciones' }).click();
+  await expect(page.locator('.graph-panel')).toBeVisible();
+});
+
+test('la fórmula se compone mientras se escribe y sustituye al texto al salir', async ({ page }) => {
+  const math = row(page, 0).locator('.graph-math');
+  await field(page, 0).focus();
+  await page.keyboard.type('(x+1)/');
+  await expect(math.locator('.math-fraction')).toBeVisible();
+  await expect(math.locator('.math-hole')).toBeVisible();
+  await page.keyboard.type('sqrt(x');
+  await expect(math.locator('.math-fraction .math-root')).toBeVisible();
+  await expect(math.locator('.math-hole')).toHaveCount(0);
+  // Escribiendo, el texto queda debajo de la fórmula; al salir, en su lugar.
+  const [over, under] = [(await math.boundingBox())!, (await field(page, 0).boundingBox())!];
+  expect(over.y + over.height).toBeLessThanOrEqual(under.y + 1);
+  await field(page, 0).blur();
+  await expect(field(page, 0)).toHaveCSS('opacity', '0');
+  await math.click({ force: true }); // tocar la fórmula vuelve al texto
+  await expect(field(page, 0)).toBeFocused();
+  await expect(field(page, 0)).toHaveValue('(x+1)/sqrt(x');
 });
 
 test('todo sigue ahí al volver a abrir', async ({ page }) => {

@@ -15,7 +15,7 @@ const rows = Array.from({ length: SLOTS }, (_, i) => i);
 /** Lo que cuesta encontrar en el teclado del móvil. */
 const symbols = ['x', 'y', '=', '(', ')', '^', '²', '√(', '|', 'π', 'sin(', 'cos(', 'tan(', 'ln('];
 ---
-<div class="graph">
+<div class="graph" data-set="mode">
   <AppBar title={manifest.title}>
     <button type="button" class="icon-button" data-open-sheets {...mark({ label: ui('sheets.open'), title: ui('sheets.open') })}><Icon name="sheet" /></button>
   </AppBar>
@@ -23,13 +23,17 @@ const symbols = ['x', 'y', '=', '(', ')', '^', '²', '√(', '|', 'π', 'sin(', 
     <div class="graph-plot" role="img" {...mark({ label: t('plot') })}></div>
     <div class="graph-labels" aria-hidden="true"></div>
     <output class="graph-reading" data-text="reading" data-show="reading" hidden></output>
-    <div class="graph-zoom">
+    <div class="graph-buttons graph-modes">
+      <Key do="full" name={t('full')} pressed="full" keys={['f']}><Icon drawing={{ d: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5' }} /></Key>
+      <Key do="panel" name={t('panel')} pressed="panel" show="full=false" keys={['p']}><Icon drawing={{ d: 'M4 5h16M4 12h16M4 19h10' }} /></Key>
+    </div>
+    <div class="graph-buttons graph-zoom">
       <Key do="zoom:in" name={t('zoom.in')} keys={['+']}><Icon name="add" /></Key>
       <Key do="zoom:out" name={t('zoom.out')} keys={['-']}><Icon drawing={{ d: 'M5 12h14' }} /></Key>
-      <Key do="reset" name={t('reset')} keys={['0']}><Icon drawing={{ d: 'M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8' }} /></Key>
+      <Key do="reset" name={t('reset')} keys={['0']}><Icon drawing={{ d: 'M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-6h4v6' }} /></Key>
     </div>
   </div>
-  <section class="graph-panel" {...mark({ label: t('functions') })}>
+  <section class="graph-panel" data-show="mode=panel" {...mark({ label: t('functions') })}>
     <div class="graph-symbols" role="group" {...mark({ label: t('insert') })}>
       {symbols.map((symbol) => <Key do={`insert:${symbol}`}>{symbol.replace('(', symbol.length > 1 ? '' : '(')}</Key>)}
     </div>
@@ -39,8 +43,11 @@ const symbols = ['x', 'y', '=', '(', ')', '^', '²', '√(', '|', 'π', 'sin(', 
           <div class="graph-line">
             <button type="button" class="graph-swatch" data-do={`toggle:${i}`} data-pressed={`visible${i}`} data-show={`drawn${i}`} {...mark({ label: t('toggle'), title: t('toggle') })}><span></span></button>
             <span class="graph-name-of" data-text={`name${i}`}></span>
-            <input class="graph-text" type="text" maxlength={TEXT_LIMIT} autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="next"
+            <div class="graph-field">
+              <div class="graph-math" data-math={i} aria-hidden="true"></div>
+              <input class="graph-text" type="text" maxlength={TEXT_LIMIT} autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="next"
               data-value={`text${i}`} data-input={`text:${i}`} {...mark({ label: t('row'), placeholder: t('example') })} />
+            </div>
             <span class="graph-result" data-text={`result${i}`}></span>
             <button type="button" class="icon-button" data-do={`keep:${i}`} data-show={`valid${i}`} {...mark({ label: ui('sheets.keep'), title: ui('sheets.keep') })} hidden><Icon name="keep" /></button>
             <button type="button" class="icon-button" data-do={`remove:${i}`} {...mark({ label: t('remove'), title: t('remove') })}><Icon name="close" /></button>

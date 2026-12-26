@@ -11,12 +11,13 @@
 <section id="graphing-files" data-kind="map">
   <h2>Archivos</h2>
   <table>
-    <tr><td><code>formula.ts</code></td><td>Lee una expresión y la convierte en función.</td></tr>
+    <tr><td><code>formula.ts</code></td><td>Lee una expresión. El mismo árbol sirve para calcularla y para componerla.</td></tr>
     <tr><td><code>document.ts</code></td><td>Qué es cada fila (función, número, punto o ecuación) y cómo se usan unas a otras.</td></tr>
     <tr><td><code>plot.ts</code>, <code>contour.ts</code></td><td>Puntos de una función y de una ecuación.</td></tr>
     <tr><td><code>special.ts</code></td><td>Raíces, máximos, mínimos y cortes.</td></tr>
     <tr><td><code>window.ts</code></td><td>Trozo de plano visible, zoom y marcas de los ejes.</td></tr>
     <tr><td><code>engine.ts</code>, <code>codecs.ts</code>, <code>view-model.ts</code></td><td>Estado, guardado y datos para la vista.</td></tr>
+    <tr><td><code>typeset.ts</code>, <code>math.ts</code></td><td>Composición de la fórmula y su HTML.</td></tr>
     <tr><td><code>painter.ts</code>, <code>gestures.ts</code>, <code>client.ts</code></td><td>Dibujo, ratón y dedos, y conexión de todo.</td></tr>
   </table>
 </section>
@@ -37,6 +38,9 @@
     <li>Las asíntotas y los escalones no se unen: <code>sample</code> parte el tramo con más salto hasta ver si se reduce, como en una pendiente, o persiste, como en un corte.</li>
     <li>Tocar una curva la elige, lee el punto y marca sus puntos notables; los cercanos atraen. La y que se lee se calcula con la x que se lee.</li>
     <li>Más de 40 puntos notables de un tipo no se marcan: taparían la curva.</li>
+    <li>La fórmula se compone mientras se escribe, con un hueco donde falta algo. Al salir del campo ocupa el sitio del texto; tocarla vuelve a él. Se escribe en el texto, no dentro de la fórmula. Está hecha con HTML corriente porque MathML necesita una fuente matemática que no todos los sistemas tienen.</li>
+    <li>Con dos dedos se amplía hacia donde están; con la rueda, hacia el puntero. Las marcas de los ejes pasan de 1 a 2, 5, 10… según el zoom, y la casita devuelve el zoom y el centro originales.</li>
+    <li>El panel de funciones se puede ocultar, y se recuerda. La pantalla completa deja solo la gráfica; donde el sistema no la permite, llena la ventana de la app.</li>
     <li>Se guardan las filas y la ventana.</li>
   </ul>
 </section>
@@ -51,7 +55,7 @@
 </section>
 <section id="graphing-keys" data-kind="guide">
   <h2>Teclado físico</h2>
-  <p>Fuera de los campos: flechas (mover), <code>+</code> y <code>-</code> (zoom), <code>0</code> (volver al centro). En un campo, Intro pasa a una fila nueva.</p>
+  <p>Fuera de los campos: flechas (mover), <code>+</code> y <code>-</code> (zoom), <code>0</code> (vista original), <code>p</code> (panel), <code>f</code> (pantalla completa) y Escape (salir de ella). En un campo, Intro pasa a una fila nueva.</p>
 </section>
 </main>
 </body>
