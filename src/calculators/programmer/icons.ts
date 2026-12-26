@@ -41,6 +41,7 @@ export const memoryIcons = {
 } satisfies Record<string, Drawing>;
 
 export const tabIcons = {
-  pad: { d: [4, 10, 16].flatMap((y) => [4, 10, 16].map((x) => `M${x} ${y}h4v4h-4z`)).join(''), solid: true },
-  bits: { d: 'M7.5 6C5 6 4 8.5 4 12s1 6 3.5 6 3.5-2.5 3.5-6-1-6-3.5-6zM15.5 8.5 19 6v12' },
+  // Calculadora: pantalla y teclas.
+  pad: { d: 'M6 2.5h12a1.5 1.5 0 0 1 1.5 1.5v16a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 20V4A1.5 1.5 0 0 1 6 2.5zM8 6.5h8M8 12h.01M12 12h.01M16 12h.01M8 17h.01M12 17h.01M16 17h.01' },
+  bits: { d: 'M7 3.5c-3 0-4.5 3.5-4.5 8.5s1.5 8.5 4.5 8.5 4.5-3.5 4.5-8.5S10 3.5 7 3.5zM15.5 7.5l4.5-4v17' },
 } satisfies Record<string, Drawing>;

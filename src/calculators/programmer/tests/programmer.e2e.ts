@@ -87,11 +87,21 @@ test('copia el valor y pega números', async ({ page }) => {
   expect(result).toBe('1234');
 });
 
-test('modo y memoria son iconos con nombre accesible', async ({ page }) => {
-  const buttons = await page.locator('[data-do^="tab:"], .prog-memory button').evaluateAll((all) =>
+test('la memoria usa iconos con nombre accesible', async ({ page }) => {
+  const buttons = await page.locator('.prog-memory button').evaluateAll((all) =>
     all.map((el) => ({ text: el.textContent!.trim(), name: el.getAttribute('aria-label'), hint: el.getAttribute('title'), drawing: el.querySelector('path')?.getAttribute('d') })));
   expect(buttons.filter((b) => b.text || !b.name || !b.hint || !b.drawing)).toEqual([]);
   expect(new Set(buttons.map((b) => b.drawing)).size).toBe(buttons.length); // ninguno repetido
+});
+
+test('el modo muestra un icono grande con su nombre debajo', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 915 });
+  for (const name of ['Teclado', 'Bits']) {
+    const tab = page.getByRole('button', { name, exact: true });
+    const [icon, caption] = [await tab.locator('path').boundingBox(), await tab.getByText(name).boundingBox()];
+    expect(icon!.height, name).toBeGreaterThanOrEqual(16); // el trazo, no su caja
+    expect(caption!.y).toBeGreaterThanOrEqual(icon!.y + icon!.height);
+  }
 });
 
 test('las compuertas van arriba, los movimientos de bits abajo, y todas con su nombre', async ({ page }) => {

@@ -32,6 +32,8 @@
 .prog-controls { display: flex; gap: 8px; }
 .prog-controls > * { flex: 1; }
 .prog-controls > :last-child { flex: 2; } /* cuatro opciones con nombre frente a dos iconos */
+.prog-controls .segmented { height: 48px; }
+.prog-controls svg { width: 24px; height: 24px; stroke-width: 2; }
 .prog-memory { display: grid; grid-template-columns: repeat(5, 1fr); }
 
 .prog-pad { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -68,6 +70,8 @@
   .prog .app-bar { height: 40px; }
   .prog-value, .prog-error { height: 40px; }
   .prog-value[data-size='l'] { font-size: 36px; }
+  .prog-controls .segmented { height: 40px; }
+  .prog-controls svg { width: 18px; height: 18px; }
   .prog-tray { --row: 34px; }
   .prog-tray svg { width: 20px; }
   .prog-bits { gap: 4px; }
