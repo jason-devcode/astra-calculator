@@ -48,6 +48,11 @@
   </table>
   <p>Componentes: <code>Key</code>, <code>Segmented</code>, <code>AppBar</code>, <code>Icon</code>. Clases: <code>key</code>, <code>text-button</code>, <code>icon-button</code>, <code>segmented</code>, <code>side-sheet</code>.</p>
 </section>
+<section id="theme" data-kind="module" data-source="src/shell/theme.ts">
+  <h2>Tema claro y oscuro</h2>
+  <p>El botón está en <code>AppBar</code>, así que toda calculadora lo tiene. Por defecto se sigue al sistema; solo se guarda la elección si es distinta. <code>public/theme.js</code> es un script bloqueante aparte para que no haya destello al abrir.</p>
+  <p>Los colores se definen una sola vez, en <code>src/ui/theme.css</code>. Usa siempre esas variables: un color escrito a mano falla en uno de los dos temas.</p>
+</section>
 <section id="patterns" data-kind="guide">
   <h2>Patrones</h2>
   <table>

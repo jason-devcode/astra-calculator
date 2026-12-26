@@ -2,7 +2,7 @@
 
 /* Roles de color de Material 3. Un solo acento (luz de estrella); lo demás es neutro. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --surface: #f8f9fc;
   --container: #eceef3;
   --container-high: #dee1e8;
@@ -13,18 +13,17 @@
   --on-primary: #ffffff;
   --error: #ba1a1a;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --surface: #0f1217;
-    --container: #1b1f25;
-    --container-high: #292e36;
-    --on-surface: #e2e4ea;
-    --on-variant: #a6abb5;
-    --outline: #3d424b;
-    --primary: #f5c04f;
-    --on-primary: #3a2a00;
-    --error: #ffb4ab;
-  }
+[data-theme='dark'] {
+  color-scheme: dark;
+  --surface: #0f1217;
+  --container: #1b1f25;
+  --container-high: #292e36;
+  --on-surface: #e2e4ea;
+  --on-variant: #a6abb5;
+  --outline: #3d424b;
+  --primary: #f5c04f;
+  --on-primary: #3a2a00;
+  --error: #ffb4ab;
 }
 @theme inline {
   --color-surface: var(--surface);
@@ -91,6 +90,9 @@
       > small { @apply text-[10px] leading-3; }
     }
   }
+
+  /* El icono muestra el tema actual. */
+  :root:not([data-theme='dark']) .theme-dark, [data-theme='dark'] .theme-light { display: none; }
 
   .app-bar { @apply flex h-12 shrink-0 items-center gap-1 pl-2; }
   .app-bar h1 { @apply flex-1 pl-2 text-lg font-medium; }

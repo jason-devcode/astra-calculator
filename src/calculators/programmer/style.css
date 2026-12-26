@@ -60,7 +60,7 @@
 .prog-nibble { container-type: size; display: grid; grid-template-columns: repeat(4, 1fr); overflow: hidden; border-radius: 12px; background: var(--container); }
 .prog-nibble button { display: grid; place-content: center; justify-items: center; min-width: 0; min-height: 0; color: var(--on-variant); }
 .prog-nibble button:hover { background: var(--container-high); }
-.prog-nibble button[aria-pressed='true'] { background: color-mix(in srgb, var(--primary) 20%, var(--container)); color: var(--primary); }
+.prog-nibble button[aria-pressed='true'] { background: color-mix(in srgb, var(--primary) 12%, var(--container)); color: var(--primary); }
 .prog-nibble span { font: 500 clamp(18px, min(48cqh, 19cqw), 44px)/1 var(--font-mono); }
 .prog-nibble [aria-pressed='true'] span { font-weight: 700; }
 .prog-nibble small { font-size: 10px; line-height: 11px; }

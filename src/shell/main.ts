@@ -1,6 +1,7 @@
 import type { Mount } from '@/core/contracts';
 import { createHost, type Slot } from './host';
 import { servicesFor } from './services';
+import { initTheme } from './theme';
 
 const clients = import.meta.glob<Mount>('/src/calculators/*/client.ts', { import: 'default' });
 
@@ -9,6 +10,8 @@ for (const root of document.querySelectorAll<HTMLElement>('[data-calculator]')) 
   const id = root.dataset['calculator']!;
   slots.set(id, { root, load: clients[`/src/calculators/${id}/client.ts`]! });
 }
+
+initTheme(servicesFor('shell').storage);
 
 const host = createHost(slots, servicesFor);
 const nav = document.getElementById('nav')!;
