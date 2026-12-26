@@ -14,8 +14,9 @@ export function createStorage(namespace: string): KeyValueStore {
     set(key, value) {
       try {
         localStorage.setItem(path(key), JSON.stringify(value));
+        return true;
       } catch {
-        // Cuota agotada o almacenamiento bloqueado.
+        return false; // cuota agotada o almacenamiento bloqueado
       }
     },
   };

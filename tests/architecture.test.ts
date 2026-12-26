@@ -22,8 +22,9 @@ const allowed: Record<string, string[]> = {
   core: [],
   ui: ['core'],
   render: ['core'],
-  shell: ['core', 'ui', 'render'],
-  pages: ['core', 'ui', 'shell'],
+  sheets: ['core', 'ui'],
+  shell: ['core', 'ui', 'render', 'sheets'],
+  pages: ['core', 'ui', 'shell', 'sheets'],
 };
 
 describe('límites entre módulos', () => {

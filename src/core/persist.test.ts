@@ -13,6 +13,7 @@ function memoryStorage(initial: Record<string, string> = {}) {
     set(key, value) {
       writes.push(key);
       data[key] = JSON.stringify(value);
+      return true;
     },
   };
   return { storage, writes };

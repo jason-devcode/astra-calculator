@@ -26,6 +26,19 @@ export interface Services {
   readonly i18n: I18n;
 }
 
+/** Una cuenta terminada, tal como se lee. */
+export interface Calculation {
+  readonly expression: string;
+  readonly result: string;
+  /** Lo que haga falta para entenderla después, como la base o el tamaño de palabra. */
+  readonly detail?: string;
+}
+
+/** Hojas donde el usuario guarda cuentas con sus notas. */
+export interface Sheets {
+  add(calculation: Calculation): void;
+}
+
 /** Textos de la propia calculadora y comunes, ya cargados al montar. Los del HTML los traduce el shell. */
 export interface I18n {
   readonly lang: Lang;
@@ -36,7 +49,8 @@ export interface I18n {
 
 export interface KeyValueStore {
   get(key: string): unknown;
-  set(key: string, value: unknown): void;
+  /** Devuelve false si no se pudo guardar. */
+  set(key: string, value: unknown): boolean;
 }
 
 export type Rgba = readonly [r: number, g: number, b: number, a: number];
