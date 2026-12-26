@@ -36,7 +36,8 @@ pnpm ctx '[data-dep=astro]'                    # una dependencia</pre>
     <li id="rule-ux">Mobile first, sin recargas y sin animaciones decorativas. Todo control mide al menos 24 px.</li>
     <li id="rule-docs">Sin PRD ni ADR: la planificación y las decisiones viven en estos HTML y se actualizan en el mismo commit que el código.</li>
     <li id="rule-pnpm">Solo <code>pnpm</code>, por seguridad. Nunca <code>npm</code> ni <code>npx</code>: para ejecutar una herramienta instalada, <code>pnpm exec</code>.</li>
-    <li id="rule-commits">Un commit por cada cambio, sin mezclar varios. Antes de cada uno: repasar estas reglas (<code>pnpm ctx '#rules'</code>) y tener los tests en verde.</li>
+    <li id="rule-commits">Commits pequeños: cada uno hace una sola cosa y deja los tests en verde. El mensaje va en inglés y sigue Conventional Commits: <code>feat</code>, <code>fix</code>, <code>refactor</code>, <code>perf</code>, <code>test</code>, <code>docs</code>, <code>style</code>, <code>build</code>, <code>ci</code> o <code>chore</code>, con el módulo entre paréntesis: <code>feat(programmer): add bit rotation</code>. Antes de cada uno, repasar estas reglas (<code>pnpm ctx '#rules'</code>).</li>
+    <li id="rule-branches">Cada función nueva se hace en su rama, <code>feat/&lt;nombre&gt;</code>, y pasa a <code>main</code> cuando está completa y probada.</li>
     <li id="rule-deps">Las versiones se fijan exactas y se anotan en <a href="dependencies.html">dependencias</a>. Un test compara ambas listas.</li>
   </ol>
   <p>Las reglas de imports, nombres, pnpm y dependencias las comprueba <code>tests/architecture.test.ts</code>.</p>
