@@ -57,6 +57,7 @@
     <tr><td><code>data-each="lista"</code></td><td>Repite su <code>&lt;template&gt;</code> por elemento</td></tr>
   </table>
   <p><code>Calculator</code> es la estructura completa: barra, pantalla, zona de trabajo y panel lateral con memoria e historial. Sus comentarios dicen qué datos espera de la vista.</p>
+  <p><strong>Cursor:</strong> <code>bindCaret</code> (<code>src/ui/caret.ts</code>) traduce la pulsación o las flechas a «cifras a la derecha» y el motor inserta o borra ahí. Contar desde la derecha y sin separadores evita recolocarlo cuando cambian los puntos de millar.</p>
   <p>Otros componentes: <code>Key</code>, <code>Segmented</code>, <code>AppBar</code>, <code>Icon</code>. Clases: <code>calc-controls</code>, <code>calc-pad</code>, <code>calc-tray</code>, <code>calc-keys</code>, <code>key</code>, <code>text-button</code>, <code>icon-button</code>, <code>segmented</code>, <code>side-sheet</code>.</p>
 </section>
 <section id="theme" data-kind="module" data-source="src/shell/theme.ts">

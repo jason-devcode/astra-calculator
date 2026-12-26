@@ -1,6 +1,7 @@
 import type { I18n } from '@/core/contracts';
 import { formatDecimal, localize, type Decimal } from '@/core/decimal';
 import type { Token } from '@/core/flow';
+import { splitAtCaret } from '@/ui/caret';
 import { displaySize } from '@/ui/display';
 import type { View } from '@/ui/hyper';
 import type { Angle } from './contracts';
@@ -51,7 +52,9 @@ export function createPresenter(i18n: Pick<I18n, 'lang' | 't'>): (state: State) 
   return (state) => {
     const { value, tokens, note, entry, scientific } = state;
     const text = entry === null ? show(value, scientific) : local(entry);
+    const [before, after] = splitAtCaret(text, state.caret, i18n.t('thousands'));
     const view: Record<string, unknown> = {
+      before, after,
       value: state.error ? i18n.t(`error.${state.error}`) : text,
       size: displaySize(text),
       error: state.error !== null,

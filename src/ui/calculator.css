@@ -18,6 +18,9 @@
 .calc-value[data-size='l'] { font-size: min(12cqi, 56px); }
 .calc-value[data-size='m'] { font-size: min(6.1cqi, 34px); }
 .calc-value[data-size='s'] { font: min(4.1cqi, 18px)/1.4 var(--font-mono); }
+/* Cursor siempre visible. Va fuera del flujo para no separar las cifras ni partir la línea. */
+.calc-number { cursor: text; }
+.calc-before::after { content: ''; position: absolute; width: 2px; height: 1.05em; margin-left: -1px; background: var(--primary); }
 .calc-memory-flag { position: absolute; left: 16px; top: 0; z-index: 1; padding-right: 8px; background: var(--surface); color: var(--primary); font-size: 13px; line-height: 20px; font-weight: 700; }
 .calc-error { color: var(--error); font-size: 18px; }
 

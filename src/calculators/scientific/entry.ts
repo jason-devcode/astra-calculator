@@ -6,29 +6,44 @@ import { decimal, DISPLAY_DIGITS, settle, type Decimal } from '@/core/decimal';
  */
 export type Entry = string;
 
-const EXPONENT_DIGITS = 4;
+const VALID = /^-?\d+(\.\d*)?(e[+-]\d{0,4})?$/;
 
-export const typeDigit = (entry: Entry, digit: number): Entry => {
-  const [mantissa, exponent] = entry.split('e') as [string, string?];
-  if (exponent !== undefined) return exponent.length > EXPONENT_DIGITS ? entry : `${mantissa}e${exponent.replace(/0$/, '')}${digit}`;
-  if (/^-?0$/.test(mantissa)) return mantissa.replace('0', String(digit));
-  const significant = mantissa.replace(/[-.]/g, '').replace(/^0+/, '');
-  return significant.length >= DISPLAY_DIGITS ? entry : mantissa + digit;
-};
+/** Quita ceros sobrantes y repone el que falte delante de la coma. */
+const tidy = (entry: Entry): Entry =>
+  entry.replace(/^(-?)(?=\.|e|$)/, '$10').replace(/^(-?)0+(?=\d)/, '$1').replace(/(e[+-])0+(?=\d)/, '$1');
 
-export const typePoint = (entry: Entry): Entry => (/[.e]/.test(entry) ? entry : `${entry}.`);
-export const typeExponent = (entry: Entry): Entry => (entry.includes('e') ? entry : `${entry}e+`);
+const split = (entry: Entry, after: number): readonly [left: string, right: string] =>
+  [entry.slice(0, entry.length - after), entry.slice(entry.length - after)];
 
-/** Cambia el signo de la parte que se está escribiendo. */
-export const flipSign = (entry: Entry): Entry =>
-  entry.includes('e')
-    ? entry.replace(/e([+-])/, (_, sign: string) => (sign === '+' ? 'e-' : 'e+'))
-    : entry.startsWith('-') ? entry.slice(1) : `-${entry}`;
+/** Cifras que puede haber a la derecha del cursor. A la izquierda del signo no se escribe. */
+export const caretLimit = (entry: Entry): number => (/^-?0$/.test(entry) ? 0 : entry.replace(/^-/, '').length);
 
-export const erase = (entry: Entry): Entry => {
-  const shorter = /e[+-]$/.test(entry) ? entry.slice(0, -2) : entry.slice(0, -1);
-  return shorter === '' || shorter === '-' ? '0' : shorter;
-};
+/** Inserta una cifra o el punto dejando `after` caracteres a la derecha. Si no se puede, no cambia. */
+export function insert(entry: Entry, after: number, char: string): Entry {
+  const [left, right] = split(entry, after);
+  const next = tidy(left + char + right);
+  const significant = next.replace(/e.*/, '').replace(/[-.]/g, '').replace(/^0+/, '');
+  const [whole] = next.split('e') as [string];
+  const grows = !entry.startsWith(whole);
+  return VALID.test(next) && !(grows && significant.length > DISPLAY_DIGITS) ? next : entry;
+}
+
+/** Borra lo que hay a la izquierda del cursor. El exponente se quita entero al borrar su signo. */
+export function erase(entry: Entry, after: number): Entry {
+  const [left, right] = split(entry, after);
+  if (left === '') return entry;
+  const next = tidy(/e[+-]?$/.test(left) ? left.replace(/e[+-]?$/, '') : left.slice(0, -1) + right);
+  return next === '-0' ? '0' : next;
+}
+
+export const startExponent = (entry: Entry): Entry => (entry.includes('e') ? entry : `${entry}e+`);
+
+/** Cambia el signo de la parte donde está el cursor. */
+export function flipSign(entry: Entry, after: number): Entry {
+  const exponent = /e.*/.exec(entry)?.[0].length ?? 0;
+  if (after < exponent) return entry.replace(/e([+-])/, (_, sign: string) => (sign === '+' ? 'e-' : 'e+'));
+  return entry.startsWith('-') ? entry.slice(1) : `-${entry}`;
+}
 
 export const valueOf = (entry: Entry): Decimal => settle(decimal(entry.replace(/e[+-]$/, '')));
 

@@ -79,6 +79,46 @@ describe('escribir números', () => {
   });
 });
 
+describe('cursor', () => {
+  const at = (after: number, keys: string) => reduce(press(keys, start()), { type: 'caret', after });
+  const entry = (after: number, keys: string, then: string) => press(then, at(after, keys)).entry;
+  it('inserta y borra en su sitio', () => {
+    expect(entry(3, '123456', '9')).toBe('1239456');
+    expect(entry(3, '123456', '<')).toBe('12456');
+    expect(entry(2, '1234', '7 8')).toBe('127834');
+    expect(entry(3, '123', '4')).toBe('4123');
+  });
+  it('la coma se puede poner y quitar en medio', () => {
+    expect(entry(2, '1234', '.')).toBe('12.34');
+    expect(entry(4, '1234', '.')).toBe('0.1234');
+    expect(entry(2, '12.34', '<')).toBe('1234');
+    expect(entry(1, '12.34', '.')).toBe('12.34'); // ya hay una
+  });
+  it('no deja ceros sobrantes ni números rotos', () => {
+    expect(entry(2, '105', '<')).toBe('5');
+    expect(entry(2, '1.5', '<')).toBe('0.5');
+    expect(entry(1, '7', '<')).toBe('7');
+    expect(entry(1, '5 neg', '1')).toBe('-15');
+  });
+  it('distingue el número de su exponente', () => {
+    expect(entry(4, '1.5 EXP 23', '2')).toBe('1.52e+23');
+    expect(entry(1, '1.5 EXP 23', '0')).toBe('1.5e+203');
+    expect(entry(2, '1.5 EXP 23', '<')).toBe('1.5');
+    expect(entry(4, '1.5 EXP 23', 'neg')).toBe('-1.5e+23');
+    expect(entry(0, '1.5 EXP 23', 'neg')).toBe('1.5e-23');
+  });
+  it('colocarlo en un resultado no le quita precisión; editarlo sí lo cambia', () => {
+    const third = at(5, '1 div 3 =');
+    expect(formatDecimal(press('mul 3 =', third).value)).toBe('1');
+    expect(formatDecimal(press('5', at(1, '6 mul 7 =')).value)).toBe('452');
+  });
+  it('vuelve al final con cada número nuevo', () => {
+    expect(press('add 1', at(3, '1234')).caret).toBe(0);
+    expect(press('CE', at(3, '1234')).caret).toBe(0);
+    expect(at(99, '123').caret).toBe(3);
+  });
+});
+
 describe('estado', () => {
   it('la memoria acumula sin perder cifras', () => {
     let state = reduce(press('0.1', start()), { type: 'memory', op: 'store' });
@@ -135,6 +175,7 @@ it('ninguna secuencia de teclas rompe el estado', () => {
     { weight: 6, arbitrary: fc.record({ type: fc.constant('digit' as const), digit: fc.nat(9) }) },
     { weight: 6, arbitrary: fc.record({ type: fc.constant('operation' as const), id: fc.constantFrom(...operations.all().map((o) => o.id)) }) },
     { weight: 6, arbitrary: fc.constantFrom<Action[]>({ type: 'open' }, { type: 'close' }, { type: 'equals' }, { type: 'backspace' }, { type: 'clearEntry' }, { type: 'point' }, { type: 'exponent' }) },
+    fc.record({ type: fc.constant('caret' as const), after: fc.integer({ min: -2, max: 40 }) }),
     fc.record({ type: fc.constant('angle' as const), angle: fc.constantFrom('deg' as const, 'rad' as const, 'grad' as const) }),
     fc.record({ type: fc.constant('memory' as const), op: fc.constantFrom('store' as const, 'recall' as const, 'add' as const, 'subtract' as const, 'clear' as const) }),
   );

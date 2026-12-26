@@ -186,6 +186,58 @@ test('cambiar de idioma conserva la cuenta en curso', async ({ page }) => {
   await expect(value(page)).toHaveText('1,234');
 });
 
+test('se puede pulsar entre dos cifras para insertar o borrar ahí', async ({ page }) => {
+  const between = (text: string) => value(page).evaluate((el, before) => { // punto entre dos cifras
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let left = before.length;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const length = node.textContent!.length;
+      if (left <= length && left > 0) {
+        const range = document.createRange();
+        range.setStart(node, left - 1);
+        range.setEnd(node, left);
+        const box = range.getBoundingClientRect();
+        return { x: box.right, y: box.top + box.height / 2 };
+      }
+      left -= length;
+    }
+    throw new Error('fuera del número');
+  }, text);
+  const caret = value(page).locator('.calc-before');
+  const visible = () => caret.evaluate((el) => {
+    const style = getComputedStyle(el, '::after');
+    return parseFloat(style.width) >= 2 && parseFloat(style.height) > 10 && style.backgroundColor !== 'rgba(0, 0, 0, 0)' && style.animationName === 'none';
+  });
+  expect(await visible()).toBe(true); // también en reposo
+  await page.keyboard.type('123456');
+  for (const [target, key, expected, before] of [['12', '9', '1.293.456', '1.29'], ['1.2', 'Backspace', '193.456', '1'], ['193.456', '7', '1.934.567', '1.934.567']] as const) {
+    const point = await between(target);
+    await page.mouse.click(point.x, point.y);
+    await page.keyboard.press(key);
+    await expect(value(page)).toHaveText(expected);
+    await expect(caret).toHaveText(before);
+    expect(await visible()).toBe(true);
+  }
+});
+
+test('pulsar lejos del número no toca el resultado', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 915 });
+  await page.keyboard.type('2+3=');
+  const box = await value(page).boundingBox();
+  await page.mouse.click(box!.x + 10, box!.y + box!.height / 2);
+  await page.keyboard.type('7');
+  await expect(value(page)).toHaveText('7'); // empieza un número nuevo, como siempre
+});
+
+test('las flechas, Inicio y Fin mueven el cursor', async ({ page }) => {
+  const caret = value(page).locator('.calc-before');
+  await page.keyboard.type('1234');
+  for (const [key, before] of [['ArrowLeft', '1.23'], ['ArrowLeft', '1.2'], ['ArrowRight', '1.23'], ['Home', ''], ['ArrowLeft', ''], ['End', '1.234'], ['ArrowRight', '1.234']] as const) {
+    await page.keyboard.press(key);
+    await expect(caret).toHaveText(before);
+  }
+});
+
 test('la memoria está en el panel lateral y la pantalla avisa si guarda algo', async ({ page, isMobile }) => {
   const root = page.locator('[data-calculator=programmer]');
   const panel = async () => isMobile && page.getByRole('button', { name: 'Historial y memoria' }).click();
@@ -216,10 +268,10 @@ test('la pantalla de los números es grande y ninguno se corta', async ({ page }
     await page.keyboard.press('Escape');
     await page.keyboard.type('42');
     expect(await value(page).evaluate((el) => parseFloat(getComputedStyle(el).fontSize)), `${width}×${height}`).toBeGreaterThanOrEqual(minimum);
-    for (const digit of '12345678901234') {
+    for (const digit of '12345678901234') { // una sola línea y sin recortes
       await page.keyboard.press(digit);
       expect(await value(page).evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight + 1 && el.getClientRects().length === 1
-        && (() => { const r = document.createRange(); r.selectNodeContents(el); return r.getClientRects().length; })() === 1), `${width}×${height}`).toBe(true);
+        && new Set([...el.querySelectorAll('.calc-number > span')].filter((part) => part.textContent).flatMap((part) => [...part.getClientRects()].map((b) => Math.round(b.top)))).size === 1), `${width}×${height}`).toBe(true);
     }
   }
 });

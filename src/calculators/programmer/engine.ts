@@ -21,6 +21,8 @@ export interface State extends Env, Flow<Word> {
   readonly error: ErrorCode | null;
   /** Se intentó escribir un número que no cabe. No interrumpe la cuenta; lo retira la siguiente acción. */
   readonly outOfRange: boolean;
+  /** Cifras a la derecha del cursor; 0 es el final. */
+  readonly caret: number;
 }
 
 export type Action =
@@ -32,13 +34,14 @@ export type Action =
   | { type: 'sign'; signed: boolean }
   | { type: 'bit'; index: number }
   | { type: 'enter'; value: bigint }
+  | { type: 'caret'; after: number }
   | { type: 'memory'; op: 'store' | 'recall' | 'add' | 'subtract' | 'clear' }
   | { type: 'recall'; index: number }
   | { type: 'clearHistory' };
 
 export const initialState: State = {
   base: 10, width: 64, signed: true, carry: false, value: 0n, tokens: [], mode: 'result',
-  repeat: null, memory: null, history: [], error: null, outOfRange: false,
+  repeat: null, memory: null, history: [], error: null, outOfRange: false, caret: 0,
 };
 
 /** Las operaciones binarias con el ancho y el signo actuales; va anotando el acarreo. */
@@ -71,16 +74,32 @@ function limits({ base, width, signed }: State): readonly [min: bigint, max: big
 /** Deja el valor como estaba. */
 const rejected = (state: State): State => ({ ...state, outOfRange: true });
 
+/** Parte las cifras del valor por el cursor, sin el signo. */
+function atCaret(state: State): { high: bigint; low: bigint; unit: bigint; negative: boolean } {
+  const value = state.mode === 'typing' ? shown(state) : 0n;
+  const size = value < 0n ? -value : value;
+  const unit = BigInt(state.base) ** BigInt(state.caret);
+  return { high: size / unit, low: size % unit, unit, negative: value < 0n };
+}
+
+/** El cursor solo existe dentro de lo que se está escribiendo. */
+function clampCaret(state: State): State {
+  if (state.caret === 0) return state;
+  const value = shown(state);
+  const digits = value === 0n ? 0 : (value < 0n ? -value : value).toString(state.base).length;
+  const caret = state.mode === 'typing' ? Math.max(0, Math.min(state.caret, digits)) : 0;
+  return caret === state.caret ? state : { ...state, caret };
+}
+
 type Handlers = { [K in Action['type']]: (state: State, action: Extract<Action, { type: K }>) => State };
 
 /** Un comando por acción. Son funciones puras: (estado, acción) → estado. */
 const handlers: Handlers = {
   digit(state, { digit }) {
     if (digit >= state.base) return state;
-    const typing = state.mode === 'typing';
-    const base = BigInt(state.base);
-    const current = typing ? shown(state) : 0n;
-    const next = current * base + BigInt(current < 0n ? -digit : digit);
+    const { high, low, unit, negative } = atCaret(state);
+    const size = (high * BigInt(state.base) + BigInt(digit)) * unit + low;
+    const next = negative ? -size : size;
     const [min, max] = limits(state);
     return next < min || next > max ? rejected(state) : placeOperand(state, wrap(next, state.width), 'typing');
   },
@@ -106,7 +125,9 @@ const handlers: Handlers = {
 
   backspace(state) {
     if (state.mode !== 'typing') return state;
-    return { ...state, value: wrap(shown(state) / BigInt(state.base), state.width) };
+    const { high, low, unit, negative } = atCaret(state);
+    const size = (high / BigInt(state.base)) * unit + low;
+    return { ...state, value: wrap(negative ? -size : size, state.width) };
   },
 
   clear: cleared,
@@ -138,6 +159,9 @@ const handlers: Handlers = {
     if (value < min || value > max) return rejected(state);
     return { ...placeOperand(state, wrap(value, state.width)), repeat: null };
   },
+
+  // Pulsar en un resultado permite corregirlo.
+  caret: (state, { after }) => ({ ...placeOperand(state, state.value, 'typing'), caret: after }),
 
   memory(state, { op }) {
     const current = read(state.value, state);
@@ -171,10 +195,10 @@ export function reduce(state: State, action: Action): State {
   }
   if (state.outOfRange) state = { ...state, outOfRange: false };
   try {
-    return (handlers[action.type] as (s: State, a: Action) => State)(state, action);
+    return clampCaret((handlers[action.type] as (s: State, a: Action) => State)(state, action));
   } catch (error) {
     if (!(error instanceof CalcError)) throw error;
-    return { ...cleared(state), error: error.code as ErrorCode };
+    return { ...cleared(state), caret: 0, error: error.code as ErrorCode };
   }
 }
 

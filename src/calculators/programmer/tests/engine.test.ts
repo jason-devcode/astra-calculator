@@ -2,7 +2,8 @@ import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { Base, Width } from '../contracts';
 import { HISTORY_LIMIT } from '@/core/flow';
-import { initialState, reduce, type Action } from '../engine';
+import { initialState, reduce, type Action, type State } from '../engine';
+import { format } from '../word';
 import { operations } from '../operations';
 import { press, run, start } from './helpers';
 
@@ -72,6 +73,36 @@ describe('con y sin signo', () => {
     expect(reduce(state, { type: 'memory', op: 'recall' }).value).toBe(255n);
   });
   it('sin signo se divide como positivo', () => expect(run('200 div 3 =', 10, 8, false)).toBe('66'));
+});
+
+describe('cursor', () => {
+  const at = (after: number, keys: string, base: Base = 10, width: Width = 64) => reduce(press(keys, start(base, width)), { type: 'caret', after });
+  const text = (state: State) => format(state.value, state.base, state.width);
+  it('inserta y borra en su sitio', () => {
+    expect(text(press('9', at(3, '123456')))).toBe('1239456');
+    expect(text(press('<', at(3, '123456')))).toBe('12456');
+    expect(text(press('A <', at(2, 'FF12', 16)))).toBe('FF12');
+    expect(text(press('1', at(4, '1010', 2)))).toBe('11010');
+  });
+  it('se queda donde está al seguir escribiendo', () => expect(text(press('7 8', at(2, '1234')))).toBe('127834'));
+  it('respeta el signo y los límites', () => {
+    expect(text(press('5', at(1, '12 neg')))).toBe('-152');
+    const full = at(2, '100', 10, 8);
+    expect(press('9', full)).toMatchObject({ value: 100n, outOfRange: true });
+  });
+  it('al principio no hay nada que borrar, y no pasa de ahí', () => {
+    expect(at(99, '123').caret).toBe(3);
+    expect(text(press('<', at(3, '123')))).toBe('123');
+  });
+  it('permite corregir un resultado sin perder la cuenta', () => {
+    expect(text(press('5', at(1, '6 mul 7 =')))).toBe('452');
+    expect(text(press('=', press('0', at(0, '5 add 3'))))).toBe('35');
+  });
+  it('vuelve al final con cada número nuevo', () => {
+    expect(press('add 1', at(3, '1234')).caret).toBe(0);
+    expect(press('CE', at(3, '1234')).caret).toBe(0);
+    expect(reduce(at(3, '1234'), { type: 'base', base: 16 }).caret).toBe(0);
+  });
 });
 
 describe('errores', () => {
@@ -148,6 +179,7 @@ it('ninguna secuencia de teclas rompe el estado', () => {
     fc.record({ type: fc.constant('base' as const), base: fc.constantFrom<Base[]>(2, 8, 10, 16) }),
     fc.record({ type: fc.constant('width' as const), width: fc.constantFrom<Width[]>(8, 16, 32, 64) }),
     fc.record({ type: fc.constant('sign' as const), signed: fc.boolean() }),
+    fc.record({ type: fc.constant('caret' as const), after: fc.integer({ min: -2, max: 70 }) }),
     fc.record({ type: fc.constant('bit' as const), index: fc.nat(63) }),
     fc.record({ type: fc.constant('memory' as const), op: fc.constantFrom('store' as const, 'recall' as const, 'add' as const, 'subtract' as const, 'clear' as const) }),
   );

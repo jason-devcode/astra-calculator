@@ -1,7 +1,7 @@
 ---
 /**
  * Estructura común: barra, pantalla, zona de trabajo y panel lateral con memoria e historial.
- * La vista aporta `value`, `size` (de `displaySize`), `error`, `notice`, `expression`, `memory`
+ * La vista aporta `value`, `before` y `after` (el valor partido por el cursor, con `splitAtCaret`), `size` (de `displaySize`), `error`, `notice`, `expression`, `memory`
  * (si hay algo guardado), `memoryValue`, `history` y `hasHistory`;
  * el cliente, las acciones `memory`, `recall` y `do:clearHistory`.
  */
@@ -27,7 +27,7 @@ const memory = [['clear', 'MC'], ['recall', 'MR'], ['add', 'M+'], ['subtract', '
       <span class="calc-memory-flag" data-show="memory" {...mark({ title: ui('memory.flag') })} hidden>M</span>
       <p class="calc-expression" data-text="expression"></p>
       <p class="calc-notice" role="status" data-text="notice"></p>
-      <output class="calc-value" data-text="value" data-set="size" data-show="error=false">0</output>
+      <output class="calc-value" data-set="size" data-show="error=false"><span class="calc-number"><span class="calc-before" data-text="before">0</span><span data-text="after"></span></span></output>
       <p class="calc-error" role="alert" data-text="value" data-show="error" hidden></p>
     </div>
     <slot name="read" />

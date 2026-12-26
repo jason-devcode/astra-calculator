@@ -1,6 +1,7 @@
 import type { Mount } from '@/core/contracts';
 import { formatDecimal, localize } from '@/core/decimal';
 import { createStore } from '@/core/store';
+import { bindCaret } from '@/ui/caret';
 import { bindActions, bindView } from '@/ui/hyper';
 import type { Angle } from './contracts';
 import { initialState, reduce, type Action, type State } from './engine';
@@ -38,6 +39,12 @@ const mount: Mount = (root, { storage, i18n }) => {
     },
   });
 
+  const stopCaret = bindCaret(root, {
+    thousands: () => i18n.t('thousands'),
+    current: () => store.state.caret,
+    place: (after) => send({ type: 'caret', after }),
+  });
+
   const clipboard = new AbortController();
   document.addEventListener('copy', (event) => {
     if (getSelection()?.toString() || store.state.error) return; // copia normal de lo seleccionado
@@ -54,6 +61,7 @@ const mount: Mount = (root, { storage, i18n }) => {
   return () => {
     for (const unsubscribe of subscriptions) unsubscribe();
     stopActions();
+    stopCaret();
     clipboard.abort();
   };
 };

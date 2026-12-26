@@ -1,5 +1,6 @@
 import type { I18n } from '@/core/contracts';
 import type { Token } from '@/core/flow';
+import { splitAtCaret } from '@/ui/caret';
 import { displaySize } from '@/ui/display';
 import type { View } from '@/ui/hyper';
 import type { Base, Env, Width } from './contracts';
@@ -33,6 +34,16 @@ export function createPresenter(i18n: Pick<I18n, 'lang' | 't'>): (state: State) 
       }
     }).join(' ');
 
+  // La expresión solo cambia con los operadores, no con cada cifra.
+  let expression: { tokens: State['tokens']; key: string; text: string } | undefined;
+  function describePending(state: State): string {
+    const key = `${state.base} ${state.width} ${state.signed} ${i18n.lang}`;
+    if (expression?.tokens !== state.tokens || expression.key !== key) {
+      expression = { tokens: state.tokens, key, text: describe(state.tokens, state.base, state) };
+    }
+    return expression.text;
+  }
+
   /** Qué números caben. Con 32 y 64 bits, las potencias se leen mejor que diez o veinte cifras. */
   function range({ base, width, signed }: State): string {
     const word = NAMES[width];
@@ -58,14 +69,16 @@ export function createPresenter(i18n: Pick<I18n, 'lang' | 't'>): (state: State) 
   return (state) => {
     const { value, base, width } = state;
     const text = show(value, base, state);
+    const [before, after] = splitAtCaret(text, state.caret, i18n.t('thousands'));
     const view: Record<string, unknown> = {
+      before, after,
       base, width,
       sign: state.signed ? 'signed' : 'unsigned',
       value: state.error ? i18n.t(`error.${state.error}`) : text,
       size: displaySize(text),
       error: state.error !== null,
       notice: state.outOfRange ? range(state) : '',
-      expression: state.outOfRange ? '' : describe(state.tokens, base, state), // el aviso ocupa su sitio
+      expression: state.outOfRange ? '' : describePending(state), // el aviso ocupa su sitio
       hex: show(value, 16, state), dec: show(value, 10, state), oct: show(value, 8, state), bin: show(value, 2, state),
       memory: state.memory !== null,
       memoryValue: state.memory === null ? '' : show(wrap(state.memory, width), base, state),
