@@ -125,7 +125,7 @@ pnpm dev          # or in the browser, at http://localhost:4321
 | Linux | Tested |
 | Windows | Built, installed and opened automatically; not tested by hand yet |
 | macOS | Supported by Tauri, not tested yet |
-| Android | Built automatically and opened on an emulator; not tested on a real device yet |
+| Android | Built automatically; opened on an emulator before each final release, and running on a real phone |
 
 ## Keyboard shortcuts
 
