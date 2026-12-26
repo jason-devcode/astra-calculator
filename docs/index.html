@@ -34,9 +34,10 @@ pnpm ctx '[data-dep=astro]'                    # una dependencia</pre>
     <li id="rule-styles">El estilo repetido va en una clase o un componente de <code>src/ui/</code>, no en listas de utilidades. Un solo color de acento.</li>
     <li id="rule-ux">Mobile first, sin recargas y sin animaciones decorativas. Todo control mide al menos 24 px.</li>
     <li id="rule-docs">Sin PRD ni ADR: la planificación y las decisiones viven en estos HTML y se actualizan en el mismo commit que el código.</li>
+    <li id="rule-pnpm">Solo <code>pnpm</code>, por seguridad. Nunca <code>npm</code> ni <code>npx</code>: para ejecutar una herramienta instalada, <code>pnpm exec</code>.</li>
     <li id="rule-deps">Las versiones se fijan exactas y se anotan en <a href="dependencies.html">dependencias</a>. Un test compara ambas listas.</li>
   </ol>
-  <p>Las reglas de imports, nombres y dependencias las comprueba <code>tests/architecture.test.ts</code>.</p>
+  <p>Las reglas de imports, nombres, pnpm y dependencias las comprueba <code>tests/architecture.test.ts</code>.</p>
 </section>
 <section id="commands" data-kind="guide">
   <h2>Comandos</h2>

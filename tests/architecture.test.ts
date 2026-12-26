@@ -52,6 +52,13 @@ it('los tests esperan a fc.assert, que es asíncrono: sin ello un fallo no cuent
   expect(loose).toEqual([]);
 });
 
+it('solo se usa pnpm: ningún comando npm o npx ni sus lockfiles', () => {
+  const files = globSync(['package.json', '*.{md,ts,mjs}', 'docs/*.html', 'scripts/**/*', 'src/**/*.html', 'src-tauri/tauri.conf.json'])
+    .filter((path) => /\.\w+$/.test(path) && path !== join('docs', 'index.html')); // index.html enuncia la regla
+  expect(files.filter((path) => /\bnp[mx]\b/.test(read(path)))).toEqual([]);
+  expect(globSync('{package-lock,npm-shrinkwrap}.json')).toEqual([]);
+});
+
 describe('documentación', () => {
   const load = (path: string) => {
     const { document } = new Window();
@@ -64,7 +71,7 @@ describe('documentación', () => {
     [...pages.get(resolve('docs/dependencies.html'))!.querySelectorAll(`[${attribute}]`)]
       .map((row) => [row.getAttribute(attribute), row.getAttribute('data-version')]));
 
-  it('las dependencias npm coinciden con package.json', () => {
+  it('los paquetes coinciden con package.json', () => {
     const { dependencies = {}, devDependencies } = JSON.parse(read('package.json'));
     expect(versions('data-dep')).toEqual({ ...dependencies, ...devDependencies });
   });
