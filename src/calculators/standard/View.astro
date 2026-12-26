@@ -1,0 +1,36 @@
+---
+import Calculator from '@/ui/Calculator.astro';
+import Icon from '@/ui/Icon.astro';
+import Key from '@/ui/Key.astro';
+import { arithmeticIcons as arithmetic } from '@/ui/icons';
+import { texts } from '@/ui/text';
+import { ui } from '@/ui/texts';
+import es from './i18n/es';
+import manifest from './manifest';
+import { operations } from './operations';
+
+const t = texts(manifest.id, es);
+const op = (id: string) => operations.get(id);
+const rows = [[7, 8, 9, 'mul'], [4, 5, 6, 'sub'], [1, 2, 3, 'add']] as const;
+---
+<Calculator id={manifest.id} title={manifest.title}>
+  <div class="calc-pad">
+    <div class="calc-keys calc-keys-4">
+      <Key do="op:percent" name={t('op.percent')} keys={op('percent').keys}>{op('percent').label}</Key>
+      <Key do="do:clearEntry" name={ui('key.clearEntry')} keys={['Delete']}>CE</Key>
+      <Key do="do:clear" name={ui('key.clear')} keys={['Escape']}>C</Key>
+      <Key do="do:backspace" name={ui('key.backspace')} keys={['Backspace']}><Icon name="backspace" /></Key>
+      <Key do="op:inverse" name={ui('op.inverse')} keys={op('inverse').keys}>{op('inverse').label}</Key>
+      <Key do="op:square" name={ui('op.square')} keys={op('square').keys}>{op('square').label}</Key>
+      <Key do="op:sqrt" name={ui('op.sqrt')} keys={op('sqrt').keys}>{op('sqrt').label}</Key>
+      <Key do="op:div" name={ui('op.div')} keys={op('div').keys}><Icon drawing={arithmetic.div} /></Key>
+      {rows.flat().map((k) => typeof k === 'number'
+        ? <Key do={`digit:${k}`} kind="digit" keys={[String(k)]}>{k}</Key>
+        : <Key do={`op:${k}`} name={ui(`op.${k}`)} keys={op(k).keys}><Icon drawing={arithmetic[k]} /></Key>)}
+      <Key do="op:neg" kind="digit" name={ui('op.neg')} keys={op('neg').keys}><Icon drawing={arithmetic.neg} /></Key>
+      <Key do="digit:0" kind="digit" keys={['0']}>0</Key>
+      <Key do="do:point" name={ui('key.point')} kind="digit" keys={['.', ',']}><span data-text="point">,</span></Key>
+      <Key do="do:equals" name={ui('key.equals')} kind="primary" keys={['=', 'Enter']}><Icon drawing={arithmetic.equals} /></Key>
+    </div>
+  </div>
+</Calculator>

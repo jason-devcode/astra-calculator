@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><title>Módulo · Estándar</title></head>
+<body>
+<main>
+<h1>Módulo: Estándar</h1>
+<section id="standard-purpose" data-kind="module">
+  <h2>Propósito</h2>
+  <p>Las cuentas de cada día, con decimales exactos y porcentajes. Es la que se abre la primera vez.</p>
+</section>
+<section id="standard-files" data-kind="map">
+  <h2>Archivos</h2>
+  <p>Casi todo es del <a href="../../../docs/architecture.html#decimal-calculator">motor común</a>. Lo propio es <code>operations.ts</code>, con el porcentaje, y el orden de las teclas en <code>View.astro</code>.</p>
+</section>
+<section id="standard-behavior" data-kind="rules">
+  <h2>Comportamiento</h2>
+  <ul>
+    <li><strong>Precedencia:</strong> × y ÷ van antes que + y −, así que <code>2 + 3 × 4</code> es 14. La calculadora estándar de Windows da 20, porque opera en orden; aquí la expresión completa está a la vista y ese resultado parecería un error.</li>
+    <li><strong>Porcentaje:</strong> tras + o − es un porcentaje de lo acumulado (<code>200 + 10%</code> es 220). En los demás casos divide entre 100 (<code>200 × 10%</code> es 20).</li>
+    <li>Se guardan la memoria y las últimas 50 cuentas del historial.</li>
+  </ul>
+</section>
+<section id="standard-keys" data-kind="guide">
+  <h2>Teclado físico</h2>
+  <p>Dígitos, coma o punto, <code>+ - * /</code>, <code>%</code>, <code>@</code> (√), <code>q</code> (x²), <code>r</code> (1/x), Intro o <code>=</code>, Retroceso, flechas, Inicio y Fin (cursor), Supr (CE), Escape (C), F9 (±), Ctrl+C y Ctrl+V.</p>
+</section>
+</main>
+</body>
+</html>
