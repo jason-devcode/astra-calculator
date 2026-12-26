@@ -6,9 +6,11 @@ interface Props {
   keys?: readonly string[] | undefined;
   enabled?: string | undefined;
   kind?: 'digit' | 'primary' | undefined;
+  /** Texto pequeño bajo el contenido. */
+  caption?: string | undefined;
   class?: string | undefined;
 }
-const { do: action, name, keys, enabled, kind, class: extra } = Astro.props;
+const { do: action, name, keys, enabled, kind, caption, class: extra } = Astro.props;
 ---
 <button type="button" class:list={['key', kind && `key-${kind}`, extra]} aria-label={name} title={name}
-  data-do={action} data-key={keys?.join(' ')} data-enabled={enabled}><slot /></button>
+  data-do={action} data-key={keys?.join(' ')} data-enabled={enabled}><slot />{caption && <small>{caption}</small>}</button>

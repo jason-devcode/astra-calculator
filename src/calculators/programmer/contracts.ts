@@ -22,8 +22,8 @@ interface OperationInfo {
   readonly name: string;
   /** `event.key` que la activan. */
   readonly keys?: readonly string[];
-  /** `tray`: bandeja de funciones (por defecto). `pad`: teclado principal. */
-  readonly place?: 'tray' | 'pad';
+  /** `upper`: bandeja, grupo de arriba (por defecto). `lower`: grupo de abajo, mover bits. `pad`: teclado. */
+  readonly place?: 'upper' | 'lower' | 'pad';
 }
 
 export interface BinaryOperation extends OperationInfo {

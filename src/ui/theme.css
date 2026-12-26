@@ -55,6 +55,8 @@
     &:hover { background: color-mix(in srgb, var(--on-surface) 8%, var(--container)); }
     &:active { background: color-mix(in srgb, var(--on-surface) 18%, var(--container)); }
     &:disabled { @apply bg-transparent opacity-35; }
+    &:has(> small) { @apply place-content-center; }
+    > small { @apply text-[10px] leading-3 text-on-variant; }
   }
   .key-digit {
     @apply bg-container-high text-xl font-medium;

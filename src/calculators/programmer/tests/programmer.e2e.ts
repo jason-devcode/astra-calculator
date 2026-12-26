@@ -87,11 +87,29 @@ test('copia el valor y pega números', async ({ page }) => {
   expect(result).toBe('1234');
 });
 
-test('modo, memoria y funciones son iconos con nombre accesible', async ({ page }) => {
-  const buttons = await page.locator('[data-do^="tab:"], .prog-memory button, .prog-tray button').evaluateAll((all) =>
+test('modo y memoria son iconos con nombre accesible', async ({ page }) => {
+  const buttons = await page.locator('[data-do^="tab:"], .prog-memory button').evaluateAll((all) =>
     all.map((el) => ({ text: el.textContent!.trim(), name: el.getAttribute('aria-label'), hint: el.getAttribute('title'), drawing: el.querySelector('path')?.getAttribute('d') })));
   expect(buttons.filter((b) => b.text || !b.name || !b.hint || !b.drawing)).toEqual([]);
   expect(new Set(buttons.map((b) => b.drawing)).size).toBe(buttons.length); // ninguno repetido
+});
+
+test('las compuertas van arriba, los movimientos de bits abajo, y todas con su nombre', async ({ page }) => {
+  const rows = await page.locator('.prog-tray').evaluate((tray) => {
+    const byTop = new Map<number, string[]>();
+    for (const key of tray.querySelectorAll('button')) {
+      const top = Math.round(key.getBoundingClientRect().top);
+      const icon = key.querySelector('svg')!.getBoundingClientRect();
+      const name = key.querySelector('small')!;
+      if (name.getBoundingClientRect().top < icon.bottom - 1) throw new Error(`${name.textContent} no está bajo su icono`);
+      byTop.set(top, [...(byTop.get(top) ?? []), name.textContent!]);
+    }
+    return [...byTop.entries()].sort(([a], [b]) => a - b).map(([, names]) => names);
+  });
+  expect(rows).toEqual([
+    ['And', 'Or', 'Xor', 'Not', 'Nand', 'Nor', 'Mod'],
+    ['Lsh', 'Rsh', 'RshL', 'RoL', 'RoR', 'RcL', 'RcR'],
+  ]);
 });
 
 test('el tamaño muestra los bits y, debajo, el nombre de la palabra', async ({ page }) => {
@@ -128,6 +146,8 @@ for (const [width, height] of [[320, 568], [360, 640], [412, 915], [740, 360], [
           const name = el.getAttribute('aria-label') ?? el.textContent;
           if (r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5 || r.left < -0.5) out.push(`${name} fuera`);
           if (r.width < 24 || r.height < 24) out.push(`${name} mide ${r.width.toFixed()}×${r.height.toFixed()}`);
+          const small = el.querySelector('small')?.getBoundingClientRect();
+          if (small && (small.bottom > r.bottom + 0.5 || small.top < r.top)) out.push(`${name} corta su nombre`);
           if (el.scrollWidth > el.clientWidth + 1) out.push(`${name} recorta su texto`);
         }
         const shown = document.querySelector<HTMLElement>('.prog-value')!;

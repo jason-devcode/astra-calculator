@@ -23,7 +23,7 @@
 </section>
 <section id="programmer-add-function" data-kind="contract">
   <h2>Añadir una función</h2>
-  <p>Un objeto en una lista de <code>operations/</code>. Su tecla aparece sola en la bandeja y el resultado se ajusta solo al ancho. Opcional: un dibujo con el mismo <code>id</code> en <code>icons.ts</code>; sin él, la tecla muestra <code>label</code>.</p>
+  <p>Un objeto en una lista de <code>operations/</code>. Su tecla aparece sola en la bandeja (arriba, o abajo con <code>place: 'lower'</code>, el grupo de mover bits) y el resultado se ajusta solo al ancho. Opcional: un dibujo con el mismo <code>id</code> en <code>icons.ts</code>; con él, <code>label</code> va en pequeño debajo; sin él, ocupa la tecla.</p>
   <pre>{ id: 'popcount', label: 'Pop', name: 'Contar unos', arity: 1,
   apply: (a) =&gt; BigInt(a.toString(2).replaceAll('0', '').length) }</pre>
 </section>

@@ -21,7 +21,10 @@ const memory = [
   ['clear', 'Borrar memoria'], ['recall', 'Usar memoria'], ['add', 'Sumar a la memoria'],
   ['subtract', 'Restar de la memoria'], ['store', 'Guardar en memoria'],
 ] as const;
-const tray = operations.all().filter((op) => op.place !== 'pad');
+const tray = [
+  { name: 'Funciones lógicas', keys: operations.all().filter((op) => (op.place ?? 'upper') === 'upper') },
+  { name: 'Mover bits', keys: operations.all().filter((op) => op.place === 'lower') },
+];
 const op = (id: string) => operations.get(id);
 // Filas centrales: dos letras, tres dígitos y un operador.
 const rows = [[10, 11, 7, 8, 9, 'mul'], [12, 13, 4, 5, 6, 'sub'], [14, 15, 1, 2, 3, 'add']] as const;
@@ -60,10 +63,16 @@ const nibbles = Array.from({ length: 16 }, (_, i) => 15 - i);
     </div>
 
     <div class="prog-pad" data-show="tab=pad">
-      <div class="prog-tray" role="group" aria-label="Funciones">
-        {tray.map((o) => <Key do={`op:${o.id}`} name={o.name} keys={o.keys}>
-          {operationIcons[o.id] ? <Icon drawing={operationIcons[o.id]!} /> : o.label}
-        </Key>)}
+      <div class="prog-tray">
+        {tray.map((group) => (
+          <div role="group" aria-label={group.name}>
+            {group.keys.map((o) => (
+              <Key do={`op:${o.id}`} name={o.name} keys={o.keys} caption={operationIcons[o.id] && o.label}>
+                {operationIcons[o.id] ? <Icon drawing={operationIcons[o.id]!} /> : o.label}
+              </Key>
+            ))}
+          </div>
+        ))}
       </div>
       <div class="prog-keys">
         <Key do="do:open" name="Abrir paréntesis" keys={['(']}>(</Key>
