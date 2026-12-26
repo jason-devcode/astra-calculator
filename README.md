@@ -1,46 +1,182 @@
-<p align="center"><img src="public/icon.svg" width="96" alt=""></p>
+<div align="center">
+
+<img src="public/icon.svg" width="112" alt="Astra Calculator icon">
 
 # Astra Calculator
 
-*Per aspera ad astra*: un pequeño observatorio de calculadoras. Cada una es un astro independiente que orbita el mismo núcleo; puedes añadir o apagar cualquiera sin alterar la órbita de las demás.
+**A modular, high-precision calculator for desktop, built with Tauri, Astro and vanilla TypeScript.**
 
-| Calculadora | Estado |
-| --- | --- |
-| Científica | Disponible |
-| Programador | Disponible |
-| Normal y gráfica | Previstas |
+[![License: MIT](https://img.shields.io/badge/license-MIT-31447e.svg)](LICENSE)
+![Tauri 2](https://img.shields.io/badge/Tauri-2-31447e?logo=tauri&logoColor=white)
+![Astro 7](https://img.shields.io/badge/Astro-7-31447e?logo=astro&logoColor=white)
+![TypeScript 6](https://img.shields.io/badge/TypeScript-6-31447e?logo=typescript&logoColor=white)
+![Tailwind CSS 4](https://img.shields.io/badge/Tailwind_CSS-4-31447e?logo=tailwindcss&logoColor=white)
 
-La científica calcula con 40 cifras decimales exactas (0,1 + 0,2 es 0,3): trigonometría en grados, radianes y gradianes, hiperbólicas, logaritmos, potencias, raíces y factorial.
+<img src="docs/screenshots/scientific-desktop-dark.png" width="840" alt="Scientific calculator with its history and memory panel, dark theme">
 
-La de programador trabaja con enteros de 8 a 64 bits en HEX, DEC, OCT y BIN, con operaciones de bits, desplazamientos, rotaciones, edición bit a bit, memoria e historial.
+</div>
 
-La app está en español e inglés y tiene tema claro y oscuro; por defecto sigue el idioma y el tema del sistema.
+Several calculators share one small core, like planets around the same star. Each one lives in its own folder and knows nothing about the others: add one, or delete one, and the rest of the app keeps working.
 
-## Empezar
+- [Highlights](#highlights)
+- [Tour](#tour)
+- [Getting started](#getting-started)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [Architecture](#architecture)
+- [Testing](#testing)
+- [Roadmap](#roadmap)
 
-Necesitas Node 22.23.4 o posterior y pnpm.
+## Highlights
+
+- **Exact decimals.** `0.1 + 0.2` is `0.3`. The scientific calculator works with 40 significant digits and shows 20.
+- **True integer registers.** The programmer calculator behaves like 8, 16, 32 and 64-bit hardware, signed or unsigned.
+- **Edit anywhere.** Click between two digits, or use the arrow keys, to insert or delete right there. Results can be corrected too.
+- **Remembers your work.** History, memory and preferences are still there when you reopen the app.
+- **Fits your system.** Light, dark or automatic theme; English, Spanish or automatic language.
+- **Light.** About 18 KB of compressed JavaScript in total, with no third-party runtime libraries. Each calculator and language is loaded only when needed.
+- **Responsive.** Designed mobile first, from 320 px wide phones to desktop windows.
+
+## Tour
+
+### Scientific
+
+<table>
+<tr>
+<td width="50%" align="center"><img src="docs/screenshots/demo.gif" width="300" alt="Animation: calculating 1250 times the sine of 30 degrees, then correcting a digit in the result with the cursor"></td>
+<td width="50%" align="center"><img src="docs/screenshots/scientific-variants.png" width="300" alt="Scientific calculator showing inverse hyperbolic functions, light theme"></td>
+</tr>
+<tr>
+<td align="center">Calculate, then fix a digit in place with the cursor</td>
+<td align="center"><b>2nd</b> and <b>Hyp</b> switch the keys to their variants</td>
+</tr>
+</table>
+
+Trigonometry in degrees, radians and gradians, hyperbolic functions, logarithms, powers, roots, factorials and scientific notation. Expressions read as you would write them: `5 + sin(30°)`. Exact cases are exact: the sine of 180° is 0, and the tangent of 90° is reported as undefined.
+
+### Programmer
+
+<table>
+<tr>
+<td width="33%" align="center"><img src="docs/screenshots/programmer-keypad.png" width="260" alt="Programmer calculator applying a bit mask in hexadecimal"></td>
+<td width="33%" align="center"><img src="docs/screenshots/programmer-bits.png" width="260" alt="Bit editor building a 32-bit mask"></td>
+<td width="33%" align="center"><img src="docs/screenshots/programmer-range.png" width="260" alt="Notice explaining that a signed byte goes from -128 to 127"></td>
+</tr>
+<tr>
+<td align="center">HEX, DEC, OCT and BIN at a glance</td>
+<td align="center">Toggle bits and combine them with logic gates</td>
+<td align="center">Clear limits when a number does not fit</td>
+</tr>
+</table>
+
+Logic gates, shifts, rotations (also through carry), parentheses with precedence, and a bit editor. Overflow wraps around exactly as it would in a register.
+
+### Light theme
+
+<div align="center"><img src="docs/screenshots/scientific-desktop-light.png" width="840" alt="Scientific calculator, light theme"></div>
+
+## Getting started
+
+There are no prebuilt installers yet, so the app is run from source.
+
+**You need** [Node.js](https://nodejs.org) 22.23.4 or later and [pnpm](https://pnpm.io) 12. For the desktop window, also [Rust](https://rustup.rs) and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system. On Debian and Ubuntu:
 
 ```bash
+sudo apt install libwebkit2gtk-4.1-dev librsvg2-dev libssl-dev libxdo-dev libayatana-appindicator3-dev build-essential curl wget file
+```
+
+**Run it:**
+
+```bash
+git clone https://github.com/jason-devcode/astra-calculator.git
+cd astra-calculator
 pnpm install
-pnpm dev          # en el navegador
-pnpm tauri dev    # como app de escritorio (requiere Rust y WebKitGTK)
-pnpm verify       # todas las comprobaciones (requiere Chrome)
+pnpm tauri dev    # desktop app
+pnpm dev          # or in the browser, at http://localhost:4321
 ```
 
-Los requisitos de escritorio y Android están en [docs/dependencies.html](docs/dependencies.html).
+| Platform | Status |
+| --- | --- |
+| Linux | Tested |
+| Windows, macOS | Supported by Tauri, not tested yet |
+| Android | Planned |
 
-## Documentación
+## Keyboard shortcuts
 
-La documentación son archivos HTML divididos en secciones con `id`, para abrirlos en el navegador o consultar solo la parte necesaria:
+| Keys | Action |
+| --- | --- |
+| `Enter` or `=` | Calculate |
+| `Esc` / `Delete` / `Backspace` | Clear all / clear entry / delete a digit |
+| `←` `→` `Home` `End` | Move the cursor |
+| `F9` | Change sign |
+| `Ctrl+C` / `Ctrl+V` | Copy the value / paste a number |
+| `%` | Remainder |
+| `s` `o` `t` · `l` `n` · `p` | Scientific: sin, cos, tan · log, ln · π |
+| `^` `@` `q` `r` `!` `x` | Scientific: power, √, x², 1/x, factorial, exponent |
+| `&` `\|` `^` `~` · `<` `>` | Programmer: And, Or, Xor, Not · shift left, right |
+
+## Architecture
+
+```mermaid
+flowchart TD
+    shell["<b>shell</b><br>finds, mounts and unmounts calculators"]
+    sci["<b>calculators/scientific</b>"]
+    prog["<b>calculators/programmer</b>"]
+    next["<b>calculators/…</b>"]
+    ui["<b>ui</b><br>components, themes, declarative bindings"]
+    core["<b>core</b><br>contracts, expressions, decimals, storage"]
+    render["<b>render</b><br>WebGL with Canvas 2D fallback"]
+    shell -. "injects storage, language and graphics" .-> sci & prog & next
+    shell --> render
+    sci & prog & next --> ui & core
+    render --> core
+```
+
+- **Discovery, not registration.** Every folder in `src/calculators/` is a calculator. There is no list to maintain, and an automated check builds the app after adding one and after deleting each of the existing ones.
+- **Pure engines.** User actions are plain data handled by a pure reducer, so all the logic can be tested without a browser.
+- **HTML first.** Astro renders the whole interface at build time. Small `data-*` attributes connect it to the state, with no UI framework.
+- **Functions are data.** Adding a function means adding one object to a list, plus its name in each language. Its key shows up on its own.
+
+Create a new calculator from the template with:
 
 ```bash
-pnpm ctx                                       # índice
-pnpm ctx '#rules'                              # reglas del proyecto
-pnpm ctx '[data-kind=task][data-status=todo]'  # pendiente
+pnpm new:calculator statistics "Estadística" "Statistics"
 ```
 
-Empieza por [docs/index.html](docs/index.html).
+### Documentation
 
-## Licencia
+The project documentation is written in Spanish as HTML files split into addressable sections, so that people can browse it and tools can query just the part they need:
+
+```bash
+pnpm ctx                                       # index of every section
+pnpm ctx '#rules'                              # one section
+pnpm ctx '[data-kind=task][data-status=todo]'  # pending work
+```
+
+Start with [docs/index.html](docs/index.html). Each calculator documents itself in its own `module.html`.
+
+## Testing
+
+```bash
+pnpm test      # unit, precision, memory and performance tests
+pnpm verify    # everything, including browser tests (requires Chrome)
+```
+
+Expected values always come from an independent source, never from repeating the implementation:
+
+- Scientific functions are compared with [`bc`](https://www.gnu.org/software/bc/) to 38 significant digits.
+- Integer arithmetic is compared with JavaScript's native integers, for 8, 16, 32 and 64 bits, signed and unsigned.
+- Random key sequences check that no input can break a calculator.
+- Browser tests cover layout from 320 px, text contrast in both themes, languages, storage and WebGL output.
+
+## Roadmap
+
+- [x] Programmer calculator
+- [x] Scientific calculator
+- [ ] Standard calculator
+- [ ] Graphing calculator, drawn with WebGL
+- [ ] Android app
+- [ ] Prebuilt installers
+
+## License
 
 [MIT](LICENSE) © 2026 jason-devcode

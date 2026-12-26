@@ -27,6 +27,7 @@
     "test:e2e": "playwright test",
     "test:modularity": "node scripts/check-modularity.mjs",
     "verify": "pnpm check && pnpm test && pnpm build && pnpm test:e2e && pnpm test:modularity",
+    "screenshots": "node scripts/screenshots.mjs",
     "new:calculator": "node scripts/new-calculator.mjs",
     "ctx": "node scripts/ctx.mjs",
     "tauri": "tauri"
