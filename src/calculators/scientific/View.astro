@@ -2,7 +2,6 @@
 import Calculator from '@/ui/Calculator.astro';
 import Icon from '@/ui/Icon.astro';
 import Key from '@/ui/Key.astro';
-import MemoryKeys from '@/ui/MemoryKeys.astro';
 import Segmented from '@/ui/Segmented.astro';
 import { arithmeticIcons as arithmetic } from '@/ui/icons';
 import { mark, texts } from '@/ui/text';
@@ -30,7 +29,6 @@ const rows = [[7, 8, 9, 'mul'], [4, 5, 6, 'sub'], [1, 2, 3, 'add']] as const;
     <Segmented label={t('angle.label')} name="angle" options={angles} />
     <Segmented label={t('notation.label')} name="notation" options={notations} />
   </div>
-  <div class="calc-memory"><MemoryKeys /></div>
 
   <div class="calc-pad">
     <div class="calc-tray sci-tray">

@@ -1,19 +1,21 @@
-.prog-bases button {
+.prog-bases { position: relative; }
+/* En el hueco que HEX deja siempre libre: 16 cifras como mucho. */
+.prog-sign { position: absolute; z-index: 1; top: 0; right: 8px; }
+.prog-sign .segmented { height: 28px; padding: 2px; }
+.prog-sign .segmented > button { padding: 0 6px; font-size: 11px; white-space: nowrap; }
+.prog-bases > button {
   display: flex; gap: 12px; width: 100%; min-height: 28px; padding: 4px 16px; text-align: left;
   border-left: 3px solid transparent; font-size: 13px; line-height: 20px; color: var(--on-variant);
 }
-.prog-bases button:hover { background: var(--container); }
-.prog-bases button > :first-child { width: 32px; flex-shrink: 0; font-weight: 500; }
-.prog-bases button[aria-pressed='true'] { border-color: var(--primary); color: var(--on-surface); }
-.prog-bases button[aria-pressed='true'] > :first-child { color: var(--primary); }
-.prog-bases button:last-child { min-height: 48px; } /* reserva dos líneas: el teclado no salta */
+.prog-bases > button:hover { background: var(--container); }
+.prog-bases > button > :first-child { width: 32px; flex-shrink: 0; font-weight: 500; }
+.prog-bases > button[aria-pressed='true'] { border-color: var(--primary); color: var(--on-surface); }
+.prog-bases > button[aria-pressed='true'] > :first-child { color: var(--primary); }
+.prog-bases > button:last-child { min-height: 48px; } /* reserva dos líneas: el teclado no salta */
 .prog-number { font-family: var(--font-mono); max-width: 39ch; }
 /* 64 bits en dos líneas exactas de 32 desde 320 px de ancho. */
-.prog-bases button:last-child .prog-number { font-size: clamp(10px, 3.2vw, 13px); }
+.prog-bases > button:last-child .prog-number { font-size: clamp(10px, 3.2vw, 13px); }
 .prog-controls > :last-child { flex: 2; } /* cuatro opciones con nombre frente a dos iconos */
-.calc-memory.prog-memory { grid-template-columns: minmax(116px, 2fr) repeat(5, minmax(0, 1fr)); }
-.prog-memory .segmented > button { white-space: nowrap; }
-.prog-memory .segmented svg { width: 20px; height: 20px; stroke-width: 2.25; }
 /* Una tarjeta por nibble. El dígito crece con ella; solo sus extremos muestran el índice. */
 .prog-bits { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, 1fr); grid-auto-rows: minmax(0, 104px); gap: 6px; }
 .prog-nibble { container-type: size; display: grid; grid-template-columns: repeat(4, 1fr); overflow: hidden; border-radius: 12px; background: var(--container); }
@@ -27,17 +29,21 @@
 @media (max-height: 600px) {
   .prog-bits { gap: 4px; }
   .prog-nibble small { display: none; } /* no cabe con holgura */
-  .prog-memory .segmented { height: 36px; }
-  .prog-memory .segmented svg { width: 16px; height: 16px; }
 }
 @media (min-width: 600px) {
   .prog-bits:not([data-width='8']) { grid-template-columns: repeat(4, 1fr); }
-  .prog-bases button:last-child { min-height: 28px; }
+  .prog-bases > button:last-child { min-height: 28px; }
   .prog-number { max-width: none; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
   .prog-bits:not([data-width='8']) { grid-template-columns: repeat(2, 1fr); }
-  .prog-bases button:last-child { min-height: 48px; }
+  .prog-bases > button:last-child { min-height: 48px; }
   .prog-number { max-width: 39ch; }
-  .prog-bases button:last-child .prog-number { font-size: 11.5px; }
+  .prog-bases > button:last-child .prog-number { font-size: 11.5px; }
+}
+@media (max-width: 345px) {
+  .prog-sign { right: 4px; }
+  .prog-sign .segmented > button { padding: 0 4px; font-size: 10px; }
+  .prog-bases > button { gap: 8px; }
+  .prog-bases > button:nth-of-type(1) .prog-number { font-size: 11px; }
 }

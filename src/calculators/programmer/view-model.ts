@@ -1,10 +1,11 @@
 import type { I18n } from '@/core/contracts';
 import type { Token } from '@/core/flow';
+import { displaySize } from '@/ui/display';
 import type { View } from '@/ui/hyper';
 import type { Base, Env, Width } from './contracts';
 import type { State } from './engine';
 import { operations } from './operations';
-import { format, group } from './word';
+import { format, group, wrap } from './word';
 
 /** Cómo leer los bits: ancho y signo. */
 type Reading = Pick<Env, 'width' | 'signed'>;
@@ -61,12 +62,13 @@ export function createPresenter(i18n: Pick<I18n, 'lang' | 't'>): (state: State) 
       base, width,
       sign: state.signed ? 'signed' : 'unsigned',
       value: state.error ? i18n.t(`error.${state.error}`) : text,
-      size: state.error || text.length > 40 ? 's' : text.length > 14 ? 'm' : 'l',
+      size: displaySize(text),
       error: state.error !== null,
       notice: state.outOfRange ? range(state) : '',
       expression: state.outOfRange ? '' : describe(state.tokens, base, state), // el aviso ocupa su sitio
       hex: show(value, 16, state), dec: show(value, 10, state), oct: show(value, 8, state), bin: show(value, 2, state),
       memory: state.memory !== null,
+      memoryValue: state.memory === null ? '' : show(wrap(state.memory, width), base, state),
       history: history(state),
       hasHistory: state.history.length > 0,
     };

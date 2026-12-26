@@ -24,12 +24,6 @@ export const operationIcons: Readonly<Record<string, Drawing>> = {
   rcr: { d: right + carry },
 };
 
-/** Con signo y sin signo. */
-export const signIcons = {
-  signed: { d: 'M12 4v10M7 9h10M7 19h10' },
-  unsigned: { d: 'M12 5v14M5 12h14' },
-} satisfies Record<string, Drawing>;
-
 export const tabIcons = {
   // Calculadora: pantalla y teclas.
   pad: { d: 'M6 2.5h12a1.5 1.5 0 0 1 1.5 1.5v16a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 20V4A1.5 1.5 0 0 1 6 2.5zM8 6.5h8M8 12h.01M12 12h.01M16 12h.01M8 17h.01M12 17h.01M16 17h.01' },

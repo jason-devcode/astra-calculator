@@ -1,6 +1,7 @@
 import type { I18n } from '@/core/contracts';
 import { formatDecimal, localize, type Decimal } from '@/core/decimal';
 import type { Token } from '@/core/flow';
+import { displaySize } from '@/ui/display';
 import type { View } from '@/ui/hyper';
 import type { Angle } from './contracts';
 import type { Note, State } from './engine';
@@ -52,11 +53,12 @@ export function createPresenter(i18n: Pick<I18n, 'lang' | 't'>): (state: State) 
     const text = entry === null ? show(value, scientific) : local(entry);
     const view: Record<string, unknown> = {
       value: state.error ? i18n.t(`error.${state.error}`) : text,
-      size: text.length > 12 ? 'm' : 'l',
+      size: displaySize(text),
       error: state.error !== null,
       notice: '',
       expression: [describe(tokens, scientific), note && explain(note, scientific)].filter(Boolean).join(' '),
       memory: state.memory !== null,
+      memoryValue: state.memory === null ? '' : show(state.memory, scientific),
       history: history(state),
       hasHistory: state.history.length > 0,
       angle: state.angle,

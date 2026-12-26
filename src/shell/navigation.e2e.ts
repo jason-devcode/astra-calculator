@@ -24,3 +24,13 @@ test('si la última ya no existe, abre la primera', async ({ page }) => {
   const [first] = await links(page);
   await expect.poll(() => active(page)).toBe(first);
 });
+
+test('el título de cada calculadora se lee entero en el móvil más estrecho', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/');
+  for (const id of await links(page)) {
+    await page.goto(`/#${id}`);
+    await expect.poll(() => active(page)).toBe(id);
+    expect(await page.locator('main:not([hidden]) h1').evaluate((el) => el.scrollWidth - el.clientWidth), id).toBeLessThanOrEqual(0);
+  }
+});

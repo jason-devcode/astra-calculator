@@ -2,13 +2,12 @@
 import Calculator from '@/ui/Calculator.astro';
 import Icon from '@/ui/Icon.astro';
 import Key from '@/ui/Key.astro';
-import MemoryKeys from '@/ui/MemoryKeys.astro';
 import Segmented from '@/ui/Segmented.astro';
 import { arithmeticIcons as arithmetic } from '@/ui/icons';
 import { mark, texts } from '@/ui/text';
 import { ui } from '@/ui/texts';
 import es from './i18n/es';
-import { operationIcons, signIcons, tabIcons } from './icons';
+import { operationIcons, tabIcons } from './icons';
 import manifest from './manifest';
 import { operations } from './operations';
 import './style.css';
@@ -25,8 +24,8 @@ const tabs = [
   { value: 'pad', text: t('tab.pad'), caption: t('tab.pad'), icon: tabIcons.pad }, { value: 'bits', text: t('tab.bits'), caption: t('tab.bits'), icon: tabIcons.bits },
 ];
 const signs = [
-  { value: 'signed', text: t('sign.signed'), caption: t('sign.signed'), hint: t('sign.signed.hint'), icon: signIcons.signed },
-  { value: 'unsigned', text: t('sign.unsigned'), caption: t('sign.unsigned'), hint: t('sign.unsigned.hint'), icon: signIcons.unsigned },
+  { value: 'signed', text: t('sign.signed'), hint: t('sign.signed.hint') },
+  { value: 'unsigned', text: t('sign.unsigned'), hint: t('sign.unsigned.hint') },
 ];
 const tray = [
   { name: t('tray.upper'), keys: operations.all().filter((op) => (op.place ?? 'upper') === 'upper') },
@@ -41,6 +40,7 @@ const nibbles = Array.from({ length: 16 }, (_, i) => 15 - i);
 ---
 <Calculator id={manifest.id} title={manifest.title}>
   <div slot="read" class="prog-bases" role="group" {...mark({ label: t('base.label') })}>
+    <div class="prog-sign"><Segmented label={t('sign.label')} name="sign" options={signs} /></div>
     {bases.map(([label, base, key]) => (
       <button type="button" data-do={`base:${base}`} data-pressed={`base=${base}`}>
         <span>{label}</span><span class="prog-number" data-text={key}>0</span>
@@ -51,10 +51,6 @@ const nibbles = Array.from({ length: 16 }, (_, i) => 15 - i);
   <div class="calc-controls prog-controls">
     <Segmented label={t('tab.label')} name="tab" options={tabs} />
     <Segmented label={t('width.label')} name="width" options={widths} />
-  </div>
-  <div class="calc-memory prog-memory">
-    <Segmented label={t('sign.label')} name="sign" options={signs} />
-    <MemoryKeys />
   </div>
 
   <div class="calc-pad" data-show="tab=pad">

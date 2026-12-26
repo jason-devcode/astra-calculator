@@ -1,11 +1,14 @@
 ---
 /**
- * Estructura común: barra, pantalla, zona de trabajo e historial.
- * La vista aporta `value`, `size` (l, m, s), `error`, `notice`, `expression`, `history` y `hasHistory`;
- * el cliente, las acciones `recall` y `do:clearHistory`.
+ * Estructura común: barra, pantalla, zona de trabajo y panel lateral con memoria e historial.
+ * La vista aporta `value`, `size` (de `displaySize`), `error`, `notice`, `expression`, `memory`
+ * (si hay algo guardado), `memoryValue`, `history` y `hasHistory`;
+ * el cliente, las acciones `memory`, `recall` y `do:clearHistory`.
  */
 import AppBar from './AppBar.astro';
 import Icon from './Icon.astro';
+import Key from './Key.astro';
+import { memoryIcons } from './icons';
 import { mark, textOf, type Text } from './text';
 import { ui } from './texts';
 import './calculator.css';
@@ -13,13 +16,15 @@ import './calculator.css';
 interface Props { id: string; title: Text }
 const { id, title } = Astro.props;
 const history = `${id}-history`;
+const memory = [['clear', 'MC'], ['recall', 'MR'], ['add', 'M+'], ['subtract', 'M−'], ['store', 'MS']] as const;
 ---
 <div class="calc">
   <div class="calc-read">
     <AppBar title={title}>
-      <button type="button" class="icon-button calc-history-button" popovertarget={history} {...mark({ label: ui('history.label'), title: ui('history.label') })}><Icon name="history" /></button>
+      <button type="button" class="icon-button calc-history-button" popovertarget={history} {...mark({ label: ui('panel.label'), title: ui('panel.label') })}><Icon name="history" /></button>
     </AppBar>
     <div class="calc-display">
+      <span class="calc-memory-flag" data-show="memory" {...mark({ title: ui('memory.flag') })} hidden>M</span>
       <p class="calc-expression" data-text="expression"></p>
       <p class="calc-notice" role="status" data-text="notice"></p>
       <output class="calc-value" data-text="value" data-set="size" data-show="error=false">0</output>
@@ -30,11 +35,24 @@ const history = `${id}-history`;
 
   <div class="calc-work"><slot /></div>
 
-  <aside id={history} popover class="side-sheet side-sheet-end calc-history" {...mark({ label: ui('history.label') })}>
+  <aside id={history} popover class="side-sheet side-sheet-end calc-history" {...mark({ label: ui('panel.label') })}>
+    <div class="app-bar">
+      <h2 class="flex-1 pl-2 font-medium" {...mark({ text: ui('memory.label') })}>{textOf(ui('memory.label'))}</h2>
+      <button type="button" class="icon-button calc-history-button" popovertarget={history} {...mark({ label: ui('history.close'), title: ui('history.close') })}><Icon name="close" /></button>
+    </div>
+    <div class="calc-memory">
+      <p class="text-on-variant" data-show="memory=false" {...mark({ text: ui('memory.empty') })}>{textOf(ui('memory.empty'))}</p>
+      <output data-show="memory" data-text="memoryValue" hidden></output>
+      <div role="group" {...mark({ label: ui('memory.label') })}>
+        {memory.map(([action, caption]) => (
+          <Key do={`memory:${action}`} name={ui(`memory.${action}`)} caption={caption} enabled={action === 'clear' || action === 'recall' ? 'memory' : undefined}
+            closes={action === 'recall' ? history : undefined}><Icon drawing={memoryIcons[action]} /></Key>
+        ))}
+      </div>
+    </div>
     <div class="app-bar">
       <h2 class="flex-1 pl-2 font-medium" {...mark({ text: ui('history.label') })}>{textOf(ui('history.label'))}</h2>
       <button type="button" class="icon-button" data-do="do:clearHistory" data-show="hasHistory" {...mark({ label: ui('history.clear'), title: ui('history.clear') })} hidden><Icon name="delete" /></button>
-      <button type="button" class="icon-button calc-history-button" popovertarget={history} {...mark({ label: ui('history.close'), title: ui('history.close') })}><Icon name="close" /></button>
     </div>
     <p class="px-4 text-on-variant" data-show="hasHistory=false" {...mark({ text: ui('history.empty') })}>{textOf(ui('history.empty'))}</p>
     <div class="calc-history-list" data-each="history">

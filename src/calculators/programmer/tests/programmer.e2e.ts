@@ -123,7 +123,7 @@ test('explica el error y se recupera', async ({ page }) => {
 test('el historial recupera un resultado', async ({ page, isMobile }) => {
   await page.keyboard.type('6*7=');
   await page.keyboard.press('Escape');
-  if (isMobile) await page.getByRole('button', { name: 'Historial' }).click();
+  if (isMobile) await page.getByRole('button', { name: 'Historial y memoria' }).click();
   await page.getByRole('button', { name: '6 × 7 = 42' }).click();
   await expect(value(page)).toHaveText('42');
   if (isMobile) await expect(page.locator('#programmer-history')).toBeHidden();
@@ -170,11 +170,11 @@ test('todo botón con icono tiene tooltip, y cambia con el idioma', async ({ pag
     all.map((el) => ({ name: el.getAttribute('aria-label'), tooltip: el.getAttribute('title') })));
   const spanish = await tooltips();
   expect(spanish.filter(({ tooltip }) => !tooltip)).toEqual([]);
-  expect(spanish.map(({ tooltip }) => tooltip)).toEqual(expect.arrayContaining(['Historial', 'Borrar historial', 'Cerrar', 'Y lógico', 'Usar memoria']));
+  expect(spanish.map(({ tooltip }) => tooltip)).toEqual(expect.arrayContaining(['Historial y memoria', 'Borrar historial', 'Cerrar', 'Y lógico', 'Usar memoria']));
   await page.getByRole('button', { name: /^Idioma:/ }).click();
   await expect(page.getByRole('heading', { name: 'Programmer' })).toBeVisible();
   const english = await tooltips();
-  expect(english.map(({ tooltip }) => tooltip)).toEqual(expect.arrayContaining(['History', 'Clear history', 'Close', 'Logical AND', 'Recall memory']));
+  expect(english.map(({ tooltip }) => tooltip)).toEqual(expect.arrayContaining(['History and memory', 'Clear history', 'Close', 'Logical AND', 'Recall memory']));
   expect(english.filter(({ tooltip }, i) => tooltip === spanish[i]!.tooltip && tooltip !== 'Bits')).toEqual([]);
 });
 
@@ -184,6 +184,44 @@ test('cambiar de idioma conserva la cuenta en curso', async ({ page }) => {
   await expect(page.locator('[data-calculator=programmer] .calc-expression')).toHaveText('1,000 +');
   await page.keyboard.press('Enter');
   await expect(value(page)).toHaveText('1,234');
+});
+
+test('la memoria está en el panel lateral y la pantalla avisa si guarda algo', async ({ page, isMobile }) => {
+  const root = page.locator('[data-calculator=programmer]');
+  const panel = async () => isMobile && page.getByRole('button', { name: 'Historial y memoria' }).click();
+  const flag = root.locator('.calc-memory-flag');
+  await expect(flag).toBeHidden();
+  await page.keyboard.type('1234');
+  await panel();
+  await expect(root.getByText('Nada guardado')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Usar memoria' })).toBeDisabled();
+  for (const [name, text] of [['Guardar en memoria', 'MS'], ['Sumar a la memoria', 'M+'], ['Restar de la memoria', 'M−']] as const) {
+    await expect(page.getByRole('button', { name })).toHaveText(text);
+  }
+  await page.getByRole('button', { name: 'Guardar en memoria' }).click();
+  await expect(root.locator('.calc-memory output')).toHaveText('1.234');
+  if (isMobile) await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await expect(flag).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(value(page)).toHaveText('0');
+  await panel();
+  await page.getByRole('button', { name: 'Usar memoria' }).click();
+  await expect(value(page)).toHaveText('1.234'); // y en móvil, el panel se cierra para verlo
+  if (isMobile) await expect(root.locator('.calc-history')).toBeHidden();
+});
+
+test('la pantalla de los números es grande y ninguno se corta', async ({ page }) => {
+  for (const [width, height, minimum] of [[320, 568, 44], [412, 915, 60], [740, 360, 50], [1280, 800, 68]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.keyboard.press('Escape');
+    await page.keyboard.type('42');
+    expect(await value(page).evaluate((el) => parseFloat(getComputedStyle(el).fontSize)), `${width}×${height}`).toBeGreaterThanOrEqual(minimum);
+    for (const digit of '12345678901234') {
+      await page.keyboard.press(digit);
+      expect(await value(page).evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight + 1 && el.getClientRects().length === 1
+        && (() => { const r = document.createRange(); r.selectNodeContents(el); return r.getClientRects().length; })() === 1), `${width}×${height}`).toBe(true);
+    }
+  }
 });
 
 test('copia el valor y pega números', async ({ page }) => {
@@ -198,11 +236,15 @@ test('copia el valor y pega números', async ({ page }) => {
   expect(result).toBe('1234');
 });
 
-test('la memoria usa iconos con nombre accesible', async ({ page }) => {
-  const buttons = await page.locator('[data-calculator=programmer] [data-do^="memory:"]').evaluateAll((all) =>
-    all.map((el) => ({ text: el.textContent!.trim(), name: el.getAttribute('aria-label'), hint: el.getAttribute('title'), drawing: el.querySelector('path')?.getAttribute('d') })));
-  expect(buttons.filter((b) => b.text || !b.name || !b.hint || !b.drawing)).toEqual([]);
-  expect(new Set(buttons.map((b) => b.drawing)).size).toBe(buttons.length); // ninguno repetido
+test('el selector de signo no tapa el número más largo', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.keyboard.type('0-1=');
+  const gap = await page.evaluate(() => {
+    const range = document.createRange();
+    range.selectNodeContents(document.querySelector('[data-calculator=programmer] [data-text=hex]')!);
+    return document.querySelector('.prog-sign')!.getBoundingClientRect().left - range.getBoundingClientRect().right;
+  });
+  expect(gap).toBeGreaterThanOrEqual(4);
 });
 
 test('el modo muestra un icono grande con su nombre debajo', async ({ page }) => {

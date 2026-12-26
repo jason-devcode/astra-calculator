@@ -111,6 +111,7 @@
 
   .app-bar { @apply flex h-12 shrink-0 items-center pl-2; }
   .app-bar h1 { @apply min-w-0 flex-1 truncate pl-2 text-lg font-medium; }
+  @media (max-width: 345px) { .app-bar h1 { @apply text-base; } }
 
   /* Hoja lateral: emergente en móvil, columna fija si el padre lo decide. */
   .side-sheet {
