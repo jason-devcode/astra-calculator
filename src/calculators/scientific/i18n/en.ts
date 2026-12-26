@@ -45,8 +45,6 @@ export default {
   'op.factorial': 'Factorial of n',
   'op.exp10': 'Power of 10',
   'op.exp': 'Power of e',
-  'error.overflow': 'The result is too large',
-  'error.domain': 'The result is undefined',
   'error.factorial': 'Factorial takes integers from 0 to 3248',
   'error.tooLarge': 'The angle is too large',
 } satisfies Record<keyof typeof es, string>;

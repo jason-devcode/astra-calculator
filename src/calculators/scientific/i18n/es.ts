@@ -43,8 +43,6 @@ export default {
   'op.factorial': 'Factorial',
   'op.exp10': 'Potencia de 10',
   'op.exp': 'Potencia de e',
-  'error.overflow': 'El resultado es demasiado grande',
-  'error.domain': 'El resultado no está definido',
   'error.factorial': 'El factorial admite enteros de 0 a 3248',
   'error.tooLarge': 'El ángulo es demasiado grande',
 };

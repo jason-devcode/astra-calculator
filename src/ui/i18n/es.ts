@@ -39,4 +39,6 @@ export default {
   'history.empty': 'Aquí aparecerán tus cálculos.',
   'error.divideByZero': 'No se puede dividir por cero',
   'error.tooLong': 'La expresión es demasiado larga',
+  'error.overflow': 'El resultado es demasiado grande',
+  'error.domain': 'El resultado no está definido',
 };

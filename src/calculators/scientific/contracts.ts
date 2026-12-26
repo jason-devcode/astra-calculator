@@ -3,7 +3,7 @@ import type { Decimal, DecimalError } from '@/core/decimal';
 export type Angle = 'deg' | 'rad' | 'grad';
 
 /** Códigos de `CalcError`; el texto es `error.<código>` en `i18n/`. */
-export type ErrorCode = DecimalError | 'domain' | 'factorial' | 'tooLarge' | 'tooLong';
+export type ErrorCode = DecimalError | 'factorial' | 'tooLarge' | 'tooLong';
 
 interface OperationInfo {
   readonly id: string;

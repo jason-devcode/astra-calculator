@@ -41,4 +41,6 @@ export default {
   'history.empty': 'Your calculations will appear here.',
   'error.divideByZero': 'Cannot divide by zero',
   'error.tooLong': 'The expression is too long',
+  'error.overflow': 'The result is too large',
+  'error.domain': 'The result is undefined',
 } satisfies Record<keyof typeof es, string>;

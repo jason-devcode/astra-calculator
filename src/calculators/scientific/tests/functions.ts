@@ -1,4 +1,4 @@
-import { decimal, type Decimal } from '@/core/decimal';
+import { decimal, sqrt, type Decimal } from '@/core/decimal';
 import type { Angle } from '../contracts';
 import * as math from '../math';
 
@@ -9,6 +9,6 @@ export const functions: Record<string, (args: Decimal[], angle: Angle) => Decima
   sinh: ([x]) => math.sinh(x!), cosh: ([x]) => math.cosh(x!), tanh: ([x]) => math.tanh(x!),
   asinh: ([x]) => math.asinh(x!), acosh: ([x]) => math.acosh(x!), atanh: ([x]) => math.atanh(x!),
   exp: ([x]) => math.exp(x!), ln: ([x]) => math.ln(x!), log: ([x]) => math.log10(x!),
-  sqrt: ([x]) => math.sqrt(x!), cbrt: ([x]) => math.root(x!, decimal('3')),
+  sqrt: ([x]) => sqrt(x!), cbrt: ([x]) => math.root(x!, decimal('3')),
   pow: ([x, y]) => math.pow(x!, y!), root: ([x, y]) => math.root(x!, y!),
 };

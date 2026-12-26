@@ -3,7 +3,7 @@
  * `n` representa n / SCALE. Las 90 cifras dan margen de sobra para los redondeos intermedios.
  */
 import {
-  compare, decimal, exact, exponentOf, isInteger, magnitude, MAX_EXPONENT, negate, normal, ONE, pow10, round, settle, trunc, ZERO,
+  compare, decimal, exact, exponentOf, integerRoot, isInteger, magnitude, MAX_EXPONENT, negate, normal, ONE, pow10, round, settle, trunc, ZERO,
   type Decimal,
 } from '@/core/decimal';
 import { CalcError } from '@/core/flow';
@@ -32,6 +32,8 @@ const by = (a: Decimal, b: Decimal): Decimal => round(exact.mul(a, b), WORKING);
 const over = (a: Decimal, b: Decimal): Decimal => round(exact.div(a, b, WORKING), WORKING);
 const HALF = decimal('0.5');
 
+const rootOf = (x: Decimal): Decimal => exact.sqrt(x, WORKING);
+
 /** Suma una serie mientras los términos aporten algo. */
 function series(first: bigint, next: (term: bigint, k: number) => bigint, value = (term: bigint, _k: number) => term): bigint {
   let sum = 0n;
@@ -57,29 +59,12 @@ function piFixed(places: number): bigint {
 const PI = (): Decimal => fromFixed(piFixed(PLACES));
 export const pi = (): Decimal => settle(PI());
 
-function squareRoot(n: bigint): bigint {
-  if (n < 2n) return n;
-  let x = 1n << BigInt(Math.ceil(n.toString(2).length / 2));
-  for (;;) {
-    const next = (x + n / x) >> 1n;
-    if (next >= x) return x;
-    x = next;
-  }
-}
-
-function rootOf(x: Decimal): Decimal {
-  if (x.m < 0n) fail('domain');
-  const shift = 2 * WORKING + (x.e % 2 === 0 ? 0 : 1);
-  return round(normal(squareRoot(x.m * pow10(shift)), (x.e - shift) / 2), WORKING);
-}
-export const sqrt = (x: Decimal): Decimal => settle(rootOf(x));
-
 // ── Exponencial y logaritmo ──
 
 /** ln y para y ≈ 1..10: acerca y a 1 con raíces y suma la serie de atanh. */
 function lnFixed(y: bigint): bigint {
   const roots = 5;
-  for (let i = 0; i < roots; i++) y = squareRoot(y * SCALE);
+  for (let i = 0; i < roots; i++) y = integerRoot(y * SCALE);
   const z = ((y - SCALE) * SCALE) / (y + SCALE);
   const z2 = times(z, z);
   return series(z, (t) => times(t, z2), (t, k) => t / BigInt(2 * k + 1)) << BigInt(roots + 1);

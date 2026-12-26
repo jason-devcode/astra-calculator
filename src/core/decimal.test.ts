@@ -1,6 +1,6 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { add, compare, decimal, div, formatDecimal, localize, mod, mul, sub, trunc, type Decimal } from './decimal';
+import { add, compare, decimal, div, formatDecimal, localize, mod, mul, sqrt, sub, trunc, type Decimal } from './decimal';
 
 const plain = (x: Decimal) => formatDecimal(x);
 
@@ -38,6 +38,13 @@ describe('aritmética decimal exacta', () => {
     expect(() => mod(decimal('1'), decimal('0'))).toThrow('divideByZero');
     expect(() => mul(decimal('1e9999'), decimal('10'))).toThrow('overflow');
     expect(plain(div(decimal('1e-9999'), decimal('10')))).toBe('0');
+  });
+  it('la raíz es exacta cuando existe y correcta hasta la última cifra', () => {
+    expect(plain(sqrt(decimal('0.0625')))).toBe('0.25');
+    expect(plain(sqrt(decimal('1e-30')))).toBe('0.000000000000001');
+    expect(plain(mul(sqrt(decimal('7')), sqrt(decimal('7'))))).toBe('7');
+    expect(plain(sqrt(decimal('2')))).toBe('1.4142135623730950488');
+    expect(() => sqrt(decimal('-1'))).toThrow('domain');
   });
   it('sumar algo despreciable no se cuelga', () => expect(plain(add(decimal('1e9000'), decimal('1e-9000')))).toBe('1e+9000'));
 });

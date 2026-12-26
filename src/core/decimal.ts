@@ -12,7 +12,7 @@ export const PRECISION = 40;
 export const DISPLAY_DIGITS = 20;
 export const MAX_EXPONENT = 9999;
 
-export type DecimalError = 'divideByZero' | 'overflow';
+export type DecimalError = 'divideByZero' | 'domain' | 'overflow';
 
 export const ZERO: Decimal = { m: 0n, e: 0 };
 export const ONE: Decimal = { m: 1n, e: 0 };
@@ -54,6 +54,17 @@ export function decimal(text: string): Decimal {
   return normal(BigInt(whole + fraction), Number(exponent) - fraction.length);
 }
 
+/** Parte entera de la raíz cuadrada, por el método de Newton. */
+export function integerRoot(n: bigint): bigint {
+  if (n < 2n) return n;
+  let x = 1n << BigInt(Math.ceil(n.toString(2).length / 2));
+  for (;;) {
+    const next = (x + n / x) >> 1n;
+    if (next >= x) return x;
+    x = next;
+  }
+}
+
 // Versiones sin redondear, para cálculos intermedios.
 export const exact = {
   add(a: Decimal, b: Decimal): Decimal {
@@ -66,6 +77,12 @@ export const exact = {
     if (b.m === 0n) throw new CalcError<DecimalError>('divideByZero');
     const shift = Math.max(0, digits + length(b.m) - length(a.m) + 1);
     return normal((a.m * pow10(shift)) / b.m, a.e - b.e - shift);
+  },
+  /** Con `digits` cifras correctas. */
+  sqrt(x: Decimal, digits: number): Decimal {
+    if (x.m < 0n) throw new CalcError<DecimalError>('domain');
+    const shift = 2 * digits + (x.e % 2 === 0 ? 0 : 1);
+    return round(normal(integerRoot(x.m * pow10(shift)), (x.e - shift) / 2), digits);
   },
 };
 
@@ -85,6 +102,8 @@ export function add(a: Decimal, b: Decimal): Decimal {
 export const sub = (a: Decimal, b: Decimal): Decimal => add(a, negate(b));
 export const mul = (a: Decimal, b: Decimal): Decimal => settle(exact.mul(a, b));
 export const div = (a: Decimal, b: Decimal): Decimal => settle(exact.div(a, b, PRECISION + 10));
+
+export const sqrt = (x: Decimal): Decimal => settle(exact.sqrt(x, PRECISION * 2));
 
 export const isInteger = (x: Decimal): boolean => x.e >= 0;
 export const trunc = (x: Decimal): Decimal => (x.e >= 0 ? x : normal(x.m / pow10(-x.e), 0));
