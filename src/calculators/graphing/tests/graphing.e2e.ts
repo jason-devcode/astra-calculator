@@ -172,14 +172,41 @@ test('la fórmula se compone mientras se escribe y sustituye al texto al salir',
   await page.keyboard.type('sqrt(x');
   await expect(math.locator('.math-fraction .math-root')).toBeVisible();
   await expect(math.locator('.math-hole')).toHaveCount(0);
-  // Escribiendo, el texto queda debajo de la fórmula; al salir, en su lugar.
-  const [over, under] = [(await math.boundingBox())!, (await field(page, 0).boundingBox())!];
-  expect(over.y + over.height).toBeLessThanOrEqual(under.y + 1);
-  await field(page, 0).blur();
+  // Se escribe en la propia fórmula: no hay otra línea con el texto.
   await expect(field(page, 0)).toHaveCSS('opacity', '0');
-  await math.click(); // tocar la fórmula vuelve al texto
+  await expect(field(page, 0)).toHaveValue('(x+1)/(sqrt(x))');
+  expect((await row(page, 0).boundingBox())!.height).toBeLessThan((await math.boundingBox())!.height + 12);
+  await field(page, 0).blur();
+  await math.click();
   await expect(field(page, 0)).toBeFocused();
-  await expect(field(page, 0)).toHaveValue('(x+1)/sqrt(x');
+});
+
+test('lo que no se entiende se ve y se corrige como texto', async ({ page }) => {
+  await field(page, 0).fill('x+)');
+  await expect(field(page, 0)).toHaveCSS('opacity', '1');
+  await field(page, 0).press('Backspace');
+  await page.keyboard.type('2');
+  await expect(field(page, 0)).toHaveValue('x+2');
+  await expect(field(page, 0)).toHaveCSS('opacity', '0');
+});
+
+test('se selecciona arrastrando o con el teclado, sin partir una fracción', async ({ page }) => {
+  const math = row(page, 0).locator('.graph-math');
+  await field(page, 0).fill('7+(x+1)/(2)');
+  const box = async (text: string) => (await math.locator('.math-text', { hasText: new RegExp(`^${text}$`) }).first().boundingBox())!;
+  const [one, seven] = [await box('1'), await box('7')];
+  await page.mouse.move(one.x + one.width - 1, one.y + one.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(seven.x + seven.width - 1, seven.y + seven.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await expect(math.locator('.math-selected .math-fraction, .math-selected.math-fraction')).toHaveCount(1);
+  await expect(math.locator('.math-caret')).toHaveCount(0);
+  await page.keyboard.type('x');
+  await expect(field(page, 0)).toHaveValue('7x');
+  await page.keyboard.press('Shift+ArrowLeft');
+  await page.keyboard.press('Shift+ArrowLeft');
+  await page.keyboard.type('/2'); // lo seleccionado pasa a ser el numerador
+  await expect(field(page, 0)).toHaveValue('(7x)/(2)');
 });
 
 test('se toca una parte de la fórmula para editarla ahí', async ({ page }) => {

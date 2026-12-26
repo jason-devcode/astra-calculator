@@ -34,18 +34,13 @@
 [data-color='5'] { --curve: var(--curve-5); }
 .graph-line { display: flex; align-items: center; }
 .graph-swatch { display: grid; flex-shrink: 0; width: 44px; height: 48px; place-items: center; border-radius: var(--corner); }
-.graph-swatch[hidden] ~ .graph-field { margin-left: 44px; }
-.graph-swatch span { width: 20px; height: 20px; border: 2px solid var(--curve); border-radius: var(--corner); }
-.graph-swatch[aria-pressed='true'] span { background: var(--curve); }
-.graph-name-of { flex-shrink: 0; color: var(--on-variant); white-space: nowrap; }
-.graph-name-of:not(:empty) { padding-right: 6px; }
-/* 16 px: con menos, algunos móviles amplían la página al enfocar. */
-.graph-field { flex: 1; min-width: 0; display: grid; margin-block: 4px; border-radius: var(--corner); background: var(--digit); }
-.graph-field > * { grid-column: 1; min-width: 0; }
-/* Sin escribir se ve la fórmula, en el sitio del texto. Al escribir pasa encima y se va componiendo. */
-.graph-math { grid-row: 1; display: flex; align-items: center; min-height: 40px; padding: 4px 8px; position: relative; overflow: auto hidden; scrollbar-width: none; cursor: text; white-space: nowrap; font: 20px/1.2 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', 'Noto Serif', serif; }
+.graph-swatch[hidden] ~ .graph-field { position: relative; flex: 1; min-width: 0; margin-block: 4px; border-radius: var(--corner); background: var(--digit); }
+.graph-field:focus-within { outline: 2px solid var(--primary); outline-offset: -2px; }
+/* Se edita sobre la fórmula. El campo sigue debajo, invisible, con el texto, el foco y el portapapeles. */
+.graph-math { position: relative; display: flex; align-items: center; min-height: 44px; padding: 4px 8px; overflow: auto hidden; scrollbar-width: none; cursor: text; touch-action: pan-y; white-space: nowrap; font: 21px/1.2 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', 'Noto Serif', serif; user-select: none; }
 .graph-math:empty { display: none; }
-.graph-math:not(:empty) + .graph-text:not(:focus) { opacity: 0; pointer-events: none; }
+.graph-math:not(:empty) + .graph-text { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.math-selected { background: var(--container-high); }
 .math-caret { position: absolute; width: 2px; margin-left: -1px; background: var(--primary); }
 .graph-math:not(:empty) + .graph-text:focus { grid-row: 2; }
 .math-row { display: inline-flex; align-items: center; }
@@ -63,7 +58,8 @@
 .math-cube-root::after { content: '3'; order: -1; align-self: flex-start; margin-right: -0.45em; font-size: 0.55em; }
 .math-upright { font-style: normal; padding-left: 0.12em; }
 .math-hole { width: 0.7em; height: 0.9em; margin: 0 1px; border: 1px dashed var(--on-variant); }
-.graph-text { grid-row: 1; width: 100%; height: 40px; padding: 0 8px; border-radius: var(--corner); background: transparent; font-size: 17px; user-select: text; }
+.graph-text { display: block; width: 100%; height: 44px; padding: 0 8px; border-radius: var(--corner); background: transparent; font-size: 17px; user-select: text; }
+.graph-text:focus { outline: none; }
 .graph-text::placeholder { color: var(--on-variant); opacity: 1; font-style: italic; }
 .graph-result { flex-shrink: 0; padding-left: 8px; font-variant-numeric: tabular-nums; }
 .graph-slider { display: block; width: calc(100% - 32px); height: 36px; margin: 0 16px; accent-color: var(--primary); }

@@ -3,15 +3,18 @@ import { persist, restore } from '@/core/persist';
 import { createStore } from '@/core/store';
 import { bindActions, bindView, isEditing } from '@/ui/hyper';
 import { codecs } from './codecs';
-import { erase, step, type, type Edit } from './edit';
+import { erase, nearestStop, nextStop, step, type, wholeParts, type Edit } from './edit';
 import { blankRow, initialState, reduce, type Action, type State } from './engine';
 import { bindGestures } from './gestures';
 import { caretAt, draw, indexAt } from './math';
 import { createPainter } from './painter';
 import type { Special } from './special';
-import { typeset } from './typeset';
+import { typeset, type Box } from './typeset';
 import { decimalsOf, describeSpecial, itemsOf, nearest, present, sliderRange, tracePoint, withPoint, withValue } from './view-model';
 import { initialWindow, pan, toPixel, toWorld, zoom, type Point } from './window';
+
+/** Teclas físicas que abren una estructura, igual que las del panel. */
+const STRUCTURES: Readonly<Record<string, string>> = { '(': '(_)', '/': '/(_)', '^': '^(_)', '|': '|_|', ')': ')' };
 
 /** A cuántos píxeles se considera que se señala algo. */
 const REACH = 24;
@@ -24,6 +27,10 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
   const fields = [...root.querySelectorAll<HTMLInputElement>('.graph-text')];
   const maths = [...root.querySelectorAll<HTMLElement>('.graph-math')];
   const composed: string[] = [];
+  /** La fórmula de cada fila; null si está vacía o no se entiende, y entonces se ve el texto. */
+  const boxes: (Box | null)[] = [];
+  /** Extremo fijo de la selección mientras se amplía. */
+  let anchor = 0;
   const sliders = [...root.querySelectorAll<HTMLInputElement>('.graph-slider')];
   const send = store.dispatch;
   const size = () => ({ width: host.clientWidth, height: host.clientHeight });
@@ -58,7 +65,7 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
       const text = slot?.text ?? '';
       if (composed[i] === text) return;
       composed[i] = text;
-      const formula = typeset(text);
+      const formula = (boxes[i] = typeset(text));
       maths[i]!.replaceChildren(...(formula ? [draw(formula)] : []));
     });
     if (!store.state.slots[active]) active = store.state.slots.findIndex(Boolean);
@@ -75,14 +82,22 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
     });
   }
 
-  /** Repite dentro de la fórmula el cursor del campo que se está editando. */
+  /** Pinta en la fórmula el cursor o la selección del campo que se está editando. */
   function showCaret(): void {
     maths.forEach((math, i) => {
       math.querySelector('.math-caret')?.remove();
+      for (const part of math.querySelectorAll('.math-selected')) part.classList.remove('math-selected');
       const field = fields[i]!;
-      const formula = math.firstElementChild as HTMLElement | null;
-      if (!formula || field !== document.activeElement || field.selectionStart !== field.selectionEnd) return;
-      const at = caretAt(math, field.selectionStart!);
+      if (!math.firstElementChild || field !== document.activeElement) return;
+      const [start, end] = [field.selectionStart!, field.selectionEnd!];
+      if (start !== end) {
+        for (const part of math.querySelectorAll<HTMLElement>('[data-from]')) {
+          const [from, to] = [Number(part.dataset['from']), Number(part.dataset['to'])];
+          if (from >= start && to <= end && !part.parentElement!.closest('.math-selected')) part.classList.add('math-selected');
+        }
+        return;
+      }
+      const at = caretAt(math, start);
       if (!at) return;
       const caret = document.createElement('i');
       caret.className = 'math-caret';
@@ -91,6 +106,13 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
       math.append(caret);
       if (at.x > left + width - 8 || at.x < left + 8) math.scrollLeft += at.x - left - width / 2;
     });
+  }
+
+  /** Lleva la selección de la fila hasta `focus`, sin partir ninguna estructura. */
+  function extend(index: number, focus: number): void {
+    const [start, end] = wholeParts(boxes[index]!, anchor, focus);
+    fields[index]!.setSelectionRange(start, end, focus < anchor ? 'backward' : 'forward');
+    showCaret();
   }
 
   function select(index: number | null, next: typeof reading = null): void {
@@ -148,13 +170,12 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
   }
 
   /** Aplica una tecla del panel al campo que se edita. */
-  function change(apply: (edit: Edit) => Edit): void {
+  function change(apply: (edit: Edit, box: Box | null) => Edit): void {
     const field = fields[active]!;
     if (field !== document.activeElement) field.focus();
-    const { text, start, end } = apply({ text: field.value, start: field.selectionStart!, end: field.selectionEnd! });
+    const { text, start, end } = apply({ text: field.value, start: field.selectionStart!, end: field.selectionEnd! }, boxes[active] ?? null);
     if (text !== field.value) send({ type: 'edit', index: active, text });
     field.setSelectionRange(start, end);
-    field.scrollLeft = field.selectionStart === text.length ? field.scrollWidth : field.scrollLeft;
     showCaret();
   }
 
@@ -195,14 +216,14 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
       showRows(false);
     },
     type(key) {
-      change((edit) => type(edit, upper ? key.toUpperCase() : key));
+      change((edit, box) => type(edit, upper ? key.toUpperCase() : key, box));
       upper = false;
       render();
     },
     press(key) {
       if (key === 'enter') return addRow();
       if (key === 'shift') upper = !upper;
-      else change((edit) => (key === 'erase' ? erase(edit) : step(edit, key === 'left' ? -1 : 1)));
+      else change((edit, box) => (key === 'erase' ? erase(edit, box) : step(edit, key === 'left' ? -1 : 1, box)));
       render();
     },
     zoom: (direction) => scale(direction === 'in' ? 1.5 : 1 / 1.5),
@@ -224,22 +245,48 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
     all = false;
     select(index); // como en GeoGebra: al entrar en una fila se marcan sus puntos
   }, listeners);
-  root.addEventListener('click', (event) => {
-    const math = (event.target as Element).closest<HTMLElement>('.graph-math');
-    const formula = math?.firstElementChild as HTMLElement | undefined;
-    if (!math || !formula) return;
-    const index = indexAt(formula, event.clientX, event.clientY);
-    const field = fields[maths.indexOf(math)]!;
-    field.focus();
-    field.setSelectionRange(index, index);
-    showCaret();
-  }, listeners);
-  root.addEventListener('mousedown', (event) => {
-    if ((event.target as Element).closest('.graph-math')) event.preventDefault(); // no quita el foco al campo
-  }, listeners);
+  // Tocar la fórmula pone el cursor; arrastrar selecciona.
+  for (const [i, math] of maths.entries()) {
+    const indexOf = (event: PointerEvent): number =>
+      nearestStop(fields[i]!.value, boxes[i]!, indexAt(math.firstElementChild as HTMLElement, event.clientX, event.clientY));
+    let dragging = false;
+    math.addEventListener('mousedown', (event) => event.preventDefault(), listeners); // el foco es del campo
+    math.addEventListener('pointerdown', (event) => {
+      if (!boxes[i] || event.button !== 0) return;
+      anchor = indexOf(event);
+      fields[i]!.focus();
+      math.setPointerCapture(event.pointerId);
+      dragging = true;
+      extend(i, anchor);
+    }, listeners);
+    math.addEventListener('pointermove', (event) => {
+      if (dragging) extend(i, indexOf(event));
+    }, listeners);
+    for (const type of ['pointerup', 'pointercancel'] as const) math.addEventListener(type, () => (dragging = false), listeners);
+  }
   // No todos los navegadores avisan con `selectionchange` dentro de un campo.
   document.addEventListener('selectionchange', showCaret, listeners);
   for (const type of ['keyup', 'input', 'focusin', 'focusout']) root.addEventListener(type, () => queueMicrotask(showCaret), listeners);
+  // El teclado físico edita con las mismas reglas que el panel.
+  root.addEventListener('keydown', (event) => {
+    const { key } = event;
+    const index = fields.indexOf(event.target as HTMLInputElement);
+    const box = boxes[index] ?? null;
+    if (index < 0 || (event.ctrlKey && !event.altKey) || event.metaKey) return;
+    if (!box && fields[index]!.value.trim()) return; // sin fórmula se edita el texto, como en cualquier campo
+    const by = key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : 0;
+    if (by && event.shiftKey) {
+      const { selectionStart, selectionEnd, selectionDirection, value } = fields[index]!;
+      const focus = selectionDirection === 'backward' ? selectionStart! : selectionEnd!;
+      if (selectionStart === selectionEnd) anchor = focus;
+      extend(index, nextStop(value, box, focus, by));
+    } else if (by) change((edit) => step(edit, by, box));
+    else if (key === 'Backspace') change((edit) => erase(edit, box));
+    else if (key === 'Delete') change((edit) => (edit.start === edit.end ? erase(step(edit, 1, box), box) : erase(edit, box)));
+    else if (STRUCTURES[key]) change((edit) => type(edit, STRUCTURES[key]!, box));
+    else return;
+    event.preventDefault();
+  }, listeners);
   root.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && fields.includes(event.target as HTMLInputElement)) addRow();
   }, listeners);

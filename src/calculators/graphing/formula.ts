@@ -74,7 +74,7 @@ export type Node = Span & (
   | { readonly type: 'number' | 'name'; readonly text: string }
   /** Lo que falta por escribir. Solo aparece al componer. */
   | { readonly type: 'hole' }
-  | { readonly type: 'negative' | 'root'; readonly a: Node }
+  | { readonly type: 'negative' | 'positive' | 'root'; readonly a: Node }
   | { readonly type: 'bars' | 'group'; readonly a: Node; readonly closed: boolean }
   /** `sign` es dónde está el signo; null en un producto sin él. */
   | { readonly type: '+' | '-' | '*' | '/' | '^'; readonly a: Node; readonly b: Node; readonly sign: Span | null }
@@ -131,7 +131,7 @@ export function parse(source: string, lookup: Lookup = () => undefined, lenient 
     if (!is('+', '-')) return power();
     const { text, from } = tokens[position++]!;
     const a = signed();
-    return text === '-' ? { type: 'negative', a, from, to: a.to } : a;
+    return { type: text === '-' ? 'negative' : 'positive', a, from, to: a.to };
   }
 
   function power(): Node {
@@ -163,7 +163,7 @@ export function parse(source: string, lookup: Lookup = () => undefined, lenient 
 
   function element(): Node {
     const token = peek();
-    if (is(')') || (inBars && is('|'))) return missing(token);
+    if (is(')') || (inBars && is('|')) || (lenient && is('+', '-', '*', '/', '^', '²', '³'))) return missing(token);
     if (token.type !== 'end') position++;
     const { type, text, from, to } = token;
     if (type === 'number') return tokens[position - 2]?.type === 'number' ? fail(token) : { type, text, from, to }; // «1.2.3» no es 1,2 × 0,3
@@ -234,7 +234,7 @@ export function compile(source: string, lookup: Lookup = () => undefined): Compi
         return n === 1 ? (x, y) => f(a(x, y)) : (x, y) => f(a(x, y)) ** n;
       }
       case 'hole': throw new FormulaError('incomplete');
-      case 'group': return build(node.a);
+      case 'group': case 'positive': return build(node.a);
       case 'negative': case 'root': case 'bars': {
         const a = build(node.a);
         if (node.type === 'negative') return (x, y) => -a(x, y);

@@ -33,6 +33,7 @@ function composer(offset: number): (node: Node) => Box {
       case 'group': return between('(', ')', node, node);
       case 'bars': return between('|', '|', node, node);
       case 'root': return box('root', node, bare(node.a));
+      case 'positive': return box('row', node, text('+', node.from, node.from + 1), compose(node.a));
       case 'negative': return box('row', node, text('−', node.from, node.from + 1), compose(node.a));
       case '/': return box('fraction', node, bare(node.a), bare(node.b));
       case '^': return box('power', node, compose(node.a), bare(node.b));
