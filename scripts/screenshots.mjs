@@ -33,6 +33,17 @@ const phone = { width: 390, height: 820 };
 const desktop = { width: 1100, height: 720, scale: 1.5 };
 const browser = await chromium.launch({ channel: 'chrome' });
 try {
+  {
+    // Portada: máscaras y desplazamientos en hexadecimal, con su historial.
+    const { type, press, shot } = await open(browser, 'programmer', { ...desktop, height: 780 });
+    await press('base:16');
+    await type('1<1F=');
+    await type('CAFEBABE^FFFFFFFF=');
+    await type('DEADBEEF>10=');
+    await type('(FF12345A&FFFF)|C0000000=');
+    await type('DEADBEEF&FF00FF00');
+    await shot('programmer-desktop');
+  }
   for (const theme of ['dark', 'light']) {
     const { type, shot } = await open(browser, 'scientific', { ...desktop, theme });
     await type('0.1+0.2=');

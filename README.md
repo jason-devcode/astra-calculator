@@ -4,7 +4,7 @@
 
 # Astra Calculator
 
-**A modular, high-precision calculator for desktop, built with Tauri, Astro and vanilla TypeScript.**
+**A programmer and scientific calculator for desktop and Android, built with Tauri, Astro and vanilla TypeScript.**
 
 [![Tests](https://github.com/jason-devcode/astra-calculator/actions/workflows/tests.yml/badge.svg)](https://github.com/jason-devcode/astra-calculator/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-31447e.svg)](LICENSE)
@@ -13,7 +13,7 @@
 ![TypeScript 6](https://img.shields.io/badge/TypeScript-6-31447e?logo=typescript&logoColor=white)
 ![Tailwind CSS 4](https://img.shields.io/badge/Tailwind_CSS-4-31447e?logo=tailwindcss&logoColor=white)
 
-<img src="docs/screenshots/scientific-desktop-dark.png" width="840" alt="Scientific calculator with its history and memory panel, dark theme">
+<img src="docs/screenshots/programmer-desktop.png" width="840" alt="Programmer calculator masking a hexadecimal number, with its value in four bases, logic gates, history and memory">
 
 </div>
 
@@ -29,8 +29,8 @@ Several calculators share one small core, like planets around the same star. Eac
 
 ## Highlights
 
-- **Exact decimals.** `0.1 + 0.2` is `0.3`. The scientific calculator works with 40 significant digits and shows 20.
 - **True integer registers.** The programmer calculator behaves like 8, 16, 32 and 64-bit hardware, signed or unsigned.
+- **Exact decimals.** `0.1 + 0.2` is `0.3`. The scientific calculator works with 40 significant digits and shows 20.
 - **Edit anywhere.** Click between two digits, or use the arrow keys, to insert or delete right there. Results can be corrected too.
 - **Remembers your work.** History, memory and preferences are still there when you reopen the app.
 - **Fits your system.** Light, dark or automatic theme; English, Spanish or automatic language.
@@ -38,21 +38,6 @@ Several calculators share one small core, like planets around the same star. Eac
 - **Responsive.** Designed mobile first, from 320 px wide phones to desktop windows.
 
 ## Tour
-
-### Scientific
-
-<table>
-<tr>
-<td width="50%" align="center"><img src="docs/screenshots/demo.gif" width="300" alt="Animation: calculating 1250 times the sine of 30 degrees, then correcting a digit in the result with the cursor"></td>
-<td width="50%" align="center"><img src="docs/screenshots/scientific-variants.png" width="300" alt="Scientific calculator showing inverse hyperbolic functions, light theme"></td>
-</tr>
-<tr>
-<td align="center">Calculate, then fix a digit in place with the cursor</td>
-<td align="center"><b>2nd</b> and <b>Hyp</b> switch the keys to their variants</td>
-</tr>
-</table>
-
-Trigonometry in degrees, radians and gradians, hyperbolic functions, logarithms, powers, roots, factorials and scientific notation. Expressions read as you would write them: `5 + sin(30°)`. Exact cases are exact: the sine of 180° is 0, and the tangent of 90° is reported as undefined.
 
 ### Programmer
 
@@ -70,6 +55,23 @@ Trigonometry in degrees, radians and gradians, hyperbolic functions, logarithms,
 </table>
 
 Logic gates, shifts, rotations (also through carry), parentheses with precedence, and a bit editor. Overflow wraps around exactly as it would in a register.
+
+### Scientific
+
+<div align="center"><img src="docs/screenshots/scientific-desktop-dark.png" width="840" alt="Scientific calculator with its history and memory panel, dark theme"></div>
+
+<table>
+<tr>
+<td width="50%" align="center"><img src="docs/screenshots/demo.gif" width="300" alt="Animation: calculating 1250 times the sine of 30 degrees, then correcting a digit in the result with the cursor"></td>
+<td width="50%" align="center"><img src="docs/screenshots/scientific-variants.png" width="300" alt="Scientific calculator showing inverse hyperbolic functions, light theme"></td>
+</tr>
+<tr>
+<td align="center">Calculate, then fix a digit in place with the cursor</td>
+<td align="center"><b>2nd</b> and <b>Hyp</b> switch the keys to their variants</td>
+</tr>
+</table>
+
+Trigonometry in degrees, radians and gradians, hyperbolic functions, logarithms, powers, roots, factorials and scientific notation. Expressions read as you would write them: `5 + sin(30°)`. Exact cases are exact: the sine of 180° is 0, and the tangent of 90° is reported as undefined.
 
 ### Light theme
 
