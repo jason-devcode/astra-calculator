@@ -1,23 +1,3 @@
-/* Mobile first: una columna. Apaisado bajo: lectura | teclas. Ancho: historial fijo a la derecha. */
-.prog {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-}
-.prog-read { min-width: 0; }
-.prog-work { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding: 4px 8px 8px; }
-
-.prog-display { position: relative; padding: 0 16px 4px; text-align: right; user-select: text; font-variant-numeric: tabular-nums; }
-.prog-expression { height: 20px; overflow: hidden; color: var(--on-variant); font-size: 14px; line-height: 20px; white-space: nowrap; direction: rtl; unicode-bidi: plaintext; }
-/* Ocupa el sitio de la expresión: aparece sin mover nada. */
-.prog-notice { position: absolute; inset: 0 16px auto; height: 20px; overflow: hidden; color: var(--primary); font-size: 13px; line-height: 20px; white-space: nowrap; }
-.prog-value, .prog-error { display: flex; align-items: center; justify-content: flex-end; height: 52px; overflow-wrap: anywhere; }
-.prog-value { font-size: 44px; line-height: 1.1; font-weight: 500; }
-.prog-value[data-size='m'] { font-size: 24px; }
-.prog-value[data-size='s'] { font: clamp(11px, 3.4vw, 13px)/1.4 var(--font-mono); }
-.prog-error { color: var(--error); font-size: 18px; }
-
 .prog-bases button {
   display: flex; gap: 12px; width: 100%; min-height: 28px; padding: 4px 16px; text-align: left;
   border-left: 3px solid transparent; font-size: 13px; line-height: 20px; color: var(--on-variant);
@@ -30,29 +10,10 @@
 .prog-number { font-family: var(--font-mono); max-width: 39ch; }
 /* 64 bits en dos líneas exactas de 32 desde 320 px de ancho. */
 .prog-bases button:last-child .prog-number { font-size: clamp(10px, 3.2vw, 13px); }
-
-.prog-controls { display: flex; gap: 8px; }
-.prog-controls > * { flex: 1; }
 .prog-controls > :last-child { flex: 2; } /* cuatro opciones con nombre frente a dos iconos */
-.prog-controls .segmented { height: 48px; }
-.prog-controls svg { width: 24px; height: 24px; stroke-width: 2; }
-.prog-memory { display: grid; grid-template-columns: minmax(116px, 2fr) repeat(5, minmax(0, 1fr)); align-items: center; }
+.calc-memory.prog-memory { grid-template-columns: minmax(116px, 2fr) repeat(5, minmax(0, 1fr)); }
 .prog-memory .segmented > button { white-space: nowrap; }
 .prog-memory .segmented svg { width: 20px; height: 20px; stroke-width: 2.25; }
-
-.prog-pad { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
-/* Dos grupos: lógica y mover bits. Cada uno crece por filas; a partir de tres en total, se desplaza. */
-.prog-tray { --row: clamp(42px, 6.4vh, 62px); display: grid; gap: 4px; flex-shrink: 0; max-height: calc(var(--row) * 3 + 8px); overflow-y: auto; }
-.prog-tray > div { display: grid; grid-template-columns: repeat(6, 1fr); grid-auto-rows: var(--row); gap: 4px; }
-.prog-tray .key { font-size: 13px; }
-.prog-tray svg { width: clamp(22px, 3.4vh, 36px); height: auto; }
-.prog-keys { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(6, 1fr); grid-auto-rows: minmax(0, 1fr); gap: 4px; }
-/* Textos y símbolos crecen con el alto del teclado (cada tecla mide unos 20cqh). */
-.prog-keys { container-type: size; }
-.prog-keys .key { font-size: clamp(16px, 4.6cqh, 26px); }
-.prog-keys .key-digit { font-size: clamp(20px, 5.6cqh, 32px); }
-.prog-keys svg { width: clamp(22px, 8.5cqh, 44px); height: auto; }
-
 /* Una tarjeta por nibble. El dígito crece con ella; solo sus extremos muestran el índice. */
 .prog-bits { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, 1fr); grid-auto-rows: minmax(0, 104px); gap: 6px; }
 .prog-nibble { container-type: size; display: grid; grid-template-columns: repeat(4, 1fr); overflow: hidden; border-radius: 12px; background: var(--container); }
@@ -63,24 +24,9 @@
 .prog-nibble [aria-pressed='true'] span { font-weight: 700; }
 .prog-nibble small { font-size: 10px; line-height: 11px; }
 .prog-nibble button:nth-child(2) small, .prog-nibble button:nth-child(3) small { visibility: hidden; }
-
-.prog-history-list { flex: 1; overflow-y: auto; padding: 0 8px; }
-.prog-history-list button { display: block; width: 100%; padding: 8px; border-radius: 12px; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.prog-history-list button:hover { background: var(--container-high); }
-.prog-history-list span { display: block; font-size: 13px; color: var(--on-variant); }
-.prog-history-list strong { font-size: 20px; font-weight: 500; }
-
 @media (max-height: 600px) {
-  .prog .app-bar { height: 40px; }
-  .prog-value, .prog-error { height: 40px; }
-  .prog-value[data-size='l'] { font-size: 36px; }
-  .prog-controls .segmented { height: 40px; }
-  .prog-controls svg { width: 18px; height: 18px; }
-  .prog-tray { --row: 34px; }
-  .prog-tray svg { width: 20px; }
   .prog-bits { gap: 4px; }
   .prog-nibble small { display: none; } /* no cabe con holgura */
-  .prog-memory .text-button { height: 28px; }
   .prog-memory .segmented { height: 36px; }
   .prog-memory .segmented svg { width: 16px; height: 16px; }
 }
@@ -90,17 +36,8 @@
   .prog-number { max-width: none; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
-  .prog { flex-direction: row; }
-  .prog-read, .prog-work { flex: 1 1 50%; }
   .prog-bits:not([data-width='8']) { grid-template-columns: repeat(2, 1fr); }
   .prog-bases button:last-child { min-height: 48px; }
   .prog-number { max-width: 39ch; }
   .prog-bases button:last-child .prog-number { font-size: 11.5px; }
-}
-@media (min-width: 840px) and (min-height: 521px) {
-  .prog { display: grid; grid-template: auto 1fr / 1fr 320px; }
-  .prog-history { display: flex; position: static; grid-area: 1 / 2 / 3 / 3; padding: 0; }
-  .prog-history-button { display: none; }
-  .prog-value { font-size: 56px; height: 72px; }
-  .prog-work { padding: 8px 16px 16px; }
 }

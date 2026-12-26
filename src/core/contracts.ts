@@ -26,7 +26,7 @@ export interface Services {
   readonly i18n: I18n;
 }
 
-/** Textos de la propia calculadora, ya cargados al montar. Los del HTML los traduce el shell. */
+/** Textos de la propia calculadora y comunes, ya cargados al montar. Los del HTML los traduce el shell. */
 export interface I18n {
   readonly lang: Lang;
   t(key: string, params?: Readonly<Record<string, string | number>>): string;

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const value = (page: Page) => page.locator('.prog-value');
+const value = (page: Page) => page.locator('.calc-value');
 const row = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}`) });
 
 test.beforeEach(async ({ page }) => {
@@ -149,7 +149,7 @@ test('recuerda si se estaba en Teclado o en Bits', async ({ page }) => {
 });
 
 test('en inglés no queda ningún texto en español', async ({ page }) => {
-  const texts = () => page.evaluate(() => [...document.querySelectorAll('body *')].flatMap((el) => [
+  const texts = () => page.evaluate(() => [...document.querySelectorAll('[data-calculator=programmer] *, #nav > p')].flatMap((el) => [
     el.getAttribute('aria-label'), el.getAttribute('title'),
     ...[...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent),
   ]).map((text) => text?.trim()).filter((text): text is string => !!text));
@@ -166,7 +166,7 @@ test('en inglés no queda ningún texto en español', async ({ page }) => {
 });
 
 test('todo botón con icono tiene tooltip, y cambia con el idioma', async ({ page }) => {
-  const tooltips = () => page.locator('main button:has(svg)').evaluateAll((all) =>
+  const tooltips = () => page.locator('[data-calculator=programmer] button:has(svg)').evaluateAll((all) =>
     all.map((el) => ({ name: el.getAttribute('aria-label'), tooltip: el.getAttribute('title') })));
   const spanish = await tooltips();
   expect(spanish.filter(({ tooltip }) => !tooltip)).toEqual([]);
@@ -181,7 +181,7 @@ test('todo botón con icono tiene tooltip, y cambia con el idioma', async ({ pag
 test('cambiar de idioma conserva la cuenta en curso', async ({ page }) => {
   await page.keyboard.type('1000+234');
   await page.getByRole('button', { name: /^Idioma:/ }).click();
-  await expect(page.locator('.prog-expression')).toHaveText('1,000 +');
+  await expect(page.locator('.calc-expression')).toHaveText('1,000 +');
   await page.keyboard.press('Enter');
   await expect(value(page)).toHaveText('1,234');
 });
@@ -216,7 +216,7 @@ test('el modo muestra un icono grande con su nombre debajo', async ({ page }) =>
 });
 
 test('las compuertas van arriba, los movimientos de bits abajo, y todas con su nombre', async ({ page }) => {
-  const rows = await page.locator('.prog-tray').evaluate((tray) => {
+  const rows = await page.locator('.calc-tray').evaluate((tray) => {
     const byTop = new Map<number, string[]>();
     for (const key of tray.querySelectorAll('button')) {
       const top = Math.round(key.getBoundingClientRect().top);
@@ -317,7 +317,7 @@ for (const [width, height] of [[320, 568], [360, 640], [412, 915], [740, 360], [
       await page.getByRole('button', { name: tab, exact: true }).click();
       const problems = await page.evaluate(() => {
         const out: string[] = [];
-        for (const el of document.querySelectorAll<HTMLElement>('main button')) {
+        for (const el of document.querySelectorAll<HTMLElement>('[data-calculator=programmer] button')) {
           const r = el.getBoundingClientRect();
           if (r.width === 0) continue; // oculto
           const name = el.getAttribute('aria-label') ?? el.textContent;
@@ -327,7 +327,7 @@ for (const [width, height] of [[320, 568], [360, 640], [412, 915], [740, 360], [
           if (small?.height && (small.bottom > r.bottom + 0.5 || small.top < r.top)) out.push(`${name} corta su nombre`);
           if (el.scrollWidth > el.clientWidth + 1) out.push(`${name} recorta su texto`);
         }
-        const shown = document.querySelector<HTMLElement>('.prog-value')!;
+        const shown = document.querySelector<HTMLElement>('.calc-value')!;
         if (shown.scrollHeight > shown.clientHeight + 1) out.push('valor recortado');
         return out;
       });
@@ -348,7 +348,7 @@ test('montar y desmontar no deja listeners ni nodos', async ({ page, browserName
   };
   const cycle = (times: number) => page.evaluate(async (n) => {
     const { default: mount } = await import(/* @vite-ignore */ '/src/calculators/programmer/client.ts' as string);
-    const root = document.querySelector('main')!;
+    const root = document.querySelector<HTMLElement>('[data-calculator=programmer]')!;
     const listeners = new Set();
     const subscribe = (listener: () => void) => (listeners.add(listener), () => listeners.delete(listener));
     const services = { storage: { get: () => null, set() {} }, i18n: { lang: 'es', t: (key: string) => key, subscribe } };

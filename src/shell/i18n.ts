@@ -41,13 +41,16 @@ export function createI18n(load: Load, initial: Lang) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    /** La parte que recibe cada calculadora: solo ve sus propios textos. */
+    /** La parte que recibe cada calculadora: ve sus textos y los comunes de `ui`. */
     scope(namespace: string): I18n {
       return {
         get lang() {
           return lang;
         },
-        t: (key, params) => translate(words.get(namespace), key, params),
+        t(key, params) {
+          const own = words.get(namespace);
+          return translate(own && key in own ? own : words.get('ui'), key, params);
+        },
         subscribe: this.subscribe,
       };
     },

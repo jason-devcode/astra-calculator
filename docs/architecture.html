@@ -30,7 +30,7 @@
   <h2>Servicios inyectados</h2>
   <ul>
     <li><code>storage</code>: guarda preferencias, con espacio de nombres por calculadora. Lo leído es <code>unknown</code>: hay que validarlo.</li>
-    <li><code>i18n</code>: <code>t(clave, huecos?)</code> con los textos de la propia calculadora, ya cargados, y <code>subscribe</code> para repintar al cambiar de idioma.</li>
+    <li><code>i18n</code>: <code>t(clave, huecos?)</code> con los textos de la propia calculadora y los comunes de <code>src/ui/i18n/</code>, ya cargados, y <code>subscribe</code> para repintar al cambiar de idioma.</li>
     <li><code>graphics.scene(host, draw, prefer?)</code>: crea un canvas y llama a <code>draw(surface, ancho, alto)</code> al montar, al redimensionar y si cambia el backend.</li>
   </ul>
 </section>
@@ -52,7 +52,8 @@
     <tr><td><code>data-set="x"</code></td><td>Escribe el valor en el atributo <code>data-x</code></td></tr>
     <tr><td><code>data-each="lista"</code></td><td>Repite su <code>&lt;template&gt;</code> por elemento</td></tr>
   </table>
-  <p>Componentes: <code>Key</code>, <code>Segmented</code>, <code>AppBar</code>, <code>Icon</code>. Clases: <code>key</code>, <code>text-button</code>, <code>icon-button</code>, <code>segmented</code>, <code>side-sheet</code>.</p>
+  <p><code>Calculator</code> es la estructura completa: barra, pantalla, zona de trabajo e historial. Sus comentarios dicen qué datos espera de la vista. <code>MemoryKeys</code> aporta las teclas de memoria.</p>
+  <p>Otros componentes: <code>Key</code>, <code>Segmented</code>, <code>AppBar</code>, <code>Icon</code>. Clases: <code>calc-controls</code>, <code>calc-memory</code>, <code>calc-pad</code>, <code>calc-tray</code>, <code>calc-keys</code>, <code>key</code>, <code>text-button</code>, <code>icon-button</code>, <code>segmented</code>, <code>side-sheet</code>.</p>
 </section>
 <section id="theme" data-kind="module" data-source="src/shell/theme.ts">
   <h2>Tema claro, oscuro y automático</h2>
@@ -63,7 +64,7 @@
   <h2>Idiomas</h2>
   <p>Español e inglés. Automático (inicial) usa el idioma del sistema, o inglés si es otro. Solo se descarga el idioma en uso y se cambia sin recargar.</p>
   <ul>
-    <li><strong>Texto fijo, también tooltips:</strong> en <code>.astro</code>, <code>const t = texts(manifest.id, es)</code> y pasar <code>t('clave')</code> a los componentes, o <code>{...mark({ label: t('clave') })}</code> a un nodo propio. El HTML se compila en español y el shell traduce los nodos marcados.</li>
+    <li><strong>Texto fijo, también tooltips:</strong> en <code>.astro</code>, <code>const t = texts(manifest.id, es)</code> y pasar <code>t('clave')</code> a los componentes, o <code>{...mark({ label: t('clave') })}</code> a un nodo propio. Los comunes (memoria, historial, aritmética) ya existen: <code>ui('clave')</code> de <code>@/ui/texts</code>. El HTML se compila en español y el shell traduce los nodos marcados.</li>
     <li><strong>Texto que cambia:</strong> <code>services.i18n.t('clave')</code> en el presentador. Los motores no contienen frases, solo códigos.</li>
     <li><strong>Añadir un idioma:</strong> incluirlo en <code>LANGS</code> (<code>src/core/contracts.ts</code>), en <code>public/boot.js</code> y en <code>AppBar</code>, y crear su archivo en cada carpeta <code>i18n/</code>. TypeScript avisa de las claves que falten.</li>
   </ul>

@@ -1,0 +1,13 @@
+---
+// Acciones `memory:*`. La vista aporta `memory`: si hay algo guardado.
+import Icon from './Icon.astro';
+import { memoryIcons } from './icons';
+import { mark } from './text';
+import { ui } from './texts';
+
+const actions = ['clear', 'recall', 'add', 'subtract', 'store'] as const;
+---
+{actions.map((action) => (
+  <button type="button" class="text-button" data-do={`memory:${action}`} data-enabled={action === 'clear' || action === 'recall' ? 'memory' : undefined}
+    {...mark({ label: ui(`memory.${action}`), title: ui(`memory.${action}`) })}><Icon drawing={memoryIcons[action]} /></button>
+))}

@@ -54,6 +54,12 @@ describe('createI18n', () => {
     await release('b/en');
     expect(i18n.scope('b').t('hi', { name: 'Ada' })).toBe('Hello, Ada');
   });
+  it('un texto que la calculadora no tiene se busca en los comunes', async () => {
+    const dictionaries: Record<string, Dictionary> = { ui: { yes: 'Sí', both: 'común' }, a: { both: 'propio' } };
+    const i18n = createI18n(async (ns) => dictionaries[ns]!, 'es');
+    await Promise.all([i18n.use('ui'), i18n.use('a')]);
+    expect([i18n.scope('a').t('yes'), i18n.scope('a').t('both')]).toEqual(['Sí', 'propio']);
+  });
   it('un texto que falta muestra su clave en vez de romper', () => {
     expect(setup().i18n.scope('a').t('nada')).toBe('nada');
   });

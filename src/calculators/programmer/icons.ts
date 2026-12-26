@@ -5,7 +5,6 @@ const bubble = 'M16 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M20 12h3';
 const carry = 'M10.5 12.3a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0';
 const left = 'M4 5v5h5M4.6 10a8 8 0 1 1-.4 4.5';
 const right = 'M20 5v5h-5M19.4 10a8 8 0 1 0 .4 4.5';
-const chip = 'M5 6h14v12H5zM9 3v3M15 3v3M9 18v3M15 18v3';
 
 /** Por id de operación. Una función sin icono muestra su `label`. */
 export const operationIcons: Readonly<Record<string, Drawing>> = {
@@ -23,27 +22,12 @@ export const operationIcons: Readonly<Record<string, Drawing>> = {
   ror: { d: right },
   rcl: { d: left + carry },
   rcr: { d: right + carry },
-  add: { d: 'M12 5v14M5 12h14' },
-  sub: { d: 'M5 12h14' },
-  mul: { d: 'M6.5 6.5l11 11M17.5 6.5l-11 11' },
-  div: { d: 'M5 12h14M11.2 6a.8.8 0 1 0 1.6 0 .8.8 0 1 0-1.6 0M11.2 18a.8.8 0 1 0 1.6 0 .8.8 0 1 0-1.6 0' },
-  neg: { d: 'M12 4v10M7 9h10M7 19h10' },
 };
-
-export const equalsIcon: Drawing = { d: 'M5 9h14M5 15h14' };
 
 /** Con signo y sin signo. */
 export const signIcons = {
   signed: { d: 'M12 4v10M7 9h10M7 19h10' },
   unsigned: { d: 'M12 5v14M5 12h14' },
-} satisfies Record<string, Drawing>;
-
-export const memoryIcons = {
-  clear: { d: chip + 'M10 10l4 4M14 10l-4 4' },
-  recall: { d: chip + 'M12 15V9M9.5 11.5 12 9l2.5 2.5' },
-  add: { d: chip + 'M12 9.5v5M9.5 12h5' },
-  subtract: { d: chip + 'M9.5 12h5' },
-  store: { d: chip + 'M12 9v6M9.5 12.5 12 15l2.5-2.5' },
 } satisfies Record<string, Drawing>;
 
 export const tabIcons = {
