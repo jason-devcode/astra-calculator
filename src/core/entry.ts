@@ -1,4 +1,4 @@
-import { decimal, DISPLAY_DIGITS, settle, type Decimal } from '@/core/decimal';
+import { decimal, DISPLAY_DIGITS, settle, type Decimal } from './decimal';
 
 /**
  * El número tal como se está escribiendo: `-12.50e+3`. Se guarda como texto porque

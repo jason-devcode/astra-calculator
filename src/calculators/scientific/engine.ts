@@ -1,9 +1,9 @@
 import { add, formatDecimal, settle, sub, ZERO, type Decimal } from '@/core/decimal';
+import { caretLimit, erase, flipSign, insert, startExponent, valueOf, type Entry } from '@/core/entry';
 import {
   CalcError, closeParen, equals, HISTORY_LIMIT, idle, openParen, placeOperand, pushOperator, type Algebra, type Flow, type Token,
 } from '@/core/flow';
 import type { Angle, BinaryOperation, ErrorCode } from './contracts';
-import { caretLimit, erase, flipSign, insert, startExponent, valueOf, type Entry } from './entry';
 import { operations } from './operations';
 
 /** Funciones aplicadas a un número, en orden: permite escribir `sin(30°)` en vez de `0,5`. */
