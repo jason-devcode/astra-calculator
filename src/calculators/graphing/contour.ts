@@ -12,7 +12,7 @@ export function contour(f: Formula, window: Window, size: Size): Float32Array {
   const columns = Math.ceil(size.width / CELL) + 1;
   const rows = Math.ceil(size.height / CELL) + 1;
   const { x: left, y: top } = toWorld(window, size, 0, 0);
-  const value = (px: number, py: number): number => f(left + px * window.unit, top - py * window.unit);
+  const value = (px: number, py: number): number => f(left + px * window.ux, top - py * window.uy);
   const grid = new Float64Array((columns + 1) * (rows + 1));
   for (let j = 0; j <= rows; j++) for (let i = 0; i <= columns; i++) grid[j * (columns + 1) + i] = value(i * CELL, j * CELL);
 

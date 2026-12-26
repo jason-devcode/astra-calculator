@@ -5,7 +5,7 @@ import { specialPoints } from '../special';
 import { toWorld, type Window } from '../window';
 
 const size = { width: 400, height: 300 };
-const view: Window = { x: 0, y: 0, unit: 0.05 };
+const view: Window = { x: 0, y: 0, ux: 0.05, uy: 0.05 };
 const f = (text: string) => compile(text).formula;
 const find = (text: string, kind: string, others: string[] = []) =>
   specialPoints(f(text), others.map(f), view, size).filter((point) => point.kind === kind).map(({ x, y }) => [x, y]);

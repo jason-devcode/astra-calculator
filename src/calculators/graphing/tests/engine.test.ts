@@ -40,8 +40,8 @@ describe('deslizadores y puntos', () => {
   it('moverlos reescribe la fila', () => {
     expect(withValue('a=1', 0.1 + 0.2)).toBe('a = 0.3');
     expect(withValue('k = 2', 1e-7)).toBe('k = 0.000000100000'); // «1e-7» se leería como 1 · e − 7
-    expect(withPoint('A = (1, 2)', -1.256, 3, 1)).toBe('A = (-1.3, 3)');
-    expect(withPoint('(1, 2)', 0, 0.5, 2)).toBe('(0, 0.5)');
+    expect(withPoint('A = (1, 2)', -1.256, 3, { ux: 0.1, uy: 0.1 })).toBe('A = (-1.3, 3)');
+    expect(withPoint('(1, 2)', 0.123, 0.5, { ux: 1, uy: 0.01 })).toBe('(0, 0.5)');
   });
   it('el recorrido abarca el valor', () => {
     expect([0, -5, 7, 100, 101].map((value) => sliderRange(value).bound)).toEqual([5, 5, 10, 100, 1000]);
@@ -78,12 +78,12 @@ describe('guardar', () => {
   it('vuelve lo escrito, aunque esté a medias', () => {
     const state = play(edit(0, 'sin('), { type: 'add' }, edit(1, 'x'), { type: 'toggle', index: 1 }, { type: 'remove', index: 0 });
     expect(through('slots', state.slots)).toEqual(state.slots);
-    expect(through('window', { x: 3, y: -4, unit: 0.1 })).toEqual({ x: 3, y: -4, unit: 0.1 });
+    expect(through('window', { x: 3, y: -4, ux: 0.1, uy: 0.1 })).toEqual({ x: 3, y: -4, ux: 0.1, uy: 0.1 });
   });
   it.each([[null], [7], [[]], [Array(12).fill(null)], [Array(12).fill({ text: 5 })], [Array(12).fill({ text: 'x'.repeat(999), visible: true })]])('descarta %j', (raw) => {
     expect(codecs.slots!.decode(raw)).toBeUndefined();
   });
-  it.each([null, {}, { x: 0, y: 0, unit: 0 }, { x: 0, y: 0, unit: -1 }, { x: 'a', y: 0, unit: 1 }, { x: 1e300, y: 0, unit: 1 }])('descarta la ventana %j', (raw) => {
+  it.each([null, {}, { x: 0, y: 0, ux: 0, uy: 0 }, { x: 0, y: 0, ux: -1, uy: -1 }, { x: 'a', y: 0, ux: 1, uy: 1 }, { x: 1e300, y: 0, ux: 1, uy: 1 }])('descarta la ventana %j', (raw) => {
     expect(codecs.window!.decode(raw)).toBeUndefined();
   });
   it('empieza en el centro', () => expect(initialState.window).toBe(initialWindow));

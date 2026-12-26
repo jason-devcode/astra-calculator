@@ -124,7 +124,7 @@ test('pellizcar con dos dedos amplía hacia donde están, y con uno se arrastra'
   await send('touchStart', [cx, cy - 30], [cx, cy + 30]);
   for (let d = 35; d <= 90; d += 5) await send('touchMove', [cx, cy - d], [cx, cy + d]);
   await send('touchEnd');
-  const unit = () => page.evaluate(() => (JSON.parse(localStorage.getItem('astra.graphing.window')!) as { unit: number }).unit);
+  const unit = () => page.evaluate(() => (JSON.parse(localStorage.getItem('astra.graphing.window')!) as { ux: number }).ux);
   await expect.poll(unit).toBeCloseTo(0.05 / 3, 2);
   const after = (await name.boundingBox())!;
   expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(4);
@@ -330,6 +330,70 @@ test('una función se guarda en la hoja', async ({ page }) => {
   await row(page, 0).getByRole('button', { name: 'Guardar en la hoja' }).click();
   await page.getByRole('button', { name: 'Añadir nota' }).click();
   await expect(page.locator('.sheets-calculation')).toHaveText('f(x) = x^2');
+});
+
+test.describe('ajustes', () => {
+  const open = (page: Page) => page.getByRole('button', { name: 'Ajustes de la gráfica' }).click();
+  const panel = (page: Page) => page.locator('#graph-settings');
+  const close = (page: Page) => panel(page).getByRole('button', { name: 'Cerrar' }).click();
+
+  test('los puntos notables se ocultan y así sigue al volver', async ({ page }) => {
+    await field(page, 0).fill('x^2-4');
+    await field(page, 0).blur();
+    await open(page);
+    await panel(page).getByRole('button', { name: 'Puntos notables' }).click();
+    await close(page);
+    await page.mouse.click(...await place(page, 2.1, 0.41));
+    await expect(reading(page)).toHaveText(/^x = 2,1/); // ya no atrae la raíz
+    await page.reload();
+    await open(page);
+    await expect(panel(page).getByRole('button', { name: 'Puntos notables' })).toHaveAttribute('aria-pressed', 'false');
+    await panel(page).getByRole('button', { name: 'Ajustes iniciales' }).click();
+    await expect(panel(page).getByRole('button', { name: 'Puntos notables' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('el rango de cada eje se escribe y la gráfica lo cumple', async ({ page }) => {
+    await field(page, 0).fill('A = (100, 0.5)');
+    await open(page);
+    const input = (axis: string, name: string) => panel(page).getByRole('group', { name: axis }).getByLabel(name);
+    await input('Eje X', 'Hasta').fill('200');
+    await input('Eje X', 'Hasta').press('Enter');
+    await input('Eje X', 'Desde').fill('0');
+    await input('Eje X', 'Desde').press('Enter');
+    await input('Eje Y', 'Desde').fill('0');
+    await input('Eje Y', 'Desde').press('Tab');
+    await input('Eje Y', 'Hasta').fill('1');
+    await input('Eje Y', 'Hasta').press('Enter');
+    await expect(input('Eje X', 'Desde')).toHaveValue('0');
+    await expect(input('Eje Y', 'Hasta')).toHaveValue('1');
+    await input('Eje X', 'Desde').fill('999'); // mayor que el final: no vale
+    await input('Eje X', 'Desde').press('Enter');
+    await expect(input('Eje X', 'Desde')).toHaveValue('0');
+    await close(page);
+    const plot = (await page.locator('.graph-plot').boundingBox())!;
+    const label = (await page.locator('.graph-name').boundingBox())!;
+    expect(Math.abs(label.x - 8 - (plot.x + plot.width / 2))).toBeLessThan(3); // A queda en el centro
+    expect(Math.abs(label.y + 22 - (plot.y + plot.height / 2))).toBeLessThan(6);
+  });
+
+  test('unidad, nombres, números y grosor cambian el dibujo', async ({ page }) => {
+    await field(page, 0).fill('x');
+    await open(page);
+    const x = panel(page).getByRole('group', { name: 'Eje X' });
+    await x.getByRole('button', { name: 'π', exact: true }).click();
+    await expect(page.locator('.graph-tick-x', { hasText: /^2?π$/ }).first()).toBeAttached();
+    await x.getByLabel('Unidad').fill('foo');
+    await expect(x.getByRole('alert')).toBeVisible();
+    await x.getByLabel('Unidad').fill('');
+    await expect(x.getByRole('alert')).toBeHidden();
+    await x.getByLabel('Nombre').fill('tiempo');
+    await expect(page.locator('.graph-axis-x')).toHaveText('tiempo');
+    await panel(page).getByRole('button', { name: 'Números de los ejes' }).click();
+    await expect(page.locator('.graph-tick-x')).toHaveCount(0);
+    await panel(page).getByLabel('Grosor de las curvas').fill('8');
+    await close(page);
+    await expect.poll(() => painted(page, 2.3, 2)).toBe(true); // a 6 px de la recta: solo llega siendo gruesa
+  });
 });
 
 test('sin WebGL dibuja igual', async ({ page }) => {

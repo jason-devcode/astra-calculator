@@ -1,6 +1,7 @@
 import type { restore } from '@/core/persist';
 import type { Slot } from './document';
 import { SLOTS, TEXT_LIMIT, type State } from './engine';
+import { settingsCodec } from './settings';
 
 type Codecs = NonNullable<Parameters<typeof restore<State>>[1]>;
 
@@ -11,6 +12,7 @@ const readSlot = (raw: unknown): Slot | null | undefined => {
 };
 
 export const codecs: Codecs = {
+  settings: settingsCodec,
   slots: {
     encode: (slots) => slots,
     decode(raw) {
@@ -22,9 +24,10 @@ export const codecs: Codecs = {
   window: {
     encode: (window) => window,
     decode(raw) {
-      const { x, y, unit } = (raw ?? {}) as Record<string, unknown>;
+      const { x, y, ux, uy } = (raw ?? {}) as Record<string, unknown>;
       const near = (value: unknown): value is number => typeof value === 'number' && Math.abs(value) <= 1e12;
-      return near(x) && near(y) && typeof unit === 'number' && unit >= 1e-10 && unit <= 1e10 ? { x, y, unit } : undefined;
+      const scale = (value: unknown): value is number => typeof value === 'number' && value >= 1e-10 && value <= 1e10;
+      return near(x) && near(y) && scale(ux) && scale(uy) ? { x, y, ux, uy } : undefined;
     },
   },
 };

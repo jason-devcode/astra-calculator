@@ -14,8 +14,8 @@ const HALVINGS = 40;
  */
 export function sample(f: Formula, window: Window, { width, height }: Size): Float32Array {
   const points: number[] = [];
-  const left = window.x - (width / 2) * window.unit;
-  const value = (px: number): number => height / 2 - (f(left + px * window.unit, 0) - window.y) / window.unit;
+  const left = window.x - (width / 2) * window.ux;
+  const value = (px: number): number => height / 2 - (f(left + px * window.ux, 0) - window.y) / window.uy;
   // Fuera de la pantalla basta con saber hacia qué lado: así los números caben en la tarjeta gráfica.
   const push = (px: number, py: number): void => void points.push(px, Math.max(-height, Math.min(2 * height, py)));
   const cut = (): void => void points.push(NaN, NaN);

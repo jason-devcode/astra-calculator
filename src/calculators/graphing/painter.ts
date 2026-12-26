@@ -5,10 +5,10 @@ import type { Formula } from './formula';
 import { sample } from './plot';
 import { specialPoints, type Special } from './special';
 import { curves, formatNumber, itemsOf } from './view-model';
-import { ticks, toPixel, toWorld, type Point, type Size, type Window } from './window';
+import { axisTicks, piLabel, readUnit, type Settings } from './settings';
+import { toPixel, toWorld, type Point, type Size, type Window } from './window';
 
 export const COLORS = 6;
-const THICKNESS = 2.5;
 
 type Cached<T> = { formula: Formula; window: Window; width: number; height: number; value: T };
 
@@ -49,16 +49,16 @@ export function createPainter(host: HTMLElement, labels: HTMLElement, i18n: Pick
     node.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   }
 
-  function grid(surface: Surface, window: Window, size: Size): void {
+  function grid(surface: Surface, window: Window, size: Size, settings: Settings): void {
     const { width, height } = size;
     const start = toWorld(window, size, 0, height);
     const end = toWorld(window, size, width, 0);
-    const across = ticks(start.x, end.x, window.unit);
-    const up = ticks(start.y, end.y, window.unit);
+    const across = axisTicks(start.x, end.x, window.ux, readUnit(settings.unitX) ?? 1);
+    const up = axisTicks(start.y, end.y, window.uy, readUnit(settings.unitY) ?? 1);
     const origin = toPixel(window, size, 0, 0);
     const line = color('outline');
-    const minor = across.step / 5;
-    for (const [from, to, vertical] of [[start.x, end.x, true], [start.y, end.y, false]] as const) {
+    for (const [from, to, step, vertical] of settings.grid ? ([[start.x, end.x, across.step, true], [start.y, end.y, up.step, false]] as const) : []) {
+      const minor = step / 5;
       for (let n = Math.ceil(from / minor); n * minor <= to; n++) {
         const { x, y } = toPixel(window, size, n * minor, n * minor);
         const shade = faded(line, n % 5 === 0 ? 0.55 : 0.2);
@@ -67,14 +67,21 @@ export function createPainter(host: HTMLElement, labels: HTMLElement, i18n: Pick
       }
     }
     const axis = color('on-variant');
-    surface.rect(Math.round(origin.x) - 0.5, 0, 1.5, height, axis);
-    surface.rect(0, Math.round(origin.y) - 0.5, width, 1.5, axis);
+    if (settings.axes) {
+      surface.rect(Math.round(origin.x) - 0.5, 0, 1.5, height, axis);
+      surface.rect(0, Math.round(origin.y) - 0.5, width, 1.5, axis);
+    }
 
     // Si el eje queda fuera, sus números se pegan al borde más cercano.
     const baseline = Math.min(height - 18, Math.max(2, origin.y + 3));
     const side = Math.min(width - 6, Math.max(34, origin.x - 5));
-    for (const x of across.values) if (x !== 0) label(formatNumber(x, i18n.t('point')), toPixel(window, size, x, 0).x, baseline, 'graph-tick graph-tick-x');
-    for (const y of up.values) if (y !== 0) label(formatNumber(y, i18n.t('point')), side, toPixel(window, size, 0, y).y, 'graph-tick graph-tick-y');
+    const nameX = settings.nameX.trim(), nameY = settings.nameY.trim();
+    if (nameX) label(nameX, width - 64, Math.min(height - 44, Math.max(24, origin.y - 24)), 'graph-name graph-axis-x');
+    if (nameY) label(nameY, Math.min(width - 80, Math.max(8, origin.x + 8)), 58, 'graph-name');
+    if (!settings.numbers) return;
+    const write = (value: number, unit: string): string => (/π|pi/i.test(unit) ? piLabel(value) : null) ?? formatNumber(value, i18n.t('point'));
+    for (const x of across.values) if (x !== 0) label(write(x, settings.unitX), toPixel(window, size, x, 0).x, baseline, 'graph-tick graph-tick-x');
+    for (const y of up.values) if (y !== 0) label(write(y, settings.unitY), side, toPixel(window, size, 0, y).y, 'graph-tick graph-tick-y');
   }
 
   function disc(surface: Surface, { x, y }: Point, radius: number, fill: Rgba): void {
@@ -89,15 +96,15 @@ export function createPainter(host: HTMLElement, labels: HTMLElement, i18n: Pick
   const slotColor = (index: number): Rgba => color(`curve-${index % COLORS}`);
 
   function dot(surface: Surface, at: Point, index: number | null): void {
-    disc(surface, at, 7, color('digit'));
-    disc(surface, at, 5, index === null ? color('on-variant') : slotColor(index));
+    disc(surface, at, 5.5, color('digit'));
+    disc(surface, at, 4, index === null ? color('on-variant') : slotColor(index));
   }
 
   /** Puntos notables de la curva elegida, para marcarlos y para acertar con el dedo. */
   function specialsOf(state: State, index: number | null, size: Size): Special[] {
     const all = curves(state);
     const formula = index === null ? null : all[index];
-    if (index === null || !formula) return [];
+    if (index === null || !formula || !state.settings.points) return [];
     if (specials?.slots !== state.slots || specials.window !== state.window || specials.index !== index || specials.width !== size.width) {
       const list = specialPoints(formula, all.map((other, i) => (i === index ? null : other)), state.window, size);
       specials = { slots: state.slots, window: state.window, index, width: size.width, list };
@@ -112,14 +119,14 @@ export function createPainter(host: HTMLElement, labels: HTMLElement, i18n: Pick
       palette = undefined;
     },
     paint(surface: Surface, size: Size, state: State, selected: number | null, trace: Point | null): void {
-      const { window } = state;
+      const { window, settings } = state;
       used = 0;
       surface.clear(color('digit'));
-      grid(surface, window, size);
+      grid(surface, window, size, settings);
       const items = itemsOf(state);
       items.forEach((item, i) => {
         if (!state.slots[i]?.visible) return;
-        const thickness = i === selected ? THICKNESS + 1 : THICKNESS;
+        const thickness = settings.thickness + (i === selected ? 1 : 0);
         if (item.kind === 'function') surface.polyline(curveOf(i, item.formula, window, size), thickness, slotColor(i));
         if (item.kind === 'equation') surface.polyline(contourOf(i, item.formula, window, size), thickness, slotColor(i));
       });

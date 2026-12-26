@@ -15,10 +15,11 @@
 /* `translate` se suma al `transform` que coloca cada etiqueta. */
 .graph-tick-x { translate: -50% 0; }
 .graph-tick-y { translate: -100% -50%; }
+.graph-axis-x { translate: -50% 0; }
 .graph-labels > .graph-name { font-size: 15px; font-weight: 500; color: var(--on-surface); }
-.graph-reading { position: absolute; left: 8px; top: 8px; max-width: calc(100% - 72px); padding: 6px 10px; border-radius: var(--corner); background: var(--container); pointer-events: none; white-space: pre-wrap; font-variant-numeric: tabular-nums; }
-.graph-buttons { position: absolute; right: 8px; display: grid; grid-auto-rows: 44px; width: 44px; gap: 4px; }
-.graph-modes { top: 8px; }
+.graph-reading { position: absolute; left: 8px; top: 8px; max-width: calc(100% - 164px); padding: 6px 10px; border-radius: var(--corner); background: var(--container); pointer-events: none; white-space: pre-wrap; font-variant-numeric: tabular-nums; }
+.graph-buttons { position: absolute; right: 8px; display: grid; grid-auto-rows: 44px; grid-auto-columns: 44px; gap: 4px; }
+.graph-modes { top: 8px; grid-auto-flow: column; }
 .graph-zoom { bottom: 8px; }
 .graph[data-mode='full'] > .app-bar { display: none; }
 
@@ -84,6 +85,25 @@
 .graph-keys .key { font-size: 16px; }
 .graph-keys .key-digit { font-size: 19px; }
 .graph-keys-letters[data-upper='true'] .key { text-transform: uppercase; }
+
+/* Ajustes. Van en un panel aparte, así que no quitan sitio a la gráfica. */
+.graph-options { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 16px; }
+.graph-switch { display: flex; width: 100%; min-height: 48px; align-items: center; justify-content: space-between; text-align: left; border-radius: var(--corner); }
+.graph-switch i { width: 44px; height: 24px; flex-shrink: 0; padding: 3px; border-radius: var(--corner); background: var(--outline); }
+.graph-switch i::before { content: ''; display: block; width: 18px; height: 18px; border-radius: var(--corner); background: var(--surface); }
+.graph-switch[aria-pressed='true'] i { background: var(--primary); }
+.graph-switch[aria-pressed='true'] i::before { margin-left: auto; }
+.graph-option { display: block; min-width: 0; padding: 4px 0; }
+.graph-option > span { display: block; color: var(--on-variant); font-size: 13px; }
+.graph-option input { width: 100%; height: 40px; }
+.graph-option input[type='text'] { padding: 0 8px; border-radius: var(--corner); background: var(--digit); font-size: 16px; user-select: text; }
+.graph-option input[type='range'] { accent-color: var(--primary); }
+.graph-option input::placeholder { color: var(--on-variant); }
+.graph-settings legend { padding-top: 12px; font-weight: 500; }
+.graph-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.graph-units { display: flex; justify-content: flex-end; gap: 4px; }
+.graph-units .key { width: 44px; height: 40px; background: var(--container-high); }
+.graph-defaults { width: 100%; height: 44px; margin-top: 16px; background: var(--container-high); }
 
 /* Pantalla pequeña: o la fila que se edita con el teclado, o la lista entera. */
 @media (max-width: 839px), (max-height: 520px) {

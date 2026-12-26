@@ -1,0 +1,49 @@
+---
+/** Panel para elegir cómo se ve la gráfica. */
+import Icon from '@/ui/Icon.astro';
+import { mark, textOf, texts } from '@/ui/text';
+import es from './i18n/es';
+import manifest from './manifest';
+import { NAME_LIMIT, THICKNESS } from './settings';
+
+interface Props { id: string }
+const { id } = Astro.props;
+const t = texts(manifest.id, es);
+const toggles = ['points', 'grid', 'axes', 'numbers'] as const;
+const axes = [['x', 'X'], ['y', 'Y']] as const;
+---
+<aside id={id} popover class="side-sheet side-sheet-end graph-settings" {...mark({ label: t('settings') })}>
+  <div class="app-bar">
+    <h2 class="flex-1 pl-2 font-medium" {...mark({ text: t('settings') })}>{textOf(t('settings'))}</h2>
+    <button type="button" class="icon-button" popovertarget={id} {...mark({ label: t('settings.close'), title: t('settings.close') })}><Icon name="close" /></button>
+  </div>
+  <div class="graph-options">
+    {toggles.map((name) => (
+      <button type="button" class="graph-switch" data-do={`switch:${name}`} data-pressed={name}><span {...mark({ text: t(`show.${name}`) })}>{textOf(t(`show.${name}`))}</span><i aria-hidden="true"></i></button>
+    ))}
+    <label class="graph-option"><span {...mark({ text: t('thickness') })}>{textOf(t('thickness'))}</span>
+      <input type="range" min={THICKNESS.min} max={THICKNESS.max} step="0.5" data-value="thickness" data-input="thickness" /></label>
+    {axes.map(([axis, suffix]) => (
+      <fieldset>
+        <legend {...mark({ text: t(`axis.${axis}`) })}>{textOf(t(`axis.${axis}`))}</legend>
+        <div class="graph-pair">
+          {(['min', 'max'] as const).map((end) => (
+            <label class="graph-option"><span {...mark({ text: t(`range.${end}`) })}>{textOf(t(`range.${end}`))}</span>
+              <input type="text" autocomplete="off" data-range={`${axis}:${end}`} /></label>
+          ))}
+        </div>
+        <div class="graph-pair">
+          <label class="graph-option"><span {...mark({ text: t('axis.name') })}>{textOf(t('axis.name'))}</span>
+            <input type="text" autocomplete="off" maxlength={NAME_LIMIT} data-value={`name${suffix}`} data-input={`name:name${suffix}`} /></label>
+          <label class="graph-option"><span {...mark({ text: t('axis.unit') })}>{textOf(t('axis.unit'))}</span>
+            <input type="text" autocomplete="off" autocapitalize="none" placeholder="1" maxlength={NAME_LIMIT} data-value={`unit${suffix}`} data-input={`name:unit${suffix}`} /></label>
+        </div>
+        <p class="graph-units">
+          {['1', 'π', 'π/2'].map((unit) => <button type="button" class="key" data-do={`unit:${suffix}:${unit}`}>{unit}</button>)}
+        </p>
+        <p class="graph-error" role="alert" data-show={`badUnit${suffix}`} {...mark({ text: t('axis.badUnit') })} hidden>{textOf(t('axis.badUnit'))}</p>
+      </fieldset>
+    ))}
+    <button type="button" class="key graph-defaults" data-do="defaults" {...mark({ text: t('settings.defaults') })}>{textOf(t('settings.defaults'))}</button>
+  </div>
+</aside>

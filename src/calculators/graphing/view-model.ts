@@ -3,6 +3,7 @@ import type { View } from '@/ui/hyper';
 import { analyse, type Item } from './document';
 import { blankRow, type State } from './engine';
 import type { Formula } from './formula';
+import { readUnit } from './settings';
 import type { Special } from './special';
 import type { Window } from './window';
 
@@ -31,15 +32,15 @@ export function formatNumber(value: number, point: string, digits = 8): string {
 }
 
 /** Decimales que distinguen un píxel del siguiente. */
-export const decimalsOf = ({ unit }: Window): number => Math.min(12, Math.max(0, Math.ceil(-Math.log10(unit))));
+export const decimalsOf = (unit: number): number => Math.min(12, Math.max(0, Math.ceil(-Math.log10(unit))));
 
 /** Para escribir en una fila: siempre con punto y sin exponente. */
 const plain = (value: number, decimals: number): string => String(Number(value.toFixed(decimals))).includes('e') ? value.toFixed(decimals) : String(Number(value.toFixed(decimals)));
 
 /** El mismo texto con otro valor: `a = 1` → `a = 1.5`, `A = (1, 2)` → `A = (3, 2)`. */
 export const withValue = (text: string, value: number): string => `${text.split('=')[0]!.trim()} = ${plain(value, 12)}`;
-export const withPoint = (text: string, x: number, y: number, decimals: number): string =>
-  `${text.slice(0, text.indexOf('('))}(${plain(x, decimals)}, ${plain(y, decimals)})`;
+export const withPoint = (text: string, x: number, y: number, { ux, uy }: Pick<Window, 'ux' | 'uy'>): string =>
+  `${text.slice(0, text.indexOf('('))}(${plain(x, decimalsOf(ux))}, ${plain(y, decimalsOf(uy))})`;
 
 /** Recorrido del deslizador: ±5, como en GeoGebra, o la potencia de diez que abarque el valor. */
 export function sliderRange(value: number): { bound: number; step: number } {
@@ -49,14 +50,14 @@ export function sliderRange(value: number): { bound: number; step: number } {
 
 /** Curva más cercana al punto, medida en píxeles en perpendicular a ella; null si ninguna está a menos de `reach`. */
 export function nearest(state: State, x: number, y: number, reach: number): number | null {
-  const { unit } = state.window;
+  const { ux, uy } = state.window;
   let best: number | null = null;
   let distance = reach;
   curves(state).forEach((formula, index) => {
     if (!formula) return;
     const height = formula(x, 0);
-    const slope = (formula(x + unit, 0) - height) / unit;
-    const gap = Math.abs(height - y) / unit / Math.hypot(1, Number.isFinite(slope) ? slope : 0);
+    const slope = (formula(x + ux, 0) - height) / uy; // en píxeles
+    const gap = Math.abs(height - y) / uy / Math.hypot(1, Number.isFinite(slope) ? slope : 0);
     if (gap < distance) [best, distance] = [index, gap];
   });
   return best;
@@ -68,7 +69,7 @@ const at = (x: number, y: number, { t }: Words): string => `x = ${formatNumber(x
 export function tracePoint(state: State, index: number, exact: number, words: Words): { x: number; y: number; text: string } | null {
   const formula = curves(state)[index];
   if (!formula) return null;
-  const x = Number(exact.toFixed(decimalsOf(state.window)));
+  const x = Number(exact.toFixed(decimalsOf(state.window.ux)));
   const y = formula(x, 0);
   return Number.isFinite(y) ? { x, y, text: at(x, y, words) } : null;
 }
@@ -77,12 +78,16 @@ export function describeSpecial(state: State, { kind, x, y, other }: Special, wo
   const item = other === undefined ? undefined : itemsOf(state)[other];
   const name = item?.kind === 'function' ? item.name : '';
   // Las raíces y extremos se calculan por aproximación: sus últimas cifras no son de fiar.
-  const tidy = (value: number): number => Number(value.toFixed(Math.min(12, decimalsOf(state.window) + 4)));
-  return `${words.t(`special.${kind}`, { name })}: ${at(tidy(x), tidy(y), words)}`;
+  const tidy = (value: number, unit: number): number => Number(value.toFixed(Math.min(12, decimalsOf(unit) + 4)));
+  const { ux, uy } = state.window;
+  return `${words.t(`special.${kind}`, { name })}: ${at(tidy(x, ux), tidy(y, uy), words)}`;
 }
 
 export function present(state: State, { t }: Words): View {
-  const view: Record<string, unknown> = { canAdd: blankRow(state) >= 0 };
+  const view: Record<string, unknown> = {
+    ...state.settings, canAdd: blankRow(state) >= 0,
+    badUnitX: readUnit(state.settings.unitX) === null, badUnitY: readUnit(state.settings.unitY) === null,
+  };
   itemsOf(state).forEach((item, i) => {
     const slot = state.slots[i]!;
     view[`used${i}`] = slot !== null;

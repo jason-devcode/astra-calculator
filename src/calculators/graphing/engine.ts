@@ -1,4 +1,5 @@
 import type { Slot } from './document';
+import { defaults, NAME_LIMIT, THICKNESS, type Settings, type TextSetting, type Toggle } from './settings';
 import { initialWindow, type Window } from './window';
 
 /** Filas disponibles. Cada una tiene su color: quitar una no cambia el de las demás. */
@@ -8,6 +9,7 @@ export const TEXT_LIMIT = 200;
 export interface State {
   readonly slots: readonly (Slot | null)[];
   readonly window: Window;
+  readonly settings: Settings;
 }
 export type Action =
   | { type: 'edit'; index: number; text: string }
@@ -15,11 +17,15 @@ export type Action =
   | { type: 'add' }
   /** Crea el deslizador que le falta a una función. */
   | { type: 'create'; name: string }
-  | { type: 'window'; window: Window };
+  | { type: 'window'; window: Window }
+  | { type: 'switch'; name: Toggle }
+  | { type: 'thickness'; value: number }
+  | { type: 'name'; name: TextSetting; text: string }
+  | { type: 'defaults' };
 
 const EMPTY: Slot = { text: '', visible: true };
 
-export const initialState: State = { slots: [EMPTY, ...Array<null>(SLOTS - 1).fill(null)], window: initialWindow };
+export const initialState: State = { slots: [EMPTY, ...Array<null>(SLOTS - 1).fill(null)], window: initialWindow, settings: defaults };
 
 /** Fila por escribir: la que ya esté vacía o el primer hueco. −1 si no queda sitio. */
 export function blankRow({ slots }: Pick<State, 'slots'>): number {
@@ -30,6 +36,7 @@ export function blankRow({ slots }: Pick<State, 'slots'>): number {
 export function reduce(state: State, action: Action): State {
   const { slots } = state;
   const put = (index: number, slot: Slot | null): State => ({ ...state, slots: slots.with(index, slot) });
+  const set = (part: Partial<Settings>): State => ({ ...state, settings: { ...state.settings, ...part } });
   switch (action.type) {
     case 'edit': return put(action.index, { visible: slots[action.index]?.visible ?? true, text: action.text.slice(0, TEXT_LIMIT) });
     case 'toggle': {
@@ -47,5 +54,9 @@ export function reduce(state: State, action: Action): State {
       return put(free, action.type === 'add' ? EMPTY : { visible: true, text: `${action.name} = 1` });
     }
     case 'window': return { ...state, window: action.window };
+    case 'switch': return set({ [action.name]: !state.settings[action.name] });
+    case 'thickness': return set({ thickness: Math.min(THICKNESS.max, Math.max(THICKNESS.min, action.value || defaults.thickness)) });
+    case 'name': return set({ [action.name]: action.text.slice(0, NAME_LIMIT) });
+    case 'defaults': return { ...state, settings: defaults };
   }
 }

@@ -8,10 +8,11 @@ import { blankRow, initialState, reduce, type Action, type State } from './engin
 import { bindGestures } from './gestures';
 import { caretAt, draw, indexAt } from './math';
 import { createPainter } from './painter';
+import { readNumber, type TextSetting, type Toggle } from './settings';
 import type { Special } from './special';
 import { typeset, type Box } from './typeset';
-import { decimalsOf, describeSpecial, itemsOf, nearest, present, sliderRange, tracePoint, withPoint, withValue } from './view-model';
-import { initialWindow, pan, toPixel, toWorld, zoom, type Point } from './window';
+import { decimalsOf, describeSpecial, formatNumber, itemsOf, nearest, present, sliderRange, tracePoint, withPoint, withValue } from './view-model';
+import { initialWindow, pan, rangeOf, toPixel, toWorld, withRange, zoom, type Axis, type Point } from './window';
 
 /** Teclas físicas que abren una estructura, igual que las del panel. */
 const STRUCTURES: Readonly<Record<string, string>> = { '(': '(_)', '/': '/(_)', '^': '^(_)', '|': '|_|', ')': ')' };
@@ -32,6 +33,7 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
   /** Extremo fijo de la selección mientras se amplía. */
   let anchor = 0;
   const sliders = [...root.querySelectorAll<HTMLInputElement>('.graph-slider')];
+  const ranges = [...root.querySelectorAll<HTMLInputElement>('[data-range]')];
   const send = store.dispatch;
   const size = () => ({ width: host.clientWidth, height: host.clientHeight });
 
@@ -53,6 +55,26 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
     if (!reading || selected === null) return null;
     if ('kind' in reading) return { x: reading.x, y: reading.y, text: describeSpecial(store.state, reading, i18n) };
     return tracePoint(store.state, selected, reading.x, i18n);
+  }
+
+  /** Los extremos de cada eje siguen a la gráfica, salvo el que se está escribiendo. */
+  function showRanges(): void {
+    for (const input of ranges) {
+      if (input === document.activeElement) continue;
+      const [axis, end] = input.dataset['range']!.split(':') as [Axis, 'min' | 'max'];
+      const unit = axis === 'x' ? store.state.window.ux : store.state.window.uy;
+      input.value = formatNumber(Number(rangeOf(store.state.window, size(), axis)[end].toFixed(decimalsOf(unit))), i18n.t('point'));
+    }
+  }
+
+  function setRange(input: HTMLInputElement): void {
+    const [axis, end] = input.dataset['range']!.split(':') as [Axis, 'min' | 'max'];
+    const value = readNumber(input.value);
+    const range = { ...rangeOf(store.state.window, size(), axis), ...(value !== null && { [end]: value }) };
+    const window = value === null ? null : withRange(store.state.window, size(), axis, range.min, range.max);
+    if (window) send({ type: 'window', window });
+    input.blur(); // si no valía, vuelve a verse el que hay
+    showRanges();
   }
 
   function render(): void {
@@ -79,6 +101,7 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
     frame ||= requestAnimationFrame(() => {
       frame = 0;
       scene?.redraw();
+      showRanges();
     });
   }
 
@@ -146,7 +169,7 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
     if (index < 0) return null;
     return (toX, toY) => {
       const to = toWorld(window, size(), toX, toY);
-      send({ type: 'edit', index, text: withPoint(store.state.slots[index]!.text, to.x, to.y, decimalsOf(window)) });
+      send({ type: 'edit', index, text: withPoint(store.state.slots[index]!.text, to.x, to.y, window) });
     };
   }
 
@@ -227,6 +250,14 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
       render();
     },
     zoom: (direction) => scale(direction === 'in' ? 1.5 : 1 / 1.5),
+    switch: (name) => send({ type: 'switch', name: name as Toggle }),
+    thickness: (_, value) => send({ type: 'thickness', value: Number(value) }),
+    name: (name, text) => send({ type: 'name', name: name as TextSetting, text }),
+    unit(arg) {
+      const [axis, unit] = arg.split(':') as ['X' | 'Y', string];
+      send({ type: 'name', name: `unit${axis}`, text: unit === '1' ? '' : unit });
+    },
+    defaults: () => send({ type: 'defaults' }),
     full: () => setFull(!full),
     panel() {
       panel = !panel;
@@ -267,6 +298,12 @@ const mount: Mount = (root, { storage, i18n, graphics, sheets }) => {
   // No todos los navegadores avisan con `selectionchange` dentro de un campo.
   document.addEventListener('selectionchange', showCaret, listeners);
   for (const type of ['keyup', 'input', 'focusin', 'focusout']) root.addEventListener(type, () => queueMicrotask(showCaret), listeners);
+  for (const input of ranges) {
+    input.addEventListener('change', () => setRange(input), listeners);
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') setRange(input);
+    }, listeners);
+  }
   // El teclado físico edita con las mismas reglas que el panel.
   root.addEventListener('keydown', (event) => {
     const { key } = event;

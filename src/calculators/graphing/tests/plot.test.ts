@@ -4,7 +4,7 @@ import { sample } from '../plot';
 import { initialWindow, pan, ticks, toPixel, toWorld, zoom, type Window } from '../window';
 
 const size = { width: 400, height: 300 };
-const view: Window = { x: 0, y: 0, unit: 0.05 }; // 20 px por unidad: de −10 a 10
+const view: Window = { x: 0, y: 0, ux: 0.05, uy: 0.05 }; // 20 px por unidad: de −10 a 10
 
 /** Trazos continuos, en unidades de la gráfica. */
 function strokes(text: string, window = view): { x: number; y: number }[][] {
@@ -37,7 +37,7 @@ describe('muestrear', () => {
     expect(strokes('tan(x)')).toHaveLength(7); // asíntotas en ±π/2, ±3π/2 y ±5π/2
   });
   it('los escalones no se unen, pero una pendiente muy fuerte sí', () => {
-    expect(strokes('floor(x)', { x: 0.5, y: 0, unit: 0.01 })).toHaveLength(5);
+    expect(strokes('floor(x)', { x: 0.5, y: 0, ux: 0.01, uy: 0.01 })).toHaveLength(5);
     expect(strokes('atan(1000x)')).toHaveLength(1);
     expect(strokes('1000x')).toHaveLength(1);
   });
@@ -51,7 +51,7 @@ describe('muestrear', () => {
   it('un punto suelto sin valor no abre un hueco visible', () => {
     const parts = strokes('sin(x)/x');
     const gap = parts.length === 1 ? 0 : parts[1]![0]!.x - parts[0]!.at(-1)!.x;
-    expect(gap).toBeLessThan(view.unit);
+    expect(gap).toBeLessThan(view.ux);
   });
   it('sin valores no dibuja nada, y todo cabe en lo que la tarjeta gráfica maneja', () => {
     expect(strokes('sqrt(-1-x^2)')).toEqual([]);
@@ -63,7 +63,7 @@ describe('ventana', () => {
   it('acercar deja quieto el punto señalado', () => {
     const before = toWorld(view, size, 310, 40);
     const near = zoom(view, size, 310, 40, 3);
-    expect(near.unit).toBeCloseTo(view.unit / 3, 12);
+    expect(near.ux).toBeCloseTo(view.ux / 3, 12);
     const after = toWorld(near, size, 310, 40);
     expect(after.x).toBeCloseTo(before.x, 10);
     expect(after.y).toBeCloseTo(before.y, 10);
@@ -80,7 +80,7 @@ describe('ventana', () => {
       far = zoom(far, size, 13, 200, 0.25);
     }
     for (const window of [near, far]) {
-      const marks = ticks(window.x - 200 * window.unit, window.x + 200 * window.unit, window.unit);
+      const marks = ticks(window.x - 200 * window.ux, window.x + 200 * window.ux, window.ux);
       expect(marks.values.length).toBeGreaterThan(1);
       expect(new Set(marks.values.map((v) => toPixel(window, size, v, 0).x)).size).toBe(marks.values.length);
     }

@@ -16,6 +16,7 @@
     <tr><td><code>plot.ts</code>, <code>contour.ts</code></td><td>Puntos de una función y de una ecuación.</td></tr>
     <tr><td><code>special.ts</code></td><td>Raíces, máximos, mínimos y cortes.</td></tr>
     <tr><td><code>window.ts</code></td><td>Trozo de plano visible, zoom y marcas de los ejes.</td></tr>
+    <tr><td><code>settings.ts</code>, <code>Settings.astro</code></td><td>Aspecto de la gráfica y su panel.</td></tr>
     <tr><td><code>engine.ts</code>, <code>codecs.ts</code>, <code>view-model.ts</code></td><td>Estado, guardado y datos para la vista.</td></tr>
     <tr><td><code>keys.ts</code>, <code>edit.ts</code></td><td>Teclas del panel y lo que hacen con el texto y el cursor.</td></tr>
     <tr><td><code>typeset.ts</code>, <code>math.ts</code></td><td>Composición de la fórmula y su HTML.</td></tr>
@@ -46,7 +47,8 @@
     <li>Teclado propio en tres pestañas: números y operaciones, funciones y letras. Los paréntesis se abren ya cerrados con el cursor dentro; <code>)</code> o → salen de ellos. El teclado del sistema no aparece, así que no tapa la gráfica.</li>
     <li>En pantallas pequeñas se ve solo la fila que se edita, y un botón despliega las demás.</li>
     <li>El panel de funciones se puede ocultar, y se recuerda. La pantalla completa deja solo la gráfica; donde el sistema no la permite, llena la ventana de la app.</li>
-    <li>Se guardan las filas y la ventana.</li>
+    <li>Ajustes: mostrar u ocultar puntos notables, cuadrícula, ejes y números; grosor de las curvas; y, por eje, extremos, nombre y unidad. Con unidad π las marcas son −2π, −π, π… Los extremos admiten expresiones como <code>2π</code> y dan a cada eje su propia escala; la casita vuelve a igualarlas.</li>
+    <li>Se guardan las filas, la ventana y los ajustes.</li>
   </ul>
 </section>
 <section id="graphing-limits" data-kind="rules">
