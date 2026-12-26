@@ -81,7 +81,9 @@ const handlers: Handlers = {
 
   operation(state, { id }) {
     const op = operations.get(id);
-    if (id === 'neg' && state.entry !== null) return write(state, flipSign);
+    // Con un número a medias, o aún por empezar, ± es parte de escribirlo.
+    const starting = state.mode === 'waiting' || (state.mode === 'result' && state.value.m === 0n);
+    if (id === 'neg' && (state.entry !== null || starting)) return write(state, flipSign);
     if (op.arity === 2) return { ...pushOperator(state, id, math), entry: null };
     const call = { id, angle: state.angle };
     if (op.arity === 0) return { ...placeOperand(state, op.value(), 'result', { from: ZERO, calls: [call] }), entry: null };

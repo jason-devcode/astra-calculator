@@ -109,6 +109,16 @@ test('pulsar lejos del número no toca el resultado', async ({ page }) => {
   await expect(value(page)).toHaveText('7'); // empieza un número nuevo, como siempre
 });
 
+test('el signo se puede pulsar antes que el número', async ({ page }) => {
+  const sign = page.getByRole('button', { name: 'Cambiar signo' });
+  await sign.click();
+  await expect(value(page)).toHaveText('-0');
+  await page.keyboard.type('12*');
+  await sign.click();
+  await page.keyboard.type('3=');
+  await expect(value(page)).toHaveText('36');
+});
+
 test('las flechas, Inicio y Fin mueven el cursor', async ({ page }) => {
   const caret = value(page).locator('.calc-before');
   await page.keyboard.type('1234');

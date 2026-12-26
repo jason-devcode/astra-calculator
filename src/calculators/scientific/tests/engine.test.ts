@@ -79,6 +79,29 @@ describe('escribir números', () => {
   });
 });
 
+describe('signo antes del número', () => {
+  const entry = (keys: string) => press(keys, start()).entry;
+  it('se ve el signo y lo que se escribe después es negativo', () => {
+    expect(entry('neg')).toBe('-0');
+    expect(entry('neg 12')).toBe('-12');
+    expect(entry('neg .5')).toBe('-0.5');
+    expect(entry('neg neg 5')).toBe('5');
+    expect(run('5 mul neg 3 =')).toBe('-15');
+    expect(run('2 pow neg 1 =')).toBe('0.5');
+    expect(run('( neg 3 add 1 ) mul 2 =')).toBe('-4');
+  });
+  it('se olvida al borrar o al empezar otra cosa', () => {
+    expect(entry('neg <')).toBe('0');
+    expect(entry('neg CE 5')).toBe('5');
+    expect(entry('neg add 5')).toBe('5');
+  });
+  it('sobre un resultado sigue cambiando su signo', () => {
+    expect(run('2 add 3 = neg')).toBe('-5');
+    expect(run('9 sqrt neg')).toBe('-3');
+    expect(run('5 add 2 sqrt neg square =')).toBe('7');
+  });
+});
+
 describe('cursor', () => {
   const at = (after: number, keys: string) => reduce(press(keys, start()), { type: 'caret', after });
   const entry = (after: number, keys: string, then: string) => press(then, at(after, keys)).entry;

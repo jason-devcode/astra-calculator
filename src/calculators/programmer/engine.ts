@@ -21,6 +21,8 @@ export interface State extends Env, Flow<Word> {
   readonly error: ErrorCode | null;
   /** Se intentó escribir un número que no cabe. No interrumpe la cuenta; lo retira la siguiente acción. */
   readonly outOfRange: boolean;
+  /** Se pulsó ± antes que la primera cifra: el número que empieza será negativo. Un entero no distingue -0. */
+  readonly minus: boolean;
   /** Cifras a la derecha del cursor; 0 es el final. */
   readonly caret: number;
 }
@@ -41,7 +43,7 @@ export type Action =
 
 export const initialState: State = {
   base: 10, width: 64, signed: true, carry: false, value: 0n, tokens: [], mode: 'result',
-  repeat: null, memory: null, history: [], error: null, outOfRange: false, caret: 0,
+  repeat: null, memory: null, history: [], error: null, outOfRange: false, minus: false, caret: 0,
 };
 
 /** Las operaciones binarias con el ancho y el signo actuales; va anotando el acarreo. */
@@ -60,7 +62,7 @@ function arithmetic(state: State): Algebra<Word> & { readonly carry: boolean } {
   };
 }
 
-const cleared = (state: State): State => ({ ...state, value: 0n, tokens: [], mode: 'result', repeat: null, carry: false });
+const cleared = (state: State): State => ({ ...state, minus: false, value: 0n, tokens: [], mode: 'result', repeat: null, carry: false });
 
 /** El valor tal como se escribe en la base activa. */
 const shown = (state: State): bigint => (state.base === 10 ? read(state.value, state) : state.value);
@@ -79,11 +81,15 @@ function atCaret(state: State): { high: bigint; low: bigint; unit: bigint; negat
   const value = state.mode === 'typing' ? shown(state) : 0n;
   const size = value < 0n ? -value : value;
   const unit = BigInt(state.base) ** BigInt(state.caret);
-  return { high: size / unit, low: size % unit, unit, negative: value < 0n };
+  return { high: size / unit, low: size % unit, unit, negative: value < 0n || state.minus };
 }
 
-/** El cursor solo existe dentro de lo que se está escribiendo. */
-function clampCaret(state: State): State {
+/** Solo DEC con signo admite negativos. */
+const admitsMinus = ({ base, signed }: State): boolean => base === 10 && signed;
+
+/** El cursor y el signo pendiente solo existen mientras se escribe. */
+function tidy(state: State): State {
+  if (state.minus && (state.mode !== 'typing' || state.value !== 0n || !admitsMinus(state))) state = { ...state, minus: false };
   if (state.caret === 0) return state;
   const value = shown(state);
   const digits = value === 0n ? 0 : (value < 0n ? -value : value).toString(state.base).length;
@@ -107,6 +113,9 @@ const handlers: Handlers = {
   operation(state, { id }) {
     const op = operations.get(id);
     if (op.arity === 2) return pushOperator(state, id, arithmetic(state));
+    // Con el número aún por empezar, ± es su primera pulsación.
+    const starting = state.mode === 'waiting' || (state.mode !== 'closed' && state.value === 0n);
+    if (id === 'neg' && starting && admitsMinus(state)) return { ...placeOperand(state, 0n, 'typing'), minus: !state.minus };
     const { value, carry } = evaluate.unary(op, state.value, state);
     const mode = op.keepsTyping && state.mode === 'typing' ? 'typing' : 'result';
     return { ...placeOperand(state, value, mode), carry };
@@ -127,11 +136,11 @@ const handlers: Handlers = {
     if (state.mode !== 'typing') return state;
     const { high, low, unit, negative } = atCaret(state);
     const size = (high / BigInt(state.base)) * unit + low;
-    return { ...state, value: wrap(negative ? -size : size, state.width) };
+    return { ...state, minus: false, value: wrap(negative ? -size : size, state.width) };
   },
 
   clear: cleared,
-  clearEntry: (state) => placeOperand(state, 0n, 'typing'),
+  clearEntry: (state) => ({ ...placeOperand(state, 0n, 'typing'), minus: false }),
 
   // El número deja de estar «escribiéndose»: seguir en otra base mezclaría dígitos.
   base: (state, { base }) =>
@@ -195,7 +204,7 @@ export function reduce(state: State, action: Action): State {
   }
   if (state.outOfRange) state = { ...state, outOfRange: false };
   try {
-    return clampCaret((handlers[action.type] as (s: State, a: Action) => State)(state, action));
+    return tidy((handlers[action.type] as (s: State, a: Action) => State)(state, action));
   } catch (error) {
     if (!(error instanceof CalcError)) throw error;
     return { ...cleared(state), caret: 0, error: error.code as ErrorCode };

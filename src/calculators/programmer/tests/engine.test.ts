@@ -5,7 +5,8 @@ import { HISTORY_LIMIT } from '@/core/flow';
 import { initialState, reduce, type Action, type State } from '../engine';
 import { format } from '../word';
 import { operations } from '../operations';
-import { press, run, start } from './helpers';
+import { createPresenter } from '../view-model';
+import { i18n, press, run, start } from './helpers';
 
 describe('expresiones', () => {
   it.each([
@@ -73,6 +74,34 @@ describe('con y sin signo', () => {
     expect(reduce(state, { type: 'memory', op: 'recall' }).value).toBe(255n);
   });
   it('sin signo se divide como positivo', () => expect(run('200 div 3 =', 10, 8, false)).toBe('66'));
+});
+
+describe('signo antes del número', () => {
+  const shown = (keys: string, base: Base = 10, width: Width = 64, signed = true) => createPresenter(i18n('es'))(press(keys, start(base, width, signed)))['value'];
+  it('se ve el signo y lo que se escribe después es negativo', () => {
+    expect(shown('neg')).toBe('-0');
+    expect(shown('neg 12')).toBe('-12');
+    expect(shown('neg 0 5')).toBe('-5');
+    expect(shown('neg neg 5')).toBe('5');
+    expect(run('5 mul neg 3 =')).toBe('-15');
+    expect(run('( neg 3 add 1 ) mul 2 =')).toBe('-4');
+  });
+  it.each([[8, '128'], [16, '32768'], [32, '2147483648'], [64, '9223372036854775808']] as const)('con %i bits se puede escribir el mínimo entero', (width, minimum) => {
+    expect(run(`neg ${minimum}`, 10, width)).toBe(`-${minimum}`);
+  });
+  it('se olvida al borrar o al empezar otra cosa', () => {
+    expect(shown('neg <')).toBe('0');
+    expect(shown('neg CE 5')).toBe('5');
+    expect(shown('neg AC 5')).toBe('5');
+    expect(shown('neg add 5')).toBe('5');
+    expect(shown('5 neg < 7')).toBe('7');
+    expect(shown('neg div 0 = 5')).toBe('5');
+  });
+  it('sobre un resultado sigue cambiando su signo', () => expect(run('2 add 3 = neg')).toBe('-5'));
+  it('sin signo o en otras bases no hay negativos que empezar', () => {
+    expect(shown('neg 5', 10, 8, false)).toBe('5');
+    expect(shown('neg 5', 16)).toBe('5');
+  });
 });
 
 describe('cursor', () => {

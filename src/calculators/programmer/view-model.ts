@@ -68,7 +68,7 @@ export function createPresenter(i18n: Pick<I18n, 'lang' | 't'>): (state: State) 
 
   return (state) => {
     const { value, base, width } = state;
-    const text = show(value, base, state);
+    const text = state.minus ? '-0' : show(value, base, state);
     const [before, after] = splitAtCaret(text, state.caret, i18n.t('thousands'));
     const view: Record<string, unknown> = {
       before, after,
