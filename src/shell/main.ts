@@ -1,24 +1,39 @@
-import type { Mount } from '@/core/contracts';
+import type { Dictionary, Lang, Mount } from '@/core/contracts';
 import { createHost, type Slot } from './host';
-import { servicesFor } from './services';
+import { createI18n } from './i18n';
+import { initLanguage } from './language';
+import { createServices, createStorage } from './services';
 import { initTheme } from './theme';
 
 const clients = import.meta.glob<Mount>('/src/calculators/*/client.ts', { import: 'default' });
+const dictionaries = import.meta.glob<Dictionary>(['/src/calculators/*/i18n/*.ts', '/src/ui/i18n/*.ts'], { import: 'default' });
+
+const i18n = createI18n(
+  (namespace, lang) => dictionaries[namespace === 'ui' ? `/src/ui/i18n/${lang}.ts` : `/src/calculators/${namespace}/i18n/${lang}.ts`]!(),
+  document.documentElement.lang as Lang, // fijado por public/boot.js
+);
 
 const slots = new Map<string, Slot>();
 for (const root of document.querySelectorAll<HTMLElement>('[data-calculator]')) {
   const id = root.dataset['calculator']!;
-  slots.set(id, { root, load: clients[`/src/calculators/${id}/client.ts`]! });
+  slots.set(id, {
+    root,
+    async load() {
+      const [mount] = await Promise.all([clients[`/src/calculators/${id}/client.ts`]!(), i18n.use(id)]);
+      return mount;
+    },
+  });
 }
 
-initTheme(servicesFor('shell').storage);
-
-const host = createHost(slots, servicesFor);
+const storage = createStorage('shell');
+const language = initLanguage(storage, i18n);
+const host = createHost(slots, (id) => createServices(id, i18n.scope(id)));
 const nav = document.getElementById('nav')!;
 
 async function route(): Promise<void> {
   const requested = location.hash.slice(1);
   await host.open(slots.has(requested) ? requested : [...slots.keys()][0]!);
+  language.translatePage();
   for (const link of nav.querySelectorAll('a')) {
     if (link.hash === `#${host.current}`) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
@@ -26,5 +41,7 @@ async function route(): Promise<void> {
   if (nav.matches(':popover-open')) nav.hidePopover();
 }
 
+await i18n.use('ui');
+initTheme(storage, i18n.scope('ui'));
 addEventListener('hashchange', route);
-void route();
+await route();

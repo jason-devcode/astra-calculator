@@ -9,7 +9,7 @@ import { format, parseNumber } from './word';
 const BASES: readonly unknown[] = [2, 8, 10, 16];
 const WIDTHS: readonly unknown[] = [8, 16, 32, 64];
 
-const mount: Mount = (root, { storage }) => {
+const mount: Mount = (root, { storage, i18n }) => {
   const base = storage.get('base');
   const width = storage.get('width');
   const signed = storage.get('signed') !== false; // con signo salvo que se haya elegido lo contrario
@@ -19,7 +19,7 @@ const mount: Mount = (root, { storage }) => {
     ...(WIDTHS.includes(width) && { width: width as Width }),
   }, reduce);
 
-  const present = createPresenter();
+  const present = createPresenter(i18n);
   const patch = bindView(root);
   let tab = storage.get('tab') === 'bits' ? 'bits' : 'pad';
   const render = (): void => patch({ ...present(store.state), tab });
@@ -58,14 +58,14 @@ const mount: Mount = (root, { storage }) => {
     event.preventDefault();
   }, clipboard);
   document.addEventListener('paste', (event) => {
-    const value = parseNumber(event.clipboardData?.getData('text/plain') ?? '', store.state.base);
+    const value = parseNumber(event.clipboardData?.getData('text/plain') ?? '', store.state.base, i18n.t('thousands'));
     if (value !== null) send({ type: 'enter', value });
   }, clipboard);
 
-  const unsubscribe = store.subscribe(render);
+  const subscriptions = [store.subscribe(render), i18n.subscribe(render)];
   render();
   return () => {
-    unsubscribe();
+    for (const unsubscribe of subscriptions) unsubscribe();
     stopActions();
     clipboard.abort();
   };

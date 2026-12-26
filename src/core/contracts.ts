@@ -1,9 +1,15 @@
 /** Contratos entre el shell y las calculadoras. Es lo único que ambos lados comparten. */
 
+export const LANGS = ['es', 'en'] as const;
+export type Lang = (typeof LANGS)[number];
+
+/** Textos de un módulo en un idioma. Admiten huecos `{nombre}`. */
+export type Dictionary = Readonly<Record<string, string>>;
+
 export interface CalculatorManifest {
   /** Debe coincidir con el nombre de la carpeta. */
   readonly id: string;
-  readonly title: string;
+  readonly title: Readonly<Record<Lang, string>>;
   /** Posición en el menú; la menor se abre primero. */
   readonly order: number;
 }
@@ -17,6 +23,15 @@ export type Mount = (root: HTMLElement, services: Services) => Dispose;
 export interface Services {
   readonly storage: KeyValueStore;
   readonly graphics: Graphics;
+  readonly i18n: I18n;
+}
+
+/** Textos de la propia calculadora, ya cargados al montar. Los del HTML los traduce el shell. */
+export interface I18n {
+  readonly lang: Lang;
+  t(key: string, params?: Readonly<Record<string, string | number>>): string;
+  /** Avisa tras cambiar de idioma, con los textos nuevos disponibles. */
+  subscribe(listener: () => void): Dispose;
 }
 
 export interface KeyValueStore {

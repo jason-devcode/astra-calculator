@@ -18,10 +18,8 @@ export type Outcome = bigint | { readonly value: bigint; readonly carry: boolean
 
 interface OperationInfo {
   readonly id: string;
-  /** Texto de la tecla. */
+  /** Texto de la tecla, igual en todos los idiomas. Su nombre accesible es `op.<id>` en `i18n/`. */
   readonly label: string;
-  /** Nombre accesible. */
-  readonly name: string;
   /** `event.key` que la activan. */
   readonly keys?: readonly string[];
   /** `upper`: bandeja, grupo de arriba (por defecto). `lower`: grupo de abajo, mover bits. `pad`: teclado. */
@@ -44,5 +42,11 @@ export interface UnaryOperation extends OperationInfo {
 
 export type Operation = BinaryOperation | UnaryOperation;
 
-/** Error esperable de cálculo; su mensaje se muestra al usuario. */
-export class CalcError extends Error {}
+export type ErrorCode = 'divideByZero' | 'negativeShift' | 'tooLong';
+
+/** Error esperable de cálculo. El motor no contiene frases: el texto es `error.<code>` en `i18n/`. */
+export class CalcError extends Error {
+  constructor(readonly code: ErrorCode) {
+    super(code);
+  }
+}

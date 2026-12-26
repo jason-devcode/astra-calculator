@@ -2,10 +2,11 @@ import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { Width } from '../contracts';
 import { evaluate } from '../evaluate';
-import { reduce } from '../engine';
+import { reduce, type State } from '../engine';
 import { operations } from '../operations';
+import { createPresenter } from '../view-model';
 import { format } from '../word';
-import { press, run, start } from './helpers';
+import { i18n, press, run, start } from './helpers';
 
 // Límites y cocientes escritos a mano; tercio y resto son los de 2^(n-1) entre 3.
 const widths = [
@@ -16,10 +17,18 @@ const widths = [
 ] as const;
 
 const notices = {
-  8: ['BYTE con signo: de −128 a 127', 'BYTE sin signo: de 0 a 255', 'BYTE: caben 8 bits'],
-  16: ['WORD con signo: de −32.768 a 32.767', 'WORD sin signo: de 0 a 65.535', 'WORD: caben 16 bits'],
-  32: ['DWORD con signo: de −2³¹ a 2³¹−1', 'DWORD sin signo: de 0 a 2³²−1', 'DWORD: caben 32 bits'],
-  64: ['QWORD con signo: de −2⁶³ a 2⁶³−1', 'QWORD sin signo: de 0 a 2⁶⁴−1', 'QWORD: caben 64 bits'],
+  es: {
+    8: ['BYTE con signo: de −128 a 127', 'BYTE sin signo: de 0 a 255', 'BYTE: caben 8 bits'],
+    16: ['WORD con signo: de −32.768 a 32.767', 'WORD sin signo: de 0 a 65.535', 'WORD: caben 16 bits'],
+    32: ['DWORD con signo: de −2³¹ a 2³¹−1', 'DWORD sin signo: de 0 a 2³²−1', 'DWORD: caben 32 bits'],
+    64: ['QWORD con signo: de −2⁶³ a 2⁶³−1', 'QWORD sin signo: de 0 a 2⁶⁴−1', 'QWORD: caben 64 bits'],
+  },
+  en: {
+    8: ['Signed BYTE: −128 to 127', 'Unsigned BYTE: 0 to 255', 'BYTE: 8 bits at most'],
+    16: ['Signed WORD: −32,768 to 32,767', 'Unsigned WORD: 0 to 65,535', 'WORD: 16 bits at most'],
+    32: ['Signed DWORD: −2³¹ to 2³¹−1', 'Unsigned DWORD: 0 to 2³²−1', 'DWORD: 32 bits at most'],
+    64: ['Signed QWORD: −2⁶³ to 2⁶³−1', 'Unsigned QWORD: 0 to 2⁶⁴−1', 'QWORD: 64 bits at most'],
+  },
 } as const;
 
 describe.each(widths)('$width bits', ({ width, half, top, full, third, Signed, Unsigned }) => {
@@ -56,14 +65,16 @@ describe.each(widths)('$width bits', ({ width, half, top, full, third, Signed, U
     });
   });
 
-  it('explica el límite cuando un dígito no cabe, y lo retira al seguir', () => {
-    const [signed, unsigned, bits] = notices[width];
+  it.each(['es', 'en'] as const)('explica el límite en %s cuando un dígito no cabe, y lo retira al seguir', (lang) => {
+    const [signed, unsigned, bits] = notices[lang][width];
+    const notice = (state: State) => createPresenter(i18n(lang))(state)['notice'];
     const rejected = press(half, start(10, width));
-    expect(rejected).toMatchObject({ notice: signed, error: null });
-    expect(press('add', rejected).notice).toBeNull();
-    expect(press(`${full}0`, start(10, width, false)).notice).toBe(unsigned);
-    expect(press('F'.repeat(width / 4 + 1), start(16, width)).notice).toBe(bits);
-    expect(press(top, start(10, width)).notice).toBeNull();
+    expect(rejected.error).toBeNull();
+    expect(notice(rejected)).toBe(signed);
+    expect(notice(press('add', rejected))).toBe('');
+    expect(notice(press(`${full}0`, start(10, width, false)))).toBe(unsigned);
+    expect(notice(press('F'.repeat(width / 4 + 1), start(16, width)))).toBe(bits);
+    expect(notice(press(top, start(10, width)))).toBe('');
   });
 
   it('cambiar la lectura no altera los bits', () => {

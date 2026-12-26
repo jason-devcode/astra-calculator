@@ -14,6 +14,7 @@
     <tr><td><code>contracts.ts</code></td><td>Tipos y contrato <code>Operation</code></td></tr>
     <tr><td><code>word.ts</code></td><td>Complemento a dos, formato y lectura de números</td></tr>
     <tr><td><code>operations/</code></td><td>Funciones de la calculadora</td></tr>
+    <tr><td><code>i18n/</code></td><td>Textos en español e inglés. El motor solo devuelve códigos</td></tr>
     <tr><td><code>icons.ts</code></td><td>Dibujos de modo, memoria, funciones y símbolos del teclado. El tamaño usa números: se leen antes que un dibujo</td></tr>
     <tr><td><code>evaluate.ts</code></td><td>Precedencia y paréntesis (shunting-yard)</td></tr>
     <tr><td><code>engine.ts</code></td><td>Estado y acciones, puro</td></tr>
@@ -23,8 +24,8 @@
 </section>
 <section id="programmer-add-function" data-kind="contract">
   <h2>Añadir una función</h2>
-  <p>Un objeto en una lista de <code>operations/</code>. Su tecla aparece sola en la bandeja (arriba, o abajo con <code>place: 'lower'</code>, el grupo de mover bits) y el resultado se ajusta solo al ancho. Opcional: un dibujo con el mismo <code>id</code> en <code>icons.ts</code>; con él, <code>label</code> va en pequeño debajo; sin él, ocupa la tecla.</p>
-  <pre>{ id: 'popcount', label: 'Pop', name: 'Contar unos', arity: 1,
+  <p>Un objeto en una lista de <code>operations/</code>. Su tecla aparece sola en la bandeja (arriba, o abajo con <code>place: 'lower'</code>, el grupo de mover bits) y el resultado se ajusta solo al ancho. Su nombre accesible va en <code>i18n/</code> como <code>op.&lt;id&gt;</code>, en los dos idiomas. Opcional: un dibujo con el mismo <code>id</code> en <code>icons.ts</code>; con él, <code>label</code> va en pequeño debajo; sin él, ocupa la tecla.</p>
+  <pre>{ id: 'popcount', label: 'Pop', arity: 1,
   apply: (a) =&gt; BigInt(a.toString(2).replaceAll('0', '').length) }</pre>
 </section>
 <section id="programmer-behavior" data-kind="rules">

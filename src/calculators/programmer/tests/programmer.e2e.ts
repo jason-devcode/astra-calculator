@@ -148,6 +148,31 @@ test('recuerda si se estaba en Teclado o en Bits', async ({ page }) => {
   await expect(page.getByRole('button', { name: '7', exact: true })).toBeVisible();
 });
 
+test('en inglés no queda ningún texto en español', async ({ page }) => {
+  const texts = () => page.evaluate(() => [...document.querySelectorAll('body *')].flatMap((el) => [
+    el.getAttribute('aria-label'), el.getAttribute('title'),
+    ...[...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent),
+  ]).map((text) => text?.trim()).filter((text): text is string => !!text));
+  const spanish = new Set(await texts());
+  await page.getByRole('button', { name: /^Idioma:/ }).click();
+  await expect(page.getByRole('heading', { name: 'Programmer' })).toBeVisible();
+  const same = [...new Set(await texts())].filter((text) => spanish.has(text));
+  // Lo único común son símbolos, siglas y nombres propios.
+  expect(same.filter((text) => /[a-záéíóúñ]{3}/i.test(text)).sort()).toEqual([
+    'And', 'Astra Calculator', 'Auto', 'BIN', 'BYTE', 'BYTE, 8 bits', 'Bits', 'DEC', 'DWORD', 'DWORD, 32 bits', 'HEX', 'Lsh', 'Mod', 'Nand', 'Nor',
+    'Not', 'OCT', 'QWORD', 'QWORD, 64 bits', 'RcL', 'RcR', 'RoL', 'RoR', 'Rsh', 'WORD', 'WORD, 16 bits', 'Xor',
+    ...Array.from({ length: 64 }, (_, i) => `Bit ${i}`),
+  ].sort());
+});
+
+test('cambiar de idioma conserva la cuenta en curso', async ({ page }) => {
+  await page.keyboard.type('1000+234');
+  await page.getByRole('button', { name: /^Idioma:/ }).click();
+  await expect(page.locator('.prog-expression')).toHaveText('1,000 +');
+  await page.keyboard.press('Enter');
+  await expect(value(page)).toHaveText('1,234');
+});
+
 test('copia el valor y pega números', async ({ page }) => {
   const result = await page.evaluate(() => {
     const paste = new DataTransfer();
@@ -311,8 +336,11 @@ test('montar y desmontar no deja listeners ni nodos', async ({ page, browserName
   const cycle = (times: number) => page.evaluate(async (n) => {
     const { default: mount } = await import(/* @vite-ignore */ '/src/calculators/programmer/client.ts' as string);
     const root = document.querySelector('main')!;
-    const services = { storage: { get: () => null, set() {} } };
+    const listeners = new Set();
+    const subscribe = (listener: () => void) => (listeners.add(listener), () => listeners.delete(listener));
+    const services = { storage: { get: () => null, set() {} }, i18n: { lang: 'es', t: (key: string) => key, subscribe } };
     for (let i = 0; i < n; i++) mount(root, services)();
+    if (listeners.size) throw new Error('quedan suscripciones al idioma');
   }, times);
   await cycle(20);
   const before = await measure();

@@ -45,6 +45,7 @@
   button { touch-action: manipulation; }
   :focus-visible { @apply outline-2 -outline-offset-2 outline-primary; }
   [hidden] { display: none !important; }
+  [data-pending] body { visibility: hidden; } /* hasta traducir: véase public/boot.js */
 }
 
 @layer components {
@@ -92,6 +93,14 @@
   }
 
   /* Solo se ve el modo activo: automático, claro u oscuro. */
+  [data-lang-toggle] {
+    > small { display: none; }
+    svg { @apply size-5; }
+    small { @apply text-[10px] leading-3; }
+    &.icon-button { place-content: center; justify-items: center; }
+  }
+  [data-lang-mode='auto'] [data-lang-toggle] > .lang-auto, [data-lang-mode='es'] [data-lang-toggle] > .lang-es, [data-lang-mode='en'] [data-lang-toggle] > .lang-en { display: block; }
+
   [data-theme-toggle] {
     > span { display: none; justify-items: center; }
     svg { @apply size-5; }

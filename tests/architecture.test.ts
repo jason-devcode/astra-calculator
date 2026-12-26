@@ -2,6 +2,7 @@ import { existsSync, globSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { Window } from 'happy-dom';
 import { describe, expect, it } from 'vitest';
+import { LANGS } from '../src/core/contracts';
 
 const read = (path: string) => readFileSync(path, 'utf8');
 const sources = globSync('src/**/*.{ts,astro}');
@@ -40,11 +41,28 @@ describe('límites entre módulos', () => {
     expect(mentions).toEqual([]);
   });
 
-  it('cada calculadora tiene los cuatro archivos del contrato', () => {
+  it('cada calculadora tiene los archivos del contrato', () => {
     const missing = calculators.flatMap((id) =>
-      ['View.astro', 'client.ts', 'module.html'].filter((file) => !existsSync(join('src/calculators', id, file))).map((file) => `${id}/${file}`));
+      ['View.astro', 'client.ts', 'module.html', 'i18n/es.ts', 'i18n/en.ts'].filter((file) => !existsSync(join('src/calculators', id, file))).map((file) => `${id}/${file}`));
     expect(missing).toEqual([]);
   });
+});
+
+it('cada texto existe, con los mismos huecos, en todos los idiomas', async () => {
+  const folders = new Set(globSync('src/**/i18n/*.ts').filter((path) => !path.includes('.test.')).map(dirname));
+  expect(folders.size).toBeGreaterThan(0);
+  for (const folder of folders) {
+    const shape = async (lang: string) => {
+      const { default: words } = await import(/* @vite-ignore */ resolve(folder, `${lang}.ts`)) as { default: Record<string, string> };
+      return Object.fromEntries(Object.entries(words).map(([key, text]) => [key, text.match(/\{\w+\}/g)?.sort() ?? []]));
+    };
+    expect(await shape('en'), folder).toEqual(await shape('es'));
+  }
+});
+
+it('boot.js conoce los mismos idiomas que el contrato', () => {
+  const listed = read('public/boot.js').match(/langs = \[(.*?)\]/)![1]!.match(/\w+/g);
+  expect(listed).toEqual([...LANGS]);
 });
 
 it('los tests esperan a fc.assert, que es asíncrono: sin ello un fallo no cuenta', () => {

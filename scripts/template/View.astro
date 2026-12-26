@@ -1,7 +1,12 @@
 ---
 import AppBar from '@/ui/AppBar.astro';
 import Key from '@/ui/Key.astro';
+import { texts } from '@/ui/text';
+import es from './i18n/es';
+import manifest from './manifest';
+
+const t = texts(manifest.id, es);
 ---
-<AppBar title="__TITLE__" />
+<AppBar title={manifest.title} />
 <output class="block p-4 text-right text-4xl" data-text="value">0</output>
-<div class="grid h-14 p-2"><Key do="increment" kind="primary" name="Sumar uno">+1</Key></div>
+<div class="grid h-14 p-2"><Key do="increment" kind="primary" name={t('increment')}>+1</Key></div>

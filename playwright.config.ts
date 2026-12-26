@@ -4,7 +4,7 @@ export default defineConfig({
   testDir: '.',
   testMatch: ['src/**/*.e2e.ts', 'tests/**/*.e2e.ts'],
   fullyParallel: true,
-  use: { baseURL: 'http://localhost:4321', channel: 'chrome' }, // el Chrome del sistema: sin descargas
+  use: { baseURL: 'http://localhost:4321', channel: 'chrome', locale: 'es-ES' }, // el Chrome del sistema: sin descargas
   projects: [
     { name: 'escritorio', use: { ...devices['Desktop Chrome'] } },
     { name: 'movil', use: { ...devices['Pixel 7'] } },

@@ -1,7 +1,7 @@
-import type { KeyValueStore, Services } from '@/core/contracts';
+import type { I18n, KeyValueStore, Services } from '@/core/contracts';
 
 /** localStorage con espacio de nombres. Guardar es opcional: si falla, la app sigue. */
-function createStorage(namespace: string): KeyValueStore {
+export function createStorage(namespace: string): KeyValueStore {
   const path = (key: string) => `astra.${namespace}.${key}`;
   return {
     get(key) {
@@ -21,7 +21,8 @@ function createStorage(namespace: string): KeyValueStore {
   };
 }
 
-export const servicesFor = (id: string): Services => ({
+export const createServices = (id: string, i18n: I18n): Services => ({
+  i18n,
   storage: createStorage(id),
   graphics: {
     // Se descarga solo cuando una calculadora dibuja.

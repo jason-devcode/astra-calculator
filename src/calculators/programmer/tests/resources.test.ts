@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { initialState, reduce, type State } from '../engine';
 import { createPresenter } from '../view-model';
-import { press, start } from './helpers';
+import { i18n, press, start } from './helpers';
 
 const heap = (): number => {
   globalThis.gc!();
@@ -9,7 +9,7 @@ const heap = (): number => {
 };
 
 it('memoria: una sesión larga no retiene estados anteriores', () => {
-  const present = createPresenter();
+  const present = createPresenter(i18n('es'));
   let state: State = start();
   const session = (operations: number) => {
     for (let i = 0; i < operations; i++) {
@@ -34,7 +34,7 @@ it('memoria: el estado antiguo se puede recolectar', async () => {
 });
 
 it('rendimiento: 20.000 acciones con su vista a menos de 50 µs cada una', () => {
-  const present = createPresenter();
+  const present = createPresenter(i18n('es'));
   let state = start(16);
   const t = performance.now();
   for (let i = 0; i < 20_000; i++) {
@@ -56,5 +56,5 @@ it('una expresión sin fin avisa en vez de crecer', () => {
   expect(press('1 add '.repeat(300), start()).error).toBeNull(); // el error se limpia al seguir escribiendo
   let state = start();
   for (let i = 0; i < 300 && !state.error; i++) state = press('1 add', state);
-  expect(state.error).toContain('demasiado larga');
+  expect(state.error).toBe('tooLong');
 });

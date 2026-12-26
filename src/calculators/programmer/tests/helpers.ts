@@ -1,6 +1,12 @@
+import type { I18n, Lang } from '@/core/contracts';
+import { translate } from '@/core/translate';
 import type { Base, Width } from '../contracts';
 import { initialState, reduce, type State } from '../engine';
+import en from '../i18n/en';
+import es from '../i18n/es';
 import { format } from '../word';
+
+export const i18n = (lang: Lang): Pick<I18n, 'lang' | 't'> => ({ lang, t: (key, params) => translate({ es, en }[lang], key, params) });
 
 /**
  * Pulsa teclas escritas como texto: "FF and F =".

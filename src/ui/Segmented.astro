@@ -1,21 +1,22 @@
 ---
 import Icon from './Icon.astro';
 import type { Drawing } from './drawing';
+import { mark, textOf, type Text } from './text';
 
 interface Props {
-  label: string;
+  label: Text;
   /** Acción que se dispara y clave de la vista que marca la opción activa. */
   name: string;
   /** `caption` va en pequeño bajo `text`. Con `icon`, `hint` (o `text`) pasa a ser su nombre accesible. */
-  options: readonly { value: string | number; text: string; hint?: string; icon?: Drawing; caption?: string }[];
+  options: readonly { value: string | number; text: Text; hint?: Text; icon?: Drawing; caption?: Text }[];
 }
 const { label, name, options } = Astro.props;
 ---
-<div class="segmented" role="group" aria-label={label}>
+<div class="segmented" role="group" {...mark({ label })}>
   {options.map(({ value, text, hint = text, icon, caption }) => (
-    <button type="button" data-do={`${name}:${value}`} data-pressed={`${name}=${value}`} aria-label={hint} title={hint}>
-      {icon ? <Icon drawing={icon} /> : <span>{text}</span>}
-      {caption && <small>{caption}</small>}
+    <button type="button" data-do={`${name}:${value}`} data-pressed={`${name}=${value}`} {...mark({ label: hint, title: hint })}>
+      {icon ? <Icon drawing={icon} /> : <span {...mark({ text })}>{textOf(text)}</span>}
+      {caption && <small {...mark({ text: caption })}>{textOf(caption)}</small>}
     </button>
   ))}
 </div>

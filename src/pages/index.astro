@@ -1,6 +1,10 @@
 ---
 import '@/ui/theme.css';
+import es from '@/ui/i18n/es';
+import { mark, textOf, texts } from '@/ui/text';
 import { calculators } from '@/shell/catalog';
+
+const t = texts('ui', es);
 ---
 <!doctype html>
 <html lang="es" data-single={calculators.length === 1 ? '' : undefined}>
@@ -9,16 +13,16 @@ import { calculators } from '@/shell/catalog';
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content="Calculadora modular multiplataforma" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-    <script is:inline src="/theme.js"></script>
+    <script is:inline src="/boot.js"></script>
     <title>Astra Calculator</title>
   </head>
   <body>
     {calculators.map(({ id, View }, i) => (
       <main class="h-full" data-calculator={id} hidden={i > 0}><View /></main>
     ))}
-    <nav id="nav" popover class="side-sheet side-sheet-start" aria-label="Calculadoras">
+    <nav id="nav" popover class="side-sheet side-sheet-start" {...mark({ label: t('nav.label') })}>
       <p class="px-7 py-4 text-lg font-medium">Astra Calculator</p>
-      {calculators.map(({ id, title }) => <a class="nav-item" href={`#${id}`}>{title}</a>)}
+      {calculators.map(({ id, title }) => <a class="nav-item" href={`#${id}`} {...mark({ text: title })}>{textOf(title)}</a>)}
     </nav>
     <script>import '@/shell/main';</script>
   </body>

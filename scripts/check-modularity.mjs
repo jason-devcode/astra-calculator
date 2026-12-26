@@ -31,7 +31,7 @@ async function scenario(name, removed) {
     await run(bin('vitest'), ['run', '--exclude', '**/resources.test.ts'], { cwd: dir });
 
     const expected = [...existing.filter((id) => id !== removed), 'demo'];
-    const page = await browser.newPage();
+    const page = await browser.newPage({ locale: 'es-ES' });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -50,6 +50,8 @@ async function scenario(name, removed) {
     await page.getByRole('button', { name: 'Sumar uno' }).click();
     assert.equal(await page.locator('[data-calculator=demo] output').textContent(), '1');
     assert.equal(await page.locator('main:visible').count(), 1);
+    await page.getByRole('button', { name: /^Idioma:/ }).last().click();
+    await page.getByRole('button', { name: 'Add one' }).waitFor();
     assert.deepEqual(errors, []);
     console.log(`✓ ${name}`);
   } finally {

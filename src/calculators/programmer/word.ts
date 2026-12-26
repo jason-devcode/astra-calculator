@@ -13,12 +13,13 @@ export const format = (word: Word, base: Base, width: Width, isSigned = true): s
   (base === 10 ? read(word, { width, signed: isSigned }) : word).toString(base).toUpperCase();
 
 const GROUPS: Record<Base, readonly [size: number, separator: string]> = {
-  2: [4, ' '], 8: [3, ' '], 10: [3, '.'], 16: [4, ' '],
+  2: [4, ' '], 8: [3, ' '], 10: [3, ''], 16: [4, ' '],
 };
 
-/** Agrupa dígitos para leerlos mejor; en binario completa el primer nibble. */
-export function group(text: string, base: Base): string {
-  const [size, separator] = GROUPS[base];
+/** Agrupa dígitos para leerlos mejor; en binario completa el primer nibble. `thousands` depende del idioma. */
+export function group(text: string, base: Base, thousands = '.'): string {
+  const [size, space] = GROUPS[base];
+  const separator = base === 10 ? thousands : space;
   const sign = text.startsWith('-') ? '-' : '';
   let digits = text.slice(sign.length);
   if (base === 2 && digits !== '0') digits = digits.padStart(Math.ceil(digits.length / 4) * 4, '0');
@@ -33,10 +34,12 @@ const DIGITS: Record<Base, readonly [prefix: string, digits: RegExp]> = {
 };
 
 /** Lee un número pegado, con prefijo y separadores opcionales. Null si no es un entero de esa base. */
-export function parseNumber(text: string, base: Base): bigint | null {
+export function parseNumber(text: string, base: Base, thousands: string): bigint | null {
   const [prefix, valid] = DIGITS[base];
   let clean = text.trim().toLowerCase().replace(/[\s_]/g, '');
-  if (base === 10 && /^-?\d{1,3}(\.\d{3})+$/.test(clean)) clean = clean.replaceAll('.', '');
+  // Solo si separa grupos completos: «1.5» no es quince.
+  const parts = clean.split(thousands);
+  if (base === 10 && /^-?\d{1,3}$/.test(parts[0]!) && parts.slice(1).every((part) => /^\d{3}$/.test(part))) clean = parts.join('');
   if (prefix) clean = clean.replace(prefix, '');
   if (!valid.test(clean)) return null;
   const magnitude = BigInt(prefix + clean.replace('-', ''));

@@ -11,6 +11,8 @@
 
 La de programador trabaja con enteros de 8 a 64 bits en HEX, DEC, OCT y BIN, con operaciones de bits, desplazamientos, rotaciones, edición bit a bit, memoria e historial.
 
+La app está en español e inglés y tiene tema claro y oscuro; por defecto sigue el idioma y el tema del sistema.
+
 ## Empezar
 
 Necesitas Node 22.23.4 o posterior y pnpm.

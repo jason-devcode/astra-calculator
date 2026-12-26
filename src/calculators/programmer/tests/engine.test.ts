@@ -76,7 +76,7 @@ describe('con y sin signo', () => {
 describe('errores', () => {
   it('se muestran y cualquier dígito los limpia', () => {
     const failed = press('5 div 0 =', start());
-    expect(failed.error).toMatch(/dividir por cero/);
+    expect(failed.error).toBe('divideByZero');
     const after = press('7', failed);
     expect(after.error).toBeNull();
     expect(after.value).toBe(7n);

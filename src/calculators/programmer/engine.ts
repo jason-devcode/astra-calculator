@@ -1,4 +1,4 @@
-import { CalcError, type Base, type Env, type Width, type Word } from './contracts';
+import { CalcError, type Base, type Env, type ErrorCode, type Width, type Word } from './contracts';
 import { evaluate, type Token } from './evaluate';
 import { operations } from './operations';
 import { read, resize, wrap } from './word';
@@ -29,9 +29,9 @@ export interface State extends Env {
   /** El número, no sus bits, para que sobreviva a los cambios de ancho. */
   readonly memory: bigint | null;
   readonly history: readonly HistoryEntry[];
-  readonly error: string | null;
-  /** Aviso pasajero que no interrumpe la cuenta; lo retira la siguiente acción. */
-  readonly notice: string | null;
+  readonly error: ErrorCode | null;
+  /** Se intentó escribir un número que no cabe. No interrumpe la cuenta; lo retira la siguiente acción. */
+  readonly outOfRange: boolean;
 }
 
 export type Action =
@@ -49,7 +49,7 @@ export type Action =
 
 export const initialState: State = {
   base: 10, width: 64, signed: true, carry: false, value: 0n, tokens: [], mode: 'result',
-  repeat: null, memory: null, history: [], error: null, notice: null,
+  repeat: null, memory: null, history: [], error: null, outOfRange: false,
 };
 
 const number = (value: Word): Token => ({ type: 'number', value });
@@ -82,7 +82,7 @@ const committed = (state: State): readonly Token[] =>
 function binary(state: State, id: string): State {
   const replaces = state.mode === 'waiting' && state.tokens.at(-1)?.type === 'operator';
   const operands = replaces ? state.tokens.slice(0, -1) : committed(state);
-  if (operands.length >= TOKEN_LIMIT) throw new CalcError('La expresión es demasiado larga');
+  if (operands.length >= TOKEN_LIMIT) throw new CalcError('tooLong');
   const tokens: Token[] = [...operands, { type: 'operator', id }];
   return { ...state, tokens, mode: 'waiting', value: evaluate.expression(tokens, state, true).value };
 }
@@ -98,22 +98,8 @@ function limits({ base, width, signed }: State): readonly [min: bigint, max: big
   return base === 10 && signed ? [-size / 2n, size / 2n - 1n] : [0n, size - 1n];
 }
 
-const NAMES: Record<Width, string> = { 8: 'BYTE', 16: 'WORD', 32: 'DWORD', 64: 'QWORD' };
-// Con 32 y 64 bits las potencias se leen mejor que diez o veinte cifras.
-const RANGES: Record<Width, readonly [signed: string, unsigned: string]> = {
-  8: ['de −128 a 127', 'de 0 a 255'],
-  16: ['de −32.768 a 32.767', 'de 0 a 65.535'],
-  32: ['de −2³¹ a 2³¹−1', 'de 0 a 2³²−1'],
-  64: ['de −2⁶³ a 2⁶³−1', 'de 0 a 2⁶⁴−1'],
-};
-
-/** Deja el valor como estaba y explica qué números caben. */
-function rejected(state: State): State {
-  const { base, width, signed } = state;
-  const range = RANGES[width][signed ? 0 : 1];
-  const notice = base === 10 ? `${NAMES[width]} ${signed ? 'con' : 'sin'} signo: ${range}` : `${NAMES[width]}: caben ${width} bits`;
-  return { ...state, notice };
-}
+/** Deja el valor como estaba. */
+const rejected = (state: State): State => ({ ...state, outOfRange: true });
 
 type Handlers = { [K in Action['type']]: (state: State, action: Extract<Action, { type: K }>) => State };
 
@@ -138,7 +124,7 @@ const handlers: Handlers = {
   },
 
   open(state) {
-    if (state.tokens.length >= TOKEN_LIMIT) throw new CalcError('La expresión es demasiado larga');
+    if (state.tokens.length >= TOKEN_LIMIT) throw new CalcError('tooLong');
     const { tokens } = setOperand(state, 0n);
     return { ...state, tokens: [...tokens, { type: 'open' }], value: 0n, mode: 'waiting' };
   },
@@ -232,12 +218,12 @@ export function reduce(state: State, action: Action): State {
     if (!ALLOWED_ON_ERROR.has(action.type)) return state;
     state = { ...state, error: null };
   }
-  if (state.notice !== null) state = { ...state, notice: null };
+  if (state.outOfRange) state = { ...state, outOfRange: false };
   try {
     return (handlers[action.type] as (s: State, a: Action) => State)(state, action);
   } catch (error) {
     if (!(error instanceof CalcError)) throw error;
-    return { ...cleared(state), error: error.message };
+    return { ...cleared(state), error: error.code };
   }
 }
 

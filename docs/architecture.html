@@ -18,9 +18,10 @@
 <section id="contract-calculator" data-kind="contract" data-source="src/core/contracts.ts">
   <h2>Contrato de una calculadora</h2>
   <table>
-    <tr><td><code>manifest.ts</code></td><td>Export default <code>CalculatorManifest</code>. El <code>id</code> es el nombre de la carpeta.</td></tr>
+    <tr><td><code>manifest.ts</code></td><td>Export default <code>CalculatorManifest</code>. El <code>id</code> es el nombre de la carpeta; el título va en todos los idiomas porque el menú lo muestra sin cargar la calculadora.</td></tr>
     <tr><td><code>View.astro</code></td><td>HTML estático con atributos <code>data-*</code>.</td></tr>
     <tr><td><code>client.ts</code></td><td>Export default <code>Mount</code>: <code>(root, services) =&gt; dispose</code>. <code>dispose</code> libera todo lo que creó.</td></tr>
+    <tr><td><code>i18n/es.ts</code>, <code>i18n/en.ts</code></td><td>Export default <code>Dictionary</code>, con las mismas claves en ambos.</td></tr>
     <tr><td><code>module.html</code></td><td>Documentación del módulo.</td></tr>
   </table>
   <p>El shell encuentra estos archivos con <code>import.meta.glob</code>; no hay lista que editar.</p>
@@ -29,6 +30,7 @@
   <h2>Servicios inyectados</h2>
   <ul>
     <li><code>storage</code>: guarda preferencias, con espacio de nombres por calculadora. Lo leído es <code>unknown</code>: hay que validarlo.</li>
+    <li><code>i18n</code>: <code>t(clave, huecos?)</code> con los textos de la propia calculadora, ya cargados, y <code>subscribe</code> para repintar al cambiar de idioma.</li>
     <li><code>graphics.scene(host, draw, prefer?)</code>: crea un canvas y llama a <code>draw(surface, ancho, alto)</code> al montar, al redimensionar y si cambia el backend.</li>
   </ul>
 </section>
@@ -50,8 +52,17 @@
 </section>
 <section id="theme" data-kind="module" data-source="src/shell/theme.ts">
   <h2>Tema claro, oscuro y automático</h2>
-  <p>El botón está en <code>AppBar</code>, así que toda calculadora lo tiene. Tiene tres modos: automático (inicial, sigue al escritorio incluso con la app abierta), claro y oscuro. La elección se guarda. <code>public/theme.js</code> es un script bloqueante aparte para que no haya destello al abrir.</p>
+  <p>El botón está en <code>AppBar</code>, así que toda calculadora lo tiene. Tiene tres modos: automático (inicial, sigue al escritorio incluso con la app abierta), claro y oscuro. La elección se guarda. <code>public/boot.js</code> es un script bloqueante aparte para que no haya destello al abrir.</p>
   <p>Los colores se definen una sola vez, en <code>src/ui/theme.css</code>. Usa siempre esas variables: un color escrito a mano falla en uno de los dos temas.</p>
+</section>
+<section id="i18n" data-kind="module" data-source="src/shell/i18n.ts">
+  <h2>Idiomas</h2>
+  <p>Español e inglés. Automático (inicial) usa el idioma del sistema, o inglés si es otro. Solo se descarga el idioma en uso y se cambia sin recargar.</p>
+  <ul>
+    <li><strong>Texto fijo:</strong> en <code>.astro</code>, <code>const t = texts(manifest.id, es)</code> y pasar <code>t('clave')</code> a los componentes, o <code>{...mark({ label: t('clave') })}</code> a un nodo propio. El HTML se compila en español y el shell traduce los nodos marcados.</li>
+    <li><strong>Texto que cambia:</strong> <code>services.i18n.t('clave')</code> en el presentador. Los motores no contienen frases, solo códigos.</li>
+    <li><strong>Añadir un idioma:</strong> incluirlo en <code>LANGS</code> (<code>src/core/contracts.ts</code>), en <code>public/boot.js</code> y en <code>AppBar</code>, y crear su archivo en cada carpeta <code>i18n/</code>. TypeScript avisa de las claves que falten.</li>
+  </ul>
 </section>
 <section id="patterns" data-kind="guide">
   <h2>Patrones</h2>
@@ -65,7 +76,7 @@
 </section>
 <section id="add-calculator" data-kind="guide">
   <h2>Añadir o quitar una calculadora</h2>
-  <p>Añadir: <code>pnpm new:calculator grafica "Gráfica"</code>. Quitar: borrar <code>src/calculators/&lt;id&gt;/</code>. El menú aparece solo cuando hay más de una.</p>
+  <p>Añadir: <code>pnpm new:calculator grafica "Gráfica" "Graphing"</code>. Quitar: borrar <code>src/calculators/&lt;id&gt;/</code>. El menú aparece solo cuando hay más de una.</p>
 </section>
 </main>
 </body>

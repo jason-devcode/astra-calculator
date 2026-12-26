@@ -115,9 +115,9 @@ describe('rotaciones y bordes', () => {
     expect(apply('rsh', 8, 0b1000_0000n, 1n)).toBe(0b0100_0000n);
   });
   it('rechaza dividir por cero y desplazar en negativo', () => {
-    expect(() => apply('div', 64, 1n, 0n)).toThrow('dividir por cero');
-    expect(() => apply('mod', 64, 1n, 0n)).toThrow('dividir por cero');
-    expect(() => apply('lsh', 8, 1n, 0xffn)).toThrow('negativo');
+    expect(() => apply('div', 64, 1n, 0n)).toThrow('divideByZero');
+    expect(() => apply('mod', 64, 1n, 0n)).toThrow('divideByZero');
+    expect(() => apply('lsh', 8, 1n, 0xffn)).toThrow('negativeShift');
   });
   it('not y cambio de signo', () => {
     expect(apply('not', 16, 0x00ffn)).toBe(0xff00n);

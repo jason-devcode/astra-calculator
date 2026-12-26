@@ -1,14 +1,23 @@
 ---
 import Icon from './Icon.astro';
-interface Props { title: string }
+import es from './i18n/es';
+import { mark, textOf, texts, type Text } from './text';
+
+interface Props { title: Text }
+const t = texts('ui', es);
+const { title } = Astro.props;
 ---
 <header class="app-bar">
-  <button type="button" class="icon-button" popovertarget="nav" aria-label="Cambiar de calculadora"><Icon name="menu" /></button>
-  <h1>{Astro.props.title}</h1>
-  <button type="button" class="icon-button" data-theme-toggle aria-label="Tema: automático" title="Cambiar el tema: automático, claro u oscuro">
+  <button type="button" class="icon-button" popovertarget="nav" {...mark({ label: t('nav.open') })}><Icon name="menu" /></button>
+  <h1 {...mark({ text: title })}>{textOf(title)}</h1>
+  <button type="button" class="icon-button" data-theme-toggle {...mark({ title: t('theme.hint') })}>
     <span class="theme-auto"><Icon name="auto" /><small>Auto</small></span>
-    <span class="theme-light"><Icon name="sun" /><small>Claro</small></span>
-    <span class="theme-dark"><Icon name="moon" /><small>Oscuro</small></span>
+    <span class="theme-light"><Icon name="sun" /><small {...mark({ text: t('theme.short.light') })}>{textOf(t('theme.short.light'))}</small></span>
+    <span class="theme-dark"><Icon name="moon" /><small {...mark({ text: t('theme.short.dark') })}>{textOf(t('theme.short.dark'))}</small></span>
+  </button>
+  <button type="button" class="icon-button" data-lang-toggle {...mark({ title: t('lang.hint') })}>
+    <Icon name="globe" />
+    <small class="lang-auto">Auto</small><small class="lang-es">ES</small><small class="lang-en">EN</small>
   </button>
   <slot />
 </header>
