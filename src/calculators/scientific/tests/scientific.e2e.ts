@@ -1,0 +1,131 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const root = '[data-calculator=scientific]';
+const value = (page: Page) => page.locator(`${root} .calc-value`);
+const expression = (page: Page) => page.locator(`${root} .calc-expression`);
+const key = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/#scientific');
+  await expect(key(page, 'Grados')).toHaveAttribute('aria-pressed', 'true'); // montada
+});
+
+test('calcula pulsando teclas y escribe la expresión', async ({ page }) => {
+  for (const name of ['3', '0', 'Seno', 'Sumar', '2', 'Coma decimal', '5']) await key(page, name).click();
+  await expect(expression(page)).toHaveText('sin(30°) +');
+  await expect(value(page)).toHaveText('2,5');
+  await key(page, 'Calcular').click();
+  await expect(value(page)).toHaveText('3');
+});
+
+test('se maneja entera con el teclado físico', async ({ page }) => {
+  await page.keyboard.type('(1234*3)-2468');
+  await page.keyboard.press('Enter');
+  await expect(value(page)).toHaveText('1.234');
+  await page.keyboard.type('9@+0,1+0.2=');
+  await expect(value(page)).toHaveText('3,3');
+});
+
+test('2ª y HYP cambian las teclas en su sitio', async ({ page }) => {
+  const before = await key(page, 'Seno').boundingBox();
+  await key(page, '2ª función: inversas y variantes').click();
+  await expect(key(page, 'Seno')).toBeHidden();
+  expect(await key(page, 'Arcoseno').boundingBox()).toEqual(before);
+  await key(page, 'Funciones hiperbólicas').click();
+  expect(await key(page, 'Arcoseno hiperbólico').boundingBox()).toEqual(before);
+  await key(page, '2ª función: inversas y variantes').click();
+  await expect(key(page, 'Seno hiperbólico')).toBeVisible();
+});
+
+test('la unidad de ángulo cambia el resultado y se recuerda, igual que la notación', async ({ page }) => {
+  await key(page, 'Radianes').click();
+  await key(page, 'Notación científica').click();
+  await key(page, 'Número pi').click();
+  await key(page, 'Coseno').click();
+  await expect(value(page)).toHaveText('-1e+0');
+  await page.reload();
+  await expect(key(page, 'Radianes')).toHaveAttribute('aria-pressed', 'true');
+  await expect(key(page, 'Notación científica')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('explica un resultado imposible y se recupera', async ({ page }) => {
+  await page.keyboard.type('90t');
+  await expect(page.getByRole('alert')).toHaveText('El resultado no está definido');
+  await page.keyboard.type('4');
+  await expect(value(page)).toHaveText('4');
+});
+
+test('al cambiar de idioma cambian nombres, comas y lo que se está escribiendo', async ({ page }) => {
+  await page.keyboard.type('1234.5');
+  await expect(value(page)).toHaveText('1.234,5');
+  await page.getByRole('button', { name: /^Idioma:/ }).click();
+  await expect(value(page)).toHaveText('1,234.5');
+  await expect(key(page, 'Sine')).toBeVisible();
+  await expect(key(page, 'Decimal point')).toHaveText('.');
+  const tooltips = await page.locator(`${root} button`).evaluateAll((all) => all.map((el) => el.getAttribute('title') ?? '').join(' '));
+  expect(tooltips).not.toMatch(/[áéíóúñ]| de |ª/i);
+});
+
+test('copia el valor y pega números con los separadores del idioma', async ({ page }) => {
+  const paste = (text: string) => page.evaluate((t) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', t);
+    document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data }));
+    const copy = new DataTransfer();
+    document.dispatchEvent(new ClipboardEvent('copy', { clipboardData: copy, cancelable: true }));
+    return copy.getData('text/plain');
+  }, text);
+  expect(await paste('1.234,5')).toBe('1234,5');
+  expect(await paste('2,5e3')).toBe('2500');
+  expect(await paste('hola')).toBe('2500');
+  await paste('1e99999');
+  await expect(page.getByRole('alert')).toHaveText('El resultado es demasiado grande');
+});
+
+for (const [width, height] of [[320, 568], [360, 640], [412, 915], [740, 360], [768, 1024], [1280, 800]] as const) {
+  test(`cabe sin desbordar en ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.keyboard.type('0-1/3='); // el resultado más ancho: signo, coma y 20 cifras
+    for (const toggle of ['2ª función: inversas y variantes', 'Funciones hiperbólicas']) {
+      await key(page, toggle).click();
+      const problems = await page.evaluate((selector) => {
+        const out: string[] = [];
+        for (const el of document.querySelectorAll<HTMLElement>(`${selector} button`)) {
+          const r = el.getBoundingClientRect();
+          if (r.width === 0) continue;
+          const name = el.getAttribute('aria-label') ?? el.textContent;
+          if (r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5 || r.left < -0.5) out.push(`${name} fuera`);
+          if (r.width < 24 || r.height < 24) out.push(`${name} mide ${r.width.toFixed()}×${r.height.toFixed()}`);
+          if (el.scrollWidth > el.clientWidth + 1) out.push(`${name} recorta su texto`);
+        }
+        const shown = document.querySelector<HTMLElement>(`${selector} .calc-value`)!;
+        if (shown.scrollHeight > shown.clientHeight + 1 || shown.scrollWidth > shown.clientWidth + 1) out.push('valor recortado');
+        return out;
+      }, root);
+      expect(problems).toEqual([]);
+    }
+  });
+}
+
+test('montar y desmontar no deja suscripciones, y pulsar cuesta menos de un fotograma', async ({ page }) => {
+  const { left, slowest } = await page.evaluate(async (selector) => {
+    const { default: mount } = await import(/* @vite-ignore */ '/src/calculators/scientific/client.ts' as string);
+    const listeners = new Set();
+    const subscribe = (listener: () => void) => (listeners.add(listener), () => listeners.delete(listener));
+    const services = { storage: { get: () => null, set() {} }, i18n: { lang: 'es', t: (k: string) => ({ thousands: '.', point: ',' })[k] ?? k, subscribe } };
+    const el = document.querySelector<HTMLElement>(selector)!;
+    for (let i = 0; i < 20; i++) mount(el, services)();
+    let worst = 0;
+    for (const id of ['digit:7', 'op:sin', 'op:exp', 'op:ln', 'op:atan', 'op:sqrt', 'digit:7']) {
+      const button = el.querySelector<HTMLElement>(`[data-do="${id}"]`)!;
+      button.click(); // calienta
+      const t = performance.now();
+      button.click();
+      void document.body.offsetHeight;
+      worst = Math.max(worst, performance.now() - t);
+    }
+    return { left: listeners.size, slowest: worst };
+  }, root);
+  expect(left).toBe(0);
+  expect(slowest).toBeLessThan(16);
+});

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const value = (page: Page) => page.locator('.calc-value');
+const value = (page: Page) => page.locator('[data-calculator=programmer] .calc-value');
 const row = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}`) });
 
 test.beforeEach(async ({ page }) => {
@@ -47,7 +47,7 @@ test('el panel de bits edita el valor y respeta el ancho', async ({ page }) => {
   await page.getByRole('button', { name: 'Bits', exact: true }).click();
   await page.getByRole('button', { name: 'Bit 7', exact: true }).click();
   await expect(value(page)).toHaveText('-128');
-  await expect(page.locator('.prog-bits button:visible')).toHaveCount(8); // los que no existen no se muestran
+  await expect(page.locator('[data-calculator=programmer] .prog-bits button:visible')).toHaveCount(8); // los que no existen no se muestran
 });
 
 test('sin signo, BYTE admite 255; con signo los mismos bits son -1', async ({ page }) => {
@@ -181,7 +181,7 @@ test('todo botón con icono tiene tooltip, y cambia con el idioma', async ({ pag
 test('cambiar de idioma conserva la cuenta en curso', async ({ page }) => {
   await page.keyboard.type('1000+234');
   await page.getByRole('button', { name: /^Idioma:/ }).click();
-  await expect(page.locator('.calc-expression')).toHaveText('1,000 +');
+  await expect(page.locator('[data-calculator=programmer] .calc-expression')).toHaveText('1,000 +');
   await page.keyboard.press('Enter');
   await expect(value(page)).toHaveText('1,234');
 });
@@ -199,7 +199,7 @@ test('copia el valor y pega números', async ({ page }) => {
 });
 
 test('la memoria usa iconos con nombre accesible', async ({ page }) => {
-  const buttons = await page.locator('[data-do^="memory:"]').evaluateAll((all) =>
+  const buttons = await page.locator('[data-calculator=programmer] [data-do^="memory:"]').evaluateAll((all) =>
     all.map((el) => ({ text: el.textContent!.trim(), name: el.getAttribute('aria-label'), hint: el.getAttribute('title'), drawing: el.querySelector('path')?.getAttribute('d') })));
   expect(buttons.filter((b) => b.text || !b.name || !b.hint || !b.drawing)).toEqual([]);
   expect(new Set(buttons.map((b) => b.drawing)).size).toBe(buttons.length); // ninguno repetido
@@ -216,7 +216,7 @@ test('el modo muestra un icono grande con su nombre debajo', async ({ page }) =>
 });
 
 test('las compuertas van arriba, los movimientos de bits abajo, y todas con su nombre', async ({ page }) => {
-  const rows = await page.locator('.calc-tray').evaluate((tray) => {
+  const rows = await page.locator('[data-calculator=programmer] .calc-tray').evaluate((tray) => {
     const byTop = new Map<number, string[]>();
     for (const key of tray.querySelectorAll('button')) {
       const top = Math.round(key.getBoundingClientRect().top);
@@ -292,7 +292,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
           const color = getComputedStyle(el).backgroundColor;
           return rgba(color)[3] || !el.parentElement ? color : background(el.parentElement);
         };
-        return [...document.querySelectorAll<HTMLElement>('main *')]
+        return [...document.querySelectorAll<HTMLElement>('[data-calculator=programmer] *')]
           .filter((el) => el.checkVisibility({ visibilityProperty: true }) && !el.closest(':disabled')
             && [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim()))
           .map((el) => {
@@ -327,7 +327,7 @@ for (const [width, height] of [[320, 568], [360, 640], [412, 915], [740, 360], [
           if (small?.height && (small.bottom > r.bottom + 0.5 || small.top < r.top)) out.push(`${name} corta su nombre`);
           if (el.scrollWidth > el.clientWidth + 1) out.push(`${name} recorta su texto`);
         }
-        const shown = document.querySelector<HTMLElement>('.calc-value')!;
+        const shown = document.querySelector<HTMLElement>('[data-calculator=programmer] .calc-value')!;
         if (shown.scrollHeight > shown.clientHeight + 1) out.push('valor recortado');
         return out;
       });
@@ -366,8 +366,8 @@ test('montar y desmontar no deja listeners ni nodos', async ({ page, browserName
 
 test('cada pulsación se procesa muy por debajo de un fotograma', async ({ page }) => {
   const p95 = await page.evaluate(() => {
-    const key = document.querySelector<HTMLElement>('[data-do="digit:1"]')!;
-    const clear = document.querySelector<HTMLElement>('[data-do="do:clear"]')!;
+    const key = document.querySelector<HTMLElement>('[data-calculator=programmer] [data-do="digit:1"]')!;
+    const clear = document.querySelector<HTMLElement>('[data-calculator=programmer] [data-do="do:clear"]')!;
     const times: number[] = [];
     for (let i = 0; i < 300; i++) {
       if (i % 15 === 0) clear.click();

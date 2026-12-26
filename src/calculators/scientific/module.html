@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><title>Módulo · Científica</title></head>
+<body>
+<main>
+<h1>Módulo: Científica</h1>
+<section id="scientific-purpose" data-kind="module">
+  <h2>Propósito</h2>
+  <p>Cálculo decimal con funciones trigonométricas, logaritmos, potencias y raíces. Calcula con 40 cifras y muestra 20.</p>
+</section>
+<section id="scientific-files" data-kind="map">
+  <h2>Archivos</h2>
+  <table>
+    <tr><td><code>contracts.ts</code></td><td>Tipos y contrato <code>Operation</code></td></tr>
+    <tr><td><code>math.ts</code></td><td>Funciones elementales en coma fija de 90 cifras</td></tr>
+    <tr><td><code>operations/</code></td><td>Funciones de la calculadora y qué tecla las enseña</td></tr>
+    <tr><td><code>entry.ts</code></td><td>El número mientras se escribe, y leer números pegados</td></tr>
+    <tr><td><code>engine.ts</code></td><td>Estado y acciones, puro. La expresión es de <code>@/core/flow</code></td></tr>
+    <tr><td><code>view-model.ts</code></td><td>Estado → datos para la vista</td></tr>
+    <tr><td><code>client.ts</code></td><td>Conecta todo con el DOM</td></tr>
+    <tr><td><code>i18n/</code></td><td>Textos en español e inglés</td></tr>
+    <tr><td><code>tests/make-reference.py</code></td><td>Genera con <code>bc</code> los valores de referencia de <code>reference.json</code></td></tr>
+  </table>
+</section>
+<section id="scientific-add-function" data-kind="contract">
+  <h2>Añadir una función</h2>
+  <p>Un objeto en una lista de <code>operations/</code> y su nombre como <code>op.&lt;id&gt;</code> en los dos idiomas. Aparece sola en la bandeja (<code>place: 'trig'</code> o, por defecto, <code>'power'</code>). Para que comparta tecla con otra, pon su <code>id</code> en <code>second</code> o <code>hyperbolic</code> de esa otra.</p>
+  <pre>{ id: 'floor', label: '⌊x⌋', arity: 1, write: (x) =&gt; `⌊${x}⌋`, apply: trunc }</pre>
+  <p>Si es una función nueva de <code>math.ts</code>, añádela a <code>make-reference.py</code> y regenera la referencia.</p>
+</section>
+<section id="scientific-behavior" data-kind="rules">
+  <h2>Comportamiento</h2>
+  <ul>
+    <li>Precedencia, de mayor a menor: <code>xʸ ʸ√x</code>, <code>× ÷ Mod</code>, <code>+ −</code>. A igualdad, de izquierda a derecha, también en potencias: <code>2^3^2</code> es 64.</li>
+    <li>En grados y gradianes la reducción es exacta: sen 180° es 0 y la tangente de 90° no existe. En radianes, un múltiplo de π/2 se reconoce si coincide en 38 cifras.</li>
+    <li>El rango va de 10^−9999 a 10^9999. Por encima es un error; por debajo, cero.</li>
+    <li>El factorial admite enteros de 0 a 3248.</li>
+    <li>La raíz de un negativo existe si el índice es impar.</li>
+    <li>2ª y HYP se quedan activadas hasta pulsarlas otra vez.</li>
+    <li>Se guardan la unidad de ángulo y la notación. Memoria e historial (50 entradas) duran lo que la sesión.</li>
+  </ul>
+</section>
+<section id="scientific-keys" data-kind="guide">
+  <h2>Teclado físico</h2>
+  <p>Dígitos, coma o punto, <code>+ - * / %</code>, <code>( )</code>, <code>^</code>, <code>@</code> (√), <code>q</code> (x²), <code>r</code> (1/x), <code>!</code>, <code>|</code>, <code>s o t</code> (sen, cos, tan), <code>l n</code> (log, ln), <code>p</code> (π), <code>x</code> (Exp), Intro o <code>=</code>, Retroceso, Supr (CE), Escape (C), F9 (±), Ctrl+C y Ctrl+V.</p>
+</section>
+</main>
+</body>
+</html>

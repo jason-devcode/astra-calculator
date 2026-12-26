@@ -96,12 +96,12 @@ export function mod(a: Decimal, b: Decimal): Decimal {
 }
 
 /** Texto con punto decimal. Pasa solo a notación científica si no cabría de otra forma. */
-export function formatDecimal(x: Decimal, scientific = false): string {
+export function formatDecimal(x: Decimal, exponential = false): string {
   const { m, e } = round(x, DISPLAY_DIGITS);
   const sign = m < 0n ? '-' : '';
   const digits = magnitude(m).toString();
   const exponent = digits.length - 1 + e;
-  if (scientific || exponent >= DISPLAY_DIGITS || -e > DISPLAY_DIGITS + 2) {
+  if (exponential || exponent >= DISPLAY_DIGITS || -e > DISPLAY_DIGITS + 2) {
     const fraction = digits.slice(1);
     return `${sign}${digits[0]}${fraction && `.${fraction}`}e${exponent < 0 ? '-' : '+'}${Math.abs(exponent)}`;
   }

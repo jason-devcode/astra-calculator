@@ -6,8 +6,11 @@
 
 | Calculadora | Estado |
 | --- | --- |
+| Científica | Disponible |
 | Programador | Disponible |
-| Normal, científica y gráfica | Previstas |
+| Normal y gráfica | Previstas |
+
+La científica calcula con 40 cifras decimales exactas (0,1 + 0,2 es 0,3): trigonometría en grados, radianes y gradianes, hiperbólicas, logaritmos, potencias, raíces y factorial.
 
 La de programador trabaja con enteros de 8 a 64 bits en HEX, DEC, OCT y BIN, con operaciones de bits, desplazamientos, rotaciones, edición bit a bit, memoria e historial.
 

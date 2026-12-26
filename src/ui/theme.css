@@ -55,6 +55,7 @@
     &:hover { background: color-mix(in srgb, var(--on-surface) 8%, var(--container)); }
     &:active { background: color-mix(in srgb, var(--on-surface) 18%, var(--container)); }
     &:disabled { @apply bg-transparent opacity-35; }
+    &[aria-pressed='true'] { @apply bg-container-high text-primary; }
     &:has(> small) { @apply place-content-center; }
     > small { @apply text-[10px] leading-3 text-on-variant; }
   }
@@ -108,8 +109,8 @@
   }
   [data-theme-mode='auto'] [data-theme-toggle] > .theme-auto, [data-theme-mode='light'] [data-theme-toggle] > .theme-light, [data-theme-mode='dark'] [data-theme-toggle] > .theme-dark { display: grid; }
 
-  .app-bar { @apply flex h-12 shrink-0 items-center gap-1 pl-2; }
-  .app-bar h1 { @apply flex-1 pl-2 text-lg font-medium; }
+  .app-bar { @apply flex h-12 shrink-0 items-center pl-2; }
+  .app-bar h1 { @apply min-w-0 flex-1 truncate pl-2 text-lg font-medium; }
 
   /* Hoja lateral: emergente en móvil, columna fija si el padre lo decide. */
   .side-sheet {

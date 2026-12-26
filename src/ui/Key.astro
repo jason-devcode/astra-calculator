@@ -7,12 +7,17 @@ interface Props {
   name?: Text | undefined;
   keys?: readonly string[] | undefined;
   enabled?: string | undefined;
+  /** Condiciones de la vista: activa y visible. */
+  pressed?: string | undefined;
+  show?: string | undefined;
+  hidden?: boolean | undefined;
   kind?: 'digit' | 'primary' | undefined;
   /** Texto pequeño bajo el contenido. */
   caption?: string | undefined;
   class?: string | undefined;
 }
-const { do: action, name, keys, enabled, kind, caption, class: extra } = Astro.props;
+const { do: action, name, keys, enabled, pressed, show, hidden, kind, caption, class: extra } = Astro.props;
 ---
 <button type="button" class:list={['key', kind && `key-${kind}`, extra]} {...mark({ label: name, title: name })}
-  data-do={action} data-key={keys?.join(' ')} data-enabled={enabled}><slot />{caption && <small>{caption}</small>}</button>
+  data-do={action} data-key={keys?.join(' ')} data-enabled={enabled}
+  data-pressed={pressed} data-show={show} hidden={hidden}><slot />{caption && <small>{caption}</small>}</button>

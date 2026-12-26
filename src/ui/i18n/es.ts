@@ -11,6 +11,7 @@ export default {
   'lang.fixed': 'Idioma: español',
   'lang.hint': 'Cambiar el idioma: automático, español o inglés',
   thousands: '.',
+  point: ',',
   'memory.clear': 'Borrar memoria',
   'memory.recall': 'Usar memoria',
   'memory.add': 'Sumar a la memoria',

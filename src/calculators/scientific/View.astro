@@ -1,0 +1,67 @@
+---
+import Calculator from '@/ui/Calculator.astro';
+import Icon from '@/ui/Icon.astro';
+import Key from '@/ui/Key.astro';
+import MemoryKeys from '@/ui/MemoryKeys.astro';
+import Segmented from '@/ui/Segmented.astro';
+import { arithmeticIcons as arithmetic } from '@/ui/icons';
+import { mark, texts } from '@/ui/text';
+import { ui } from '@/ui/texts';
+import es from './i18n/es';
+import manifest from './manifest';
+import { operations, slots, variants } from './operations';
+import './style.css';
+
+const t = texts(manifest.id, es);
+const angles = (['deg', 'rad', 'grad'] as const).map((value) =>
+  ({ value, text: value.toUpperCase(), caption: t(`angle.${value}`), hint: t(`angle.${value}`) }));
+const notations = [
+  { value: 'normal', text: '123', caption: t('notation.normal'), hint: t('notation.normal.hint') },
+  { value: 'scientific', text: '1e+2', caption: t('notation.scientific'), hint: t('notation.scientific.hint') },
+];
+const tray = (['trig', 'power'] as const).map((place) =>
+  ({ name: t(`tray.${place}`), slots: slots.filter((slot) => (slot.place ?? 'power') === place) }));
+const op = (id: string) => operations.get(id);
+const opName = (id: string) => t(`op.${id}` as Parameters<typeof t>[0]); // un test vigila que exista
+const rows = [[7, 8, 9, 'mul'], [4, 5, 6, 'sub'], [1, 2, 3, 'add']] as const;
+---
+<Calculator id={manifest.id} title={manifest.title}>
+  <div class="calc-controls sci-controls">
+    <Segmented label={t('angle.label')} name="angle" options={angles} />
+    <Segmented label={t('notation.label')} name="notation" options={notations} />
+  </div>
+  <div class="calc-memory"><MemoryKeys /></div>
+
+  <div class="calc-pad">
+    <div class="calc-tray sci-tray">
+      {tray.map((group) => (
+        <div role="group" {...mark({ label: group.name })}>
+          {group.slots.map((slot) => variants(slot).map((o) => (
+            <Key do={`op:${o.id}`} name={opName(o.id)} keys={o.keys} show={`key-${slot.id}=${o.id}`} hidden={o !== slot}>{o.label}</Key>
+          )))}
+        </div>
+      ))}
+      <div role="group" {...mark({ label: t('tray.more') })}>
+        <Key do="do:open" name={ui('key.open')} keys={['(']}>(</Key>
+        <Key do="do:close" name={ui('key.close')} keys={[')']}>)</Key>
+        <Key do="op:mod" name={ui('op.mod')} keys={op('mod').keys}>Mod</Key>
+        <Key do="do:exponent" name={t('key.exponent')} keys={['x']}>Exp</Key>
+        <Key do="do:second" name={t('key.second')} pressed="second">2ª</Key>
+        <Key do="do:hyperbolic" name={t('key.hyperbolic')} pressed="hyperbolic">Hyp</Key>
+      </div>
+    </div>
+    <div class="calc-keys sci-keys">
+      <Key do="do:clearEntry" name={ui('key.clearEntry')} keys={['Delete']}>CE</Key>
+      <Key do="do:clear" name={ui('key.clear')} keys={['Escape']}>C</Key>
+      <Key do="do:backspace" name={ui('key.backspace')} keys={['Backspace']}><Icon name="backspace" /></Key>
+      <Key do="op:div" name={ui('op.div')} keys={op('div').keys}><Icon drawing={arithmetic.div} /></Key>
+      {rows.flat().map((k) => typeof k === 'number'
+        ? <Key do={`digit:${k}`} kind="digit" keys={[String(k)]}>{k}</Key>
+        : <Key do={`op:${k}`} name={ui(`op.${k}`)} keys={op(k).keys}><Icon drawing={arithmetic[k]} /></Key>)}
+      <Key do="op:neg" name={ui('op.neg')} keys={op('neg').keys}><Icon drawing={arithmetic.neg} /></Key>
+      <Key do="digit:0" kind="digit" keys={['0']}>0</Key>
+      <Key do="do:point" name={t('key.point')} kind="digit" keys={['.', ',']}><span data-text="point">,</span></Key>
+      <Key do="do:equals" name={ui('key.equals')} kind="primary" keys={['=', 'Enter']}><Icon drawing={arithmetic.equals} /></Key>
+    </div>
+  </div>
+</Calculator>

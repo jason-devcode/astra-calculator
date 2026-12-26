@@ -1,0 +1,61 @@
+import type { Mount } from '@/core/contracts';
+import { formatDecimal, localize } from '@/core/decimal';
+import { createStore } from '@/core/store';
+import { bindActions, bindView } from '@/ui/hyper';
+import type { Angle } from './contracts';
+import { initialState, reduce, type Action, type State } from './engine';
+import { parsePasted } from './entry';
+import { createPresenter } from './view-model';
+
+const ANGLES: readonly unknown[] = ['deg', 'rad', 'grad'];
+
+const mount: Mount = (root, { storage, i18n }) => {
+  const angle = storage.get('angle');
+  const store = createStore<State, Action>({
+    ...initialState,
+    ...(ANGLES.includes(angle) && { angle: angle as Angle }),
+    scientific: storage.get('scientific') === true,
+  }, reduce);
+
+  const present = createPresenter(i18n);
+  const patch = bindView(root);
+  const render = (): void => patch(present(store.state));
+  const send = store.dispatch;
+
+  const stopActions = bindActions(root, {
+    digit: (arg) => send({ type: 'digit', digit: Number(arg) }),
+    op: (id) => send({ type: 'operation', id }),
+    do: (type) => send({ type } as Action),
+    memory: (op) => send({ type: 'memory', op } as Action),
+    recall: (arg) => send({ type: 'recall', index: Number(arg) }),
+    angle(arg) {
+      send({ type: 'angle', angle: arg as Angle });
+      storage.set('angle', arg);
+    },
+    notation(arg) {
+      send({ type: 'notation', scientific: arg === 'scientific' });
+      storage.set('scientific', store.state.scientific);
+    },
+  });
+
+  const clipboard = new AbortController();
+  document.addEventListener('copy', (event) => {
+    if (getSelection()?.toString() || store.state.error) return; // copia normal de lo seleccionado
+    event.clipboardData?.setData('text/plain', localize(formatDecimal(store.state.value, store.state.scientific), '', i18n.t('point')));
+    event.preventDefault();
+  }, clipboard);
+  document.addEventListener('paste', (event) => {
+    const value = parsePasted(event.clipboardData?.getData('text/plain') ?? '', i18n.t('thousands'), i18n.t('point'));
+    if (value) send({ type: 'enter', value });
+  }, clipboard);
+
+  const subscriptions = [store.subscribe(render), i18n.subscribe(render)];
+  render();
+  return () => {
+    for (const unsubscribe of subscriptions) unsubscribe();
+    stopActions();
+    clipboard.abort();
+  };
+};
+
+export default mount;

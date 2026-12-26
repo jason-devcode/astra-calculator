@@ -13,6 +13,7 @@ export default {
   'lang.fixed': 'Language: English',
   'lang.hint': 'Change language: automatic, Spanish or English',
   thousands: ',',
+  point: '.',
   'memory.clear': 'Clear memory',
   'memory.recall': 'Recall memory',
   'memory.add': 'Add to memory',
