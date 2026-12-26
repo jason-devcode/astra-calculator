@@ -41,4 +41,7 @@ export default {
   'error.tooLong': 'La expresión es demasiado larga',
   'error.overflow': 'El resultado es demasiado grande',
   'error.domain': 'El resultado no está definido',
+  'op.square': 'Cuadrado',
+  'op.sqrt': 'Raíz cuadrada',
+  'op.inverse': 'Inverso',
 };

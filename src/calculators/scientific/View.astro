@@ -21,7 +21,8 @@ const notations = [
 const tray = (['trig', 'power'] as const).map((place) =>
   ({ name: t(`tray.${place}`), slots: slots.filter((slot) => (slot.place ?? 'power') === place) }));
 const op = (id: string) => operations.get(id);
-const opName = (id: string) => t(`op.${id}` as Parameters<typeof t>[0]); // un test vigila que exista
+// Un test vigila que cada nombre exista, propio o común.
+const opName = (id: string) => (`op.${id}` in es ? t(`op.${id}` as Parameters<typeof t>[0]) : ui(`op.${id}` as Parameters<typeof ui>[0]));
 const rows = [[7, 8, 9, 'mul'], [4, 5, 6, 'sub'], [1, 2, 3, 'add']] as const;
 ---
 <Calculator id={manifest.id} title={manifest.title}>
@@ -48,7 +49,7 @@ const rows = [[7, 8, 9, 'mul'], [4, 5, 6, 'sub'], [1, 2, 3, 'add']] as const;
         <Key do="do:hyperbolic" name={t('key.hyperbolic')} pressed="hyperbolic">Hyp</Key>
       </div>
     </div>
-    <div class="calc-keys sci-keys">
+    <div class="calc-keys calc-keys-4">
       <Key do="do:clearEntry" name={ui('key.clearEntry')} keys={['Delete']}>CE</Key>
       <Key do="do:clear" name={ui('key.clear')} keys={['Escape']}>C</Key>
       <Key do="do:backspace" name={ui('key.backspace')} keys={['Backspace']}><Icon name="backspace" /></Key>

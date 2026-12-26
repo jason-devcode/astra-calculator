@@ -43,4 +43,7 @@ export default {
   'error.tooLong': 'The expression is too long',
   'error.overflow': 'The result is too large',
   'error.domain': 'The result is undefined',
+  'op.square': 'Square',
+  'op.sqrt': 'Square root',
+  'op.inverse': 'Reciprocal',
 } satisfies Record<keyof typeof es, string>;

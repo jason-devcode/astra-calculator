@@ -2,4 +2,3 @@
 .sci-controls > :last-child { flex: 2; }
 .sci-tray { container-type: inline-size; }
 .sci-tray.calc-tray .key { font-size: clamp(13px, 3.9cqi, 18px); }
-.sci-keys.calc-keys { grid-template-columns: repeat(4, 1fr); }

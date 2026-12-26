@@ -1,14 +1,15 @@
-import { decimal, div, magnitude, mul, ONE, sqrt } from '@/core/decimal';
+import { decimal, magnitude, ONE } from '@/core/decimal';
+import { basic } from '@/core/decimal-operations';
 import type { Operation } from '../contracts';
 import * as math from '../math';
 
 const [THREE, TEN] = [decimal('3'), decimal('10')];
 
 export const power: Operation[] = [
-  { id: 'square', label: 'x²', keys: ['q'], second: 'cube', arity: 1, write: (x) => `(${x})²`, apply: (x) => mul(x, x) },
-  { id: 'sqrt', label: '√', keys: ['@'], second: 'cbrt', arity: 1, apply: sqrt },
+  { ...basic.square, second: 'cube' },
+  { ...basic.sqrt, second: 'cbrt' },
   { id: 'pow', label: 'xʸ', infix: '^', keys: ['^'], second: 'root', arity: 2, precedence: 4, apply: math.pow },
-  { id: 'inverse', label: '1/x', keys: ['r'], arity: 1, write: (x) => `1/(${x})`, apply: (x) => div(ONE, x) },
+  basic.inverse,
   { id: 'abs', label: '|x|', keys: ['|'], arity: 1, write: (x) => `|${x}|`, apply: (x) => ({ m: magnitude(x.m), e: x.e }) },
   { id: 'factorial', label: 'n!', keys: ['!'], arity: 1, write: (x) => `(${x})!`, apply: math.factorial },
   { id: 'cube', label: 'x³', arity: 1, write: (x) => `(${x})³`, apply: (x) => math.pow(x, THREE) },
