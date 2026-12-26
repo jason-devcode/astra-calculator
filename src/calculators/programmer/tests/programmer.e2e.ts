@@ -374,6 +374,34 @@ test('en Bits se opera con compuertas y se ponen todos a cero sin volver al tecl
   await expect(value(page)).toHaveText('0');
 });
 
+test('con la letra del sistema ampliada, el número sigue en su sitio', async ({ page }) => {
+  // Android agranda el texto sin cambiar el tamaño que ve la página: se imita ensanchando las cifras.
+  await page.addStyleTag({ content: '.calc-number { letter-spacing: 0.3em; }' });
+  const overflow = () => page.evaluate(() => {
+    const root = document.querySelector('[data-calculator=programmer]')!;
+    const box = root.querySelector('.calc-value')!.getBoundingClientRect();
+    const parts = [...root.querySelectorAll('.calc-number > span')].filter((part) => part.textContent).flatMap((part) => [...part.getClientRects()]);
+    return {
+      lines: new Set(parts.map(({ top }) => Math.round(top))).size,
+      out: Math.max(0, ...parts.flatMap(({ left, top, bottom }) => [box.left - left, box.top - top, bottom - box.bottom])),
+    };
+  });
+  for (const [width, height] of [[320, 568], [360, 780], [412, 915]] as const) {
+    await page.setViewportSize({ width, height });
+    await row(page, 'BIN').click();
+    await page.keyboard.press('Escape');
+    for (const digit of '10100110') await page.keyboard.press(digit);
+    await expect(value(page)).toHaveText('1010 0110'); // el caso de la captura
+    expect(await overflow(), `${width}×${height}`).toEqual({ lines: 1, out: 0 });
+    await row(page, 'DEC').click();
+    await page.keyboard.press('Escape');
+    await page.keyboard.type('9223372036854775807');
+    expect(await overflow(), `${width}×${height}, 19 cifras`).toEqual({ lines: 1, out: 0 });
+    await row(page, 'BIN').click(); // 63 unos: en dos líneas, pero dentro
+    expect((await overflow()).out, `${width}×${height}, 64 bits`).toBeLessThanOrEqual(1);
+  }
+});
+
 test('el selector de signo no tapa el número más largo', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.keyboard.type('0-1=');

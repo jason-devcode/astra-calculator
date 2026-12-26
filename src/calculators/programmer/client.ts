@@ -2,6 +2,7 @@ import type { Mount } from '@/core/contracts';
 import { persist, restore } from '@/core/persist';
 import { createStore } from '@/core/store';
 import { bindCaret } from '@/ui/caret';
+import { bindFit } from '@/ui/fit';
 import { bindActions, bindView } from '@/ui/hyper';
 import { codecs } from './codecs';
 import type { Base, Width } from './contracts';
@@ -25,7 +26,11 @@ const mount: Mount = (root, { storage, i18n }) => {
   const present = createPresenter(i18n);
   const patch = bindView(root);
   let tab = storage.get('tab') === 'bits' ? 'bits' : 'pad';
-  const render = (): void => patch({ ...present(store.state), tab });
+  const { fit, dispose: stopFit } = bindFit(root);
+  const render = (): void => {
+    patch({ ...present(store.state), tab });
+    fit();
+  };
   const send = store.dispatch;
 
   const stopActions = bindActions(root, {
@@ -77,6 +82,7 @@ const mount: Mount = (root, { storage, i18n }) => {
     for (const unsubscribe of subscriptions) unsubscribe();
     stopActions();
     stopCaret();
+    stopFit();
     clipboard.abort();
   };
 };

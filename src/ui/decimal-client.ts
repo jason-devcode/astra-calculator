@@ -6,6 +6,7 @@ import { parsePasted } from '@/core/entry';
 import { persist, restore } from '@/core/persist';
 import { createStore, type Store } from '@/core/store';
 import { bindCaret } from './caret';
+import { bindFit } from './fit';
 import { bindActions, bindView, type Handlers, type View } from './hyper';
 
 interface Options<C extends object, S extends DecimalState<C>, A> {
@@ -25,7 +26,11 @@ export function mountDecimal<C extends object, S extends DecimalState<C>, A = ne
 ): Dispose {
   const store = createStore<S, A | DecimalAction>({ ...initial, ...restore<Pick<DecimalState<C>, 'history' | 'memory'>>(storage, codecs) }, reduce);
   const patch = bindView(root);
-  const render = (): void => patch(present(store.state));
+  const { fit, dispose: stopFit } = bindFit(root);
+  const render = (): void => {
+    patch(present(store.state));
+    fit();
+  };
   const send = store.dispatch;
 
   const stopActions = bindActions(root, {
@@ -60,6 +65,7 @@ export function mountDecimal<C extends object, S extends DecimalState<C>, A = ne
     for (const unsubscribe of subscriptions) unsubscribe();
     stopActions();
     stopCaret();
+    stopFit();
     clipboard.abort();
   };
 }
