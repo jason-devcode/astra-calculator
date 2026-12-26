@@ -137,6 +137,17 @@ test('recuerda base y ancho al volver a abrir', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'WORD, 16 bits', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('recuerda si se estaba en Teclado o en Bits', async ({ page }) => {
+  const bits = page.getByRole('button', { name: 'Bits', exact: true });
+  await bits.click();
+  await page.reload();
+  await expect(bits).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Bit 0', exact: true })).toBeVisible();
+  await page.evaluate(() => localStorage.setItem('astra.programmer.tab', '"nada"')); // dato dañado
+  await page.reload();
+  await expect(page.getByRole('button', { name: '7', exact: true })).toBeVisible();
+});
+
 test('copia el valor y pega números', async ({ page }) => {
   const result = await page.evaluate(() => {
     const paste = new DataTransfer();

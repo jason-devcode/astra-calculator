@@ -21,7 +21,7 @@ const mount: Mount = (root, { storage }) => {
 
   const present = createPresenter();
   const patch = bindView(root);
-  let tab = 'pad';
+  let tab = storage.get('tab') === 'bits' ? 'bits' : 'pad';
   const render = (): void => patch({ ...present(store.state), tab });
   const send = store.dispatch;
 
@@ -46,6 +46,7 @@ const mount: Mount = (root, { storage }) => {
     },
     tab(arg) {
       tab = arg;
+      storage.set('tab', tab);
       render();
     },
   });
