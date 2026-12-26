@@ -4,6 +4,8 @@ export default defineConfig({
   testDir: '.',
   testMatch: ['src/**/*.e2e.ts', 'tests/**/*.e2e.ts'],
   fullyParallel: true,
+  // En GitHub, cada fallo aparece también como anotación en la página de la ejecución.
+  reporter: process.env['CI'] ? [['github'], ['line']] : 'list',
   use: { baseURL: 'http://localhost:4321', channel: 'chrome', locale: 'es-ES' }, // el Chrome del sistema: sin descargas
   projects: [
     { name: 'escritorio', use: { ...devices['Desktop Chrome'] } },
