@@ -136,7 +136,9 @@ describe('documentación', () => {
     const broken: string[] = [];
     for (const [path, page] of pages) {
       for (const link of page.querySelectorAll('a[href]')) {
-        const [file, id] = link.getAttribute('href')!.split('#') as [string, string?];
+        const href = link.getAttribute('href')!;
+        if (href.startsWith('https://')) continue; // fuentes externas: los tests no usan la red
+        const [file, id] = href.split('#') as [string, string?];
         const target = pages.get(file ? resolve(dirname(path), file) : path);
         if (!target || (id && !target.getElementById(id))) broken.push(`${path} → ${file}#${id}`);
       }
