@@ -1,29 +1,37 @@
 @import 'tailwindcss';
 
-/* Roles de color de Material 3. Un solo acento (luz de estrella); lo demás es neutro. */
+/*
+ * Roles de color de Material 3. Un solo acento, el azul: `primary` para textos y marcas,
+ * `primary-container` para la tecla principal. Los números son el extremo de la escala
+ * (lo más oscuro o lo más claro) para que destaquen de las funciones y del fondo.
+ */
 :root {
   color-scheme: light;
   --corner: 4px; /* única medida de esquina: casi recta */
-  --surface: #f8f9fc;
-  --container: #eceef3;
-  --container-high: #dee1e8;
-  --on-surface: #191c21;
-  --on-variant: #525761;
-  --outline: #c3c7cf;
-  --primary: #7a5900;
-  --on-primary: #ffffff;
-  --error: #ba1a1a;
+  --surface: #b4c5d7;
+  --container: #d2e1ee;
+  --container-high: #a5c3ea;
+  --digit: #f0f4f9;
+  --on-surface: #10151f;
+  --on-variant: #39424f;
+  --outline: #8fa3b8;
+  --primary: #1c3a86;
+  --primary-container: #31447e;
+  --on-primary-container: #ffffff;
+  --error: #8a0f14;
 }
 [data-theme='dark'] {
   color-scheme: dark;
-  --surface: #0f1217;
-  --container: #1b1f25;
-  --container-high: #292e36;
-  --on-surface: #e2e4ea;
-  --on-variant: #a6abb5;
-  --outline: #3d424b;
-  --primary: #f5c04f;
-  --on-primary: #3a2a00;
+  --surface: #232534;
+  --container: #161926;
+  --container-high: #343a54;
+  --digit: #080a0f;
+  --on-surface: #eceef6;
+  --on-variant: #b3b7c7;
+  --outline: #454a60;
+  --primary: #a9bcf8;
+  --primary-container: #31447e;
+  --on-primary-container: #ffffff;
   --error: #ffb4ab;
 }
 @theme inline {
@@ -34,7 +42,9 @@
   --color-on-variant: var(--on-variant);
   --color-outline: var(--outline);
   --color-primary: var(--primary);
-  --color-on-primary: var(--on-primary);
+  --color-primary-container: var(--primary-container);
+  --color-on-primary-container: var(--on-primary-container);
+  --color-digit: var(--digit);
   --color-error: var(--error);
   --radius-control: var(--corner);
   --font-sans: Roboto, system-ui, sans-serif;
@@ -62,14 +72,14 @@
     > small { @apply text-[10px] leading-3 text-on-variant; }
   }
   .key-digit {
-    @apply bg-container-high text-xl font-medium;
-    &:hover { background: color-mix(in srgb, var(--on-surface) 8%, var(--container-high)); }
-    &:active { background: color-mix(in srgb, var(--on-surface) 18%, var(--container-high)); }
+    @apply bg-digit text-xl font-medium;
+    &:hover { background: color-mix(in srgb, var(--on-surface) 10%, var(--digit)); }
+    &:active { background: color-mix(in srgb, var(--on-surface) 20%, var(--digit)); }
   }
   .key-primary {
-    @apply bg-primary text-2xl text-on-primary;
-    &:hover { background: color-mix(in srgb, var(--on-primary) 8%, var(--primary)); }
-    &:active { background: color-mix(in srgb, var(--on-primary) 18%, var(--primary)); }
+    @apply bg-primary-container text-2xl text-on-primary-container;
+    &:hover { background: color-mix(in srgb, var(--on-primary-container) 10%, var(--primary-container)); }
+    &:active { background: color-mix(in srgb, var(--on-primary-container) 20%, var(--primary-container)); }
   }
 
   /* Botón de icono. */

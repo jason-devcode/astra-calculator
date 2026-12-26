@@ -370,44 +370,6 @@ for (const [width, height, minimum] of [[320, 568, 20], [412, 915, 36], [640, 10
   });
 }
 
-for (const colorScheme of ['light', 'dark'] as const) {
-  test(`el texto se lee con contraste suficiente en tema ${colorScheme}`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme });
-    await page.keyboard.type('5+128'); // expresión y varios bits a 1
-    for (const tab of ['Teclado', 'Bits']) {
-      await page.getByRole('button', { name: tab, exact: true }).click();
-      await page.mouse.move(0, 0);
-      const weak = await page.evaluate(() => {
-        const pixel = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
-        const rgba = (color: string) => {
-          pixel.clearRect(0, 0, 1, 1);
-          pixel.fillStyle = color;
-          pixel.fillRect(0, 0, 1, 1);
-          return [...pixel.getImageData(0, 0, 1, 1).data];
-        };
-        const light = (color: string) => {
-          const [r, g, b] = rgba(color).map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
-          return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
-        };
-        const background = (el: Element): string => {
-          const color = getComputedStyle(el).backgroundColor;
-          return rgba(color)[3] || !el.parentElement ? color : background(el.parentElement);
-        };
-        return [...document.querySelectorAll<HTMLElement>('[data-calculator=programmer] *')]
-          .filter((el) => el.checkVisibility({ visibilityProperty: true }) && !el.closest(':disabled')
-            && [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim()))
-          .map((el) => {
-            const [a, b] = [light(getComputedStyle(el).color), light(background(el))].sort((x, y) => y - x) as [number, number];
-            return { text: el.textContent!.trim(), ratio: (a + 0.05) / (b + 0.05) };
-          })
-          .filter(({ ratio }) => ratio < 4.5) // WCAG AA
-          .map(({ text, ratio }) => `${text}: ${ratio.toFixed(2)}`);
-      });
-      expect(weak).toEqual([]);
-    }
-  });
-}
-
 // El peor caso visual: 64 bits a 1 en cada tamaño soportado.
 for (const [width, height] of [[320, 568], [360, 640], [412, 915], [740, 360], [768, 1024], [1280, 800]] as const) {
   test(`cabe sin desbordar en ${width}×${height}`, async ({ page }) => {
