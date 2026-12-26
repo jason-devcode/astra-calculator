@@ -17,7 +17,7 @@ const mount: Mount = (root, { storage, i18n }) => {
   const store = createStore<State, Action>({
     ...initialState, ...restore<State>(storage, codecs),
     ...(ANGLES.includes(angle) && { angle: angle as Angle }),
-    scientific: storage.get('scientific') === true,
+    exponential: storage.get('scientific') === true,
   }, reduce);
 
   const present = createPresenter(i18n);
@@ -36,8 +36,8 @@ const mount: Mount = (root, { storage, i18n }) => {
       storage.set('angle', arg);
     },
     notation(arg) {
-      send({ type: 'notation', scientific: arg === 'scientific' });
-      storage.set('scientific', store.state.scientific);
+      send({ type: 'notation', exponential: arg === 'scientific' });
+      storage.set('scientific', store.state.exponential);
     },
   });
 
@@ -50,7 +50,7 @@ const mount: Mount = (root, { storage, i18n }) => {
   const clipboard = new AbortController();
   document.addEventListener('copy', (event) => {
     if (getSelection()?.toString() || store.state.error) return; // copia normal de lo seleccionado
-    event.clipboardData?.setData('text/plain', localize(formatDecimal(store.state.value, store.state.scientific), '', i18n.t('point')));
+    event.clipboardData?.setData('text/plain', localize(formatDecimal(store.state.value, store.state.exponential), '', i18n.t('point')));
     event.preventDefault();
   }, clipboard);
   document.addEventListener('paste', (event) => {

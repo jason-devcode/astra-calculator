@@ -1,8 +1,8 @@
 import { decimal, exponentOf, MAX_EXPONENT, type Decimal } from '@/core/decimal';
+import type { HistoryEntry, Note } from '@/core/decimal-engine';
 import { HISTORY_LIMIT } from '@/core/flow';
 import { listCodec, nullable, tokensCodec, type Codec } from '@/core/persist';
-import type { Angle } from './contracts';
-import type { HistoryEntry, Note } from './engine';
+import type { Angle, Context } from './contracts';
 import { operations } from './operations';
 
 const ANGLES: readonly unknown[] = ['deg', 'rad', 'grad'];
@@ -17,7 +17,7 @@ const number: Codec<Decimal> = {
   },
 };
 
-const note: Codec<Note> = {
+const note: Codec<Note<Context>> = {
   encode: ({ from, calls }) => ({ from: number.encode(from), calls }),
   decode(raw) {
     const { from, calls } = (raw ?? {}) as Record<string, unknown>;
@@ -30,7 +30,7 @@ const note: Codec<Note> = {
 
 const tokens = tokensCodec(number, (id) => exists(id, true), note);
 
-const entry: Codec<HistoryEntry> = {
+const entry: Codec<HistoryEntry<Context>> = {
   encode: ({ tokens: list, value }) => ({ tokens: tokens.encode(list), value: number.encode(value) }),
   decode(raw) {
     const stored = (raw ?? {}) as Record<string, unknown>;

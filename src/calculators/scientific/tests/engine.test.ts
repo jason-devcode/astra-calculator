@@ -176,7 +176,7 @@ describe('vista', () => {
     expect(view('12.')['value']).toBe('12,');
   });
   it('en notación científica', () => {
-    const state = reduce(press('1234.5 add', start()), { type: 'notation', scientific: true });
+    const state = reduce(press('1234.5 add', start()), { type: 'notation', exponential: true });
     expect(createPresenter(i18n('es'))(state)['value']).toBe('1,2345e+3');
   });
   it('explica cada error en los dos idiomas', () => {

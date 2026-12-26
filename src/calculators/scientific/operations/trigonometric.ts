@@ -1,24 +1,33 @@
 import type { Decimal } from '@/core/decimal';
-import type { Angle, Operation } from '../contracts';
+import type { Angle, Context, Operation } from '../contracts';
 import * as math from '../math';
 
-const angular = (id: string, label: string, apply: (x: Decimal, angle: Angle) => Decimal, extra: Partial<Operation> = {}): Operation =>
-  ({ id, label, place: 'trig', arity: 1, apply, ...extra }) as Operation;
+type Extra = Pick<Operation, 'second' | 'hyperbolic' | 'keys'>;
+type Function = (x: Decimal, angle: Angle) => Decimal;
+
+/** Su resultado puede depender de la unidad. */
+const measured = (id: string, label: string, apply: Function, extra: Extra = {}): Operation =>
+  ({ id, label, place: 'trig', arity: 1, apply: (x, { angle }) => apply(x, angle), ...extra });
+
+const UNITS: Record<Angle, string> = { deg: '°', rad: '', grad: 'ᵍ' };
+/** Su argumento es un ángulo: se escribe con la unidad. */
+const angular = (id: string, apply: Function, extra: Extra): Operation =>
+  ({ ...measured(id, id, apply, extra), write: (x: string, { angle }: Context) => `${id}(${x}${UNITS[angle]})` }) as Operation;
 
 export const trigonometric: Operation[] = [
-  angular('sin', 'sin', math.sin, { angular: true, second: 'asin', hyperbolic: 'sinh', keys: ['s'] }),
-  angular('cos', 'cos', math.cos, { angular: true, second: 'acos', hyperbolic: 'cosh', keys: ['o'] }),
-  angular('tan', 'tan', math.tan, { angular: true, second: 'atan', hyperbolic: 'tanh', keys: ['t'] }),
-  angular('asin', 'sin⁻¹', math.asin),
-  angular('acos', 'cos⁻¹', math.acos),
-  angular('atan', 'tan⁻¹', math.atan),
-  angular('sinh', 'sinh', math.sinh, { second: 'asinh' }),
-  angular('cosh', 'cosh', math.cosh, { second: 'acosh' }),
-  angular('tanh', 'tanh', math.tanh, { second: 'atanh' }),
-  angular('asinh', 'sinh⁻¹', math.asinh),
-  angular('acosh', 'cosh⁻¹', math.acosh),
-  angular('atanh', 'tanh⁻¹', math.atanh),
-  { id: 'log', label: 'log', keys: ['l'], place: 'trig', second: 'exp10', arity: 1, apply: math.log10 },
-  { id: 'ln', label: 'ln', keys: ['n'], place: 'trig', second: 'exp', arity: 1, apply: math.ln },
+  angular('sin', math.sin, { second: 'asin', hyperbolic: 'sinh', keys: ['s'] }),
+  angular('cos', math.cos, { second: 'acos', hyperbolic: 'cosh', keys: ['o'] }),
+  angular('tan', math.tan, { second: 'atan', hyperbolic: 'tanh', keys: ['t'] }),
+  measured('asin', 'sin⁻¹', math.asin),
+  measured('acos', 'cos⁻¹', math.acos),
+  measured('atan', 'tan⁻¹', math.atan),
+  measured('sinh', 'sinh', math.sinh, { second: 'asinh' }),
+  measured('cosh', 'cosh', math.cosh, { second: 'acosh' }),
+  measured('tanh', 'tanh', math.tanh, { second: 'atanh' }),
+  measured('asinh', 'sinh⁻¹', math.asinh),
+  measured('acosh', 'cosh⁻¹', math.acosh),
+  measured('atanh', 'tanh⁻¹', math.atanh),
+  { id: 'log', label: 'log', keys: ['l'], place: 'trig', second: 'exp10', arity: 1, apply: (x) => math.log10(x) },
+  { id: 'ln', label: 'ln', keys: ['n'], place: 'trig', second: 'exp', arity: 1, apply: (x) => math.ln(x) },
   { id: 'pi', label: 'π', keys: ['p'], place: 'trig', second: 'e', arity: 0, value: math.pi },
 ];
