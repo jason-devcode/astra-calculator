@@ -37,6 +37,17 @@
     <tr data-crate="tauri-build" data-version="2.8.1"><td>tauri-build</td><td>2.8.1</td><td>Compilación de Tauri</td></tr>
   </table>
 </section>
+<section id="actions" data-kind="deps">
+  <h2>GitHub Actions</h2>
+  <p>En <code>.github/workflows/tests.yml</code> cada acción va fijada por el identificador del commit, no por etiqueta.</p>
+  <table>
+    <tr><th>Acción</th><th>Versión</th><th>Uso</th></tr>
+    <tr data-action="actions/checkout" data-version="7.0.1"><td>actions/checkout</td><td>7.0.1</td><td>Descarga el código</td></tr>
+    <tr data-action="pnpm/action-setup" data-version="6.1.1"><td>pnpm/action-setup</td><td>6.1.1</td><td>Instala el pnpm de <code>packageManager</code></td></tr>
+    <tr data-action="actions/setup-node" data-version="7.2.0"><td>actions/setup-node</td><td>7.2.0</td><td>Instala Node y guarda la caché de pnpm</td></tr>
+    <tr data-action="actions/upload-artifact" data-version="7.0.2"><td>actions/upload-artifact</td><td>7.0.2</td><td>Guarda el detalle de los tests de navegador que fallen</td></tr>
+  </table>
+</section>
 <section id="system" data-kind="deps">
   <h2>Requisitos del sistema</h2>
   <table>

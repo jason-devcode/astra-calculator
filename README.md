@@ -6,6 +6,7 @@
 
 **A modular, high-precision calculator for desktop, built with Tauri, Astro and vanilla TypeScript.**
 
+[![Tests](https://github.com/jason-devcode/astra-calculator/actions/workflows/tests.yml/badge.svg)](https://github.com/jason-devcode/astra-calculator/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-31447e.svg)](LICENSE)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2-31447e?logo=tauri&logoColor=white)
 ![Astro 7](https://img.shields.io/badge/Astro-7-31447e?logo=astro&logoColor=white)
@@ -161,7 +162,7 @@ pnpm test      # unit, precision, memory and performance tests
 pnpm verify    # everything, including browser tests (requires Chrome)
 ```
 
-Expected values always come from an independent source, never from repeating the implementation:
+Every push runs all of them on GitHub Actions. Expected values always come from an independent source, never from repeating the implementation:
 
 - Scientific functions are compared with [`bc`](https://www.gnu.org/software/bc/) to 38 significant digits.
 - Integer arithmetic is compared with JavaScript's native integers, for 8, 16, 32 and 64 bits, signed and unsigned.

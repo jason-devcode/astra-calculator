@@ -71,7 +71,7 @@ it('los tests esperan a fc.assert, que es asíncrono: sin ello un fallo no cuent
 });
 
 it('solo se usa pnpm: ningún comando npm o npx ni sus lockfiles', () => {
-  const files = globSync(['package.json', '*.{md,ts,mjs}', 'docs/*.html', 'scripts/**/*', 'src/**/*.html', 'src-tauri/tauri.conf.json'])
+  const files = globSync(['package.json', '.github/workflows/*.yml', '*.{md,ts,mjs}', 'docs/*.html', 'scripts/**/*', 'src/**/*.html', 'src-tauri/tauri.conf.json'])
     .filter((path) => /\.\w+$/.test(path) && path !== join('docs', 'index.html')); // index.html enuncia la regla
   expect(files.filter((path) => /\bnp[mx]\b/.test(read(path)))).toEqual([]);
   expect(globSync('{package-lock,npm-shrinkwrap}.json')).toEqual([]);
@@ -98,6 +98,13 @@ describe('documentación', () => {
     const tables = read('src-tauri/Cargo.toml').split(/^\[/m).filter((t) => /^(build-)?dependencies\]/.test(t));
     const crates = tables.flatMap((t) => [...t.matchAll(/^([\w-]+)\s*=\s*(?:"|\{.*version\s*=\s*")([\d.]+)"/gm)].map((m) => [m[1], m[2]]));
     expect(versions('data-crate')).toEqual(Object.fromEntries(crates));
+  });
+
+  it('las acciones de GitHub van fijadas por identificador y coinciden con la documentación', () => {
+    const uses = globSync('.github/workflows/*.yml').flatMap((path) => [...read(path).matchAll(/uses:\s*(\S+?)@(\S+)(?:\s*#\s*v(\S+))?/g)]);
+    expect(uses.length).toBeGreaterThan(0);
+    expect(uses.filter(([, , ref, version]) => !/^[0-9a-f]{40}$/.test(ref!) || !version).map(([line]) => line)).toEqual([]);
+    expect(versions('data-action')).toEqual(Object.fromEntries(uses.map(([, name, , version]) => [name, version])));
   });
 
   it('la versión visible coincide con el atributo', () => {
