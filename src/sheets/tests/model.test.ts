@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { codec, ENTRY_LIMIT, initialState, NOTE_LIMIT, reduce, type Action, type State } from '../model';
 
 const at = 1_800_000_000_000;
-const calc = (expression: string): Action => ({ type: 'add', at, calculation: { calculator: 'demo', expression, result: '42' } });
+const calc = (expression: string): Action => ({ type: 'add', at, calculation: { calculator: 'prueba', expression, result: '42' } });
 const play = (...actions: Action[]): State => actions.reduce(reduce, initialState);
 const current = (state: State) => state.sheets.find(({ id }) => id === state.current)!;
 

@@ -8,7 +8,7 @@ const at = 1_800_000_000_000;
 const full = (): State => {
   let state = initialState;
   for (let i = 0; i < ENTRY_LIMIT; i++) {
-    state = reduce(state, { type: 'add', at, calculation: { calculator: 'demo', expression: `${i} × 7 =`, result: String(i * 7) } });
+    state = reduce(state, { type: 'add', at, calculation: { calculator: 'prueba', expression: `${i} × 7 =`, result: String(i * 7) } });
   }
   return state;
 };
