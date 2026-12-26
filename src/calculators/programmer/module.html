@@ -19,6 +19,7 @@
     <tr><td><code>evaluate.ts</code></td><td>Aplica una operación y ajusta el resultado al ancho. La expresión y los paréntesis son de <code>@/core/flow</code></td></tr>
     <tr><td><code>engine.ts</code></td><td>Estado y acciones, puro</td></tr>
     <tr><td><code>view-model.ts</code></td><td>Estado → datos para la vista</td></tr>
+    <tr><td><code>codecs.ts</code></td><td>Cómo se guardan historial y memoria, y cómo se comprueban al leerlos</td></tr>
     <tr><td><code>client.ts</code></td><td>Conecta todo con el DOM</td></tr>
   </table>
 </section>
@@ -43,7 +44,7 @@
     <li><code>=</code> repetido vuelve a aplicar la última operación.</li>
     <li>El panel de bits solo muestra los del tamaño elegido.</li>
     <li>Todo cambio en los cálculos se prueba en 8, 16, 32 y 64 bits, con y sin signo (<code>tests/signs.test.ts</code>).</li>
-    <li>Se guardan base, ancho, signo y modo (Teclado o Bits). Memoria e historial (50 entradas) duran lo que la sesión.</li>
+    <li>Se guardan base, ancho, signo y modo (Teclado o Bits). También la memoria y las últimas 50 cuentas del historial; la cuenta a medias, no.</li>
   </ul>
 </section>
 <section id="programmer-keys" data-kind="guide">

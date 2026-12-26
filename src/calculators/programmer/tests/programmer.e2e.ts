@@ -248,6 +248,42 @@ test('las flechas, Inicio y Fin mueven el cursor', async ({ page }) => {
   }
 });
 
+test('historial y memoria siguen ahí al volver a abrir, hasta borrarlos', async ({ page, isMobile }) => {
+  const root = page.locator('[data-calculator=programmer]');
+  const panel = async () => isMobile && page.getByRole('button', { name: 'Historial y memoria' }).click();
+  await page.keyboard.type('6*7=');
+  await panel();
+  await page.getByRole('button', { name: 'Guardar en memoria' }).click();
+  await page.reload();
+  await expect(root.locator('.calc-memory-flag')).toBeVisible();
+  await expect(value(page)).toHaveText('0'); // la cuenta a medias no se guarda
+  await panel();
+  await expect(root.locator('.calc-memory output')).toHaveText('42');
+  await page.getByRole('button', { name: '6 × 7 = 42' }).click();
+  await expect(value(page)).toHaveText('42');
+  await panel();
+  await page.getByRole('button', { name: 'Borrar historial' }).click();
+  await page.getByRole('button', { name: 'Borrar memoria' }).click();
+  await page.reload();
+  await expect(value(page)).toHaveText('0');
+  await expect(root.locator('.calc-memory-flag')).toBeHidden();
+  await panel();
+  await expect(root.getByText('Aquí aparecerán tus cálculos.')).toBeVisible();
+});
+
+test('un historial dañado no impide abrir', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  for (const broken of ['{', '7', '[{"tokens":[["x"]],"value":null}]']) {
+    await page.evaluate((text) => localStorage.setItem('astra.programmer.history', text), broken);
+    await page.reload();
+    await expect(row(page, 'DEC')).toHaveAttribute('aria-pressed', 'true'); // montada
+    await page.keyboard.type('1+1=');
+    await expect(value(page)).toHaveText('2');
+  }
+  expect(errors).toEqual([]);
+});
+
 test('la memoria está en el panel lateral y la pantalla avisa si guarda algo', async ({ page, isMobile }) => {
   const root = page.locator('[data-calculator=programmer]');
   const panel = async () => isMobile && page.getByRole('button', { name: 'Historial y memoria' }).click();

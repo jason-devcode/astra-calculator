@@ -2,6 +2,7 @@ import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { Base, Width } from '../contracts';
 import { HISTORY_LIMIT } from '@/core/flow';
+import { codecs } from '../codecs';
 import { initialState, reduce, type Action, type State } from '../engine';
 import { format } from '../word';
 import { operations } from '../operations';
@@ -197,6 +198,23 @@ describe('historial', () => {
   it('no crece sin límite', () => {
     const state = press('1 add 1 = '.repeat(HISTORY_LIMIT + 20), start());
     expect(state.history).toHaveLength(HISTORY_LIMIT);
+  });
+});
+
+describe('guardar', () => {
+  const through = (state: State) => ({
+    history: codecs.history.decode(JSON.parse(JSON.stringify(codecs.history.encode(state.history)))),
+    memory: codecs.memory.decode(JSON.parse(JSON.stringify(codecs.memory.encode(state.memory)))),
+  });
+  it('historial y memoria vuelven iguales, con su ancho y su signo', () => {
+    let state = press('( 200 add 50 ) mul 1 =', start(10, 8, false));
+    state = reduce(press('AC 7 neg div 2 =', { ...state, width: 64, signed: true }), { type: 'memory', op: 'store' });
+    expect(through(state)).toEqual({ history: state.history, memory: -3n });
+    expect(through(start())).toEqual({ history: [], memory: null });
+  });
+  it.each([[{ width: 12 }], [{ signed: 'sí' }], [{ value: '1.5' }], [{ value: '999' }], [{ tokens: ['sqrt'] }]])('descarta una cuenta con %j', (damage) => {
+    const [good] = codecs.history.encode(press('1 add 1 =', start(10, 8)).history) as object[];
+    expect(codecs.history.decode([{ ...good, ...damage }, good])).toHaveLength(1);
   });
 });
 

@@ -1,8 +1,10 @@
 import type { Mount } from '@/core/contracts';
 import { formatDecimal, localize } from '@/core/decimal';
+import { persist, restore } from '@/core/persist';
 import { createStore } from '@/core/store';
 import { bindCaret } from '@/ui/caret';
 import { bindActions, bindView } from '@/ui/hyper';
+import { codecs } from './codecs';
 import type { Angle } from './contracts';
 import { initialState, reduce, type Action, type State } from './engine';
 import { parsePasted } from './entry';
@@ -13,7 +15,7 @@ const ANGLES: readonly unknown[] = ['deg', 'rad', 'grad'];
 const mount: Mount = (root, { storage, i18n }) => {
   const angle = storage.get('angle');
   const store = createStore<State, Action>({
-    ...initialState,
+    ...initialState, ...restore<State>(storage, codecs),
     ...(ANGLES.includes(angle) && { angle: angle as Angle }),
     scientific: storage.get('scientific') === true,
   }, reduce);
@@ -56,7 +58,7 @@ const mount: Mount = (root, { storage, i18n }) => {
     if (value) send({ type: 'enter', value });
   }, clipboard);
 
-  const subscriptions = [store.subscribe(render), i18n.subscribe(render)];
+  const subscriptions = [persist(store, storage, codecs), store.subscribe(render), i18n.subscribe(render)];
   render();
   return () => {
     for (const unsubscribe of subscriptions) unsubscribe();

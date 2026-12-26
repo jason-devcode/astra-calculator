@@ -2,7 +2,8 @@ import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { formatDecimal } from '@/core/decimal';
 import { HISTORY_LIMIT } from '@/core/flow';
-import { initialState, reduce, type Action } from '../engine';
+import { codecs } from '../codecs';
+import { initialState, reduce, type Action, type State } from '../engine';
 import { operations } from '../operations';
 import { createPresenter } from '../view-model';
 import { i18n, press, run, start } from './helpers';
@@ -190,6 +191,25 @@ describe('vista', () => {
     for (const lang of ['es', 'en'] as const) {
       expect(operations.all().map(({ id }) => `op.${id}`).filter((key) => i18n(lang).t(key) === key)).toEqual([]);
     }
+  });
+});
+
+describe('guardar', () => {
+  const through = (state: State) => ({
+    history: codecs.history.decode(JSON.parse(JSON.stringify(codecs.history.encode(state.history)))),
+    memory: codecs.memory.decode(JSON.parse(JSON.stringify(codecs.memory.encode(state.memory)))),
+  });
+  it('historial y memoria vuelven iguales, con las 40 cifras y cómo se escribió', () => {
+    const state = reduce(press('30 sin sqrt add pi = 1 div 3 =', start()), { type: 'memory', op: 'store' });
+    const back = through(state);
+    expect(back).toEqual({ history: state.history, memory: state.memory });
+    const view = createPresenter(i18n('es'))({ ...start('rad'), history: back.history! });
+    expect(view['history']).toMatchObject([{ text: '1 ÷ 3 =' }, { text: '√(sin(30°)) + π =' }]);
+    expect(formatDecimal(press('mul 3 =', reduce({ ...start(), memory: back.memory! }, { type: 'memory', op: 'recall' })).value)).toBe('1');
+  });
+  it.each([[{ value: 'e' }], [{ value: '1e99999' }], [{ tokens: ['and'] }], [{ tokens: [['1e0', { from: '1e0', calls: [{ id: 'sin', angle: 'vueltas' }] }]] }], [{ tokens: [['1e0', { from: '1e0', calls: [{ id: 'nada', angle: 'deg' }] }]] }]])('descarta una cuenta con %j', (damage) => {
+    const [good] = codecs.history.encode(press('1 add 1 =', start()).history) as object[];
+    expect(codecs.history.decode([{ ...good, ...damage }, good])).toHaveLength(1);
   });
 });
 

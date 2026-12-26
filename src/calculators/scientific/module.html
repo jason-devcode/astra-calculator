@@ -17,6 +17,7 @@
     <tr><td><code>entry.ts</code></td><td>El número mientras se escribe, y leer números pegados</td></tr>
     <tr><td><code>engine.ts</code></td><td>Estado y acciones, puro. La expresión es de <code>@/core/flow</code></td></tr>
     <tr><td><code>view-model.ts</code></td><td>Estado → datos para la vista</td></tr>
+    <tr><td><code>codecs.ts</code></td><td>Cómo se guardan historial y memoria, y cómo se comprueban al leerlos</td></tr>
     <tr><td><code>client.ts</code></td><td>Conecta todo con el DOM</td></tr>
     <tr><td><code>i18n/</code></td><td>Textos en español e inglés</td></tr>
     <tr><td><code>tests/make-reference.py</code></td><td>Genera con <code>bc</code> los valores de referencia de <code>reference.json</code></td></tr>
@@ -38,7 +39,7 @@
     <li>El factorial admite enteros de 0 a 3248.</li>
     <li>La raíz de un negativo existe si el índice es impar.</li>
     <li>2ª y HYP se quedan activadas hasta pulsarlas otra vez.</li>
-    <li>Se guardan la unidad de ángulo y la notación. Memoria e historial (50 entradas) duran lo que la sesión.</li>
+    <li>Se guardan la unidad de ángulo y la notación. También la memoria y las últimas 50 cuentas del historial; la cuenta a medias, no.</li>
   </ul>
 </section>
 <section id="scientific-keys" data-kind="guide">

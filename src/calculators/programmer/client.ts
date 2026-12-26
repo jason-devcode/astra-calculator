@@ -1,7 +1,9 @@
 import type { Mount } from '@/core/contracts';
+import { persist, restore } from '@/core/persist';
 import { createStore } from '@/core/store';
 import { bindCaret } from '@/ui/caret';
 import { bindActions, bindView } from '@/ui/hyper';
+import { codecs } from './codecs';
 import type { Base, Width } from './contracts';
 import { initialState, reduce, type Action, type State } from './engine';
 import { createPresenter } from './view-model';
@@ -15,7 +17,7 @@ const mount: Mount = (root, { storage, i18n }) => {
   const width = storage.get('width');
   const signed = storage.get('signed') !== false; // con signo salvo que se haya elegido lo contrario
   const store = createStore<State, Action>({
-    ...initialState, signed,
+    ...initialState, ...restore<State>(storage, codecs), signed,
     ...(BASES.includes(base) && { base: base as Base }),
     ...(WIDTHS.includes(width) && { width: width as Width }),
   }, reduce);
@@ -69,7 +71,7 @@ const mount: Mount = (root, { storage, i18n }) => {
     if (value !== null) send({ type: 'enter', value });
   }, clipboard);
 
-  const subscriptions = [store.subscribe(render), i18n.subscribe(render)];
+  const subscriptions = [persist(store, storage, codecs), store.subscribe(render), i18n.subscribe(render)];
   render();
   return () => {
     for (const unsubscribe of subscriptions) unsubscribe();
