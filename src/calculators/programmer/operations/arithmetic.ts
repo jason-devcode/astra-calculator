@@ -1,4 +1,5 @@
-import { CalcError, type Operation, type Word } from '../contracts';
+import { CalcError } from '@/core/flow';
+import type { Operation, Word } from '../contracts';
 import { read } from '../word';
 
 function nonZero(b: Word): void {

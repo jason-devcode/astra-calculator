@@ -42,11 +42,5 @@ export interface UnaryOperation extends OperationInfo {
 
 export type Operation = BinaryOperation | UnaryOperation;
 
+/** Códigos de `CalcError`; el texto es `error.<código>` en `i18n/`. */
 export type ErrorCode = 'divideByZero' | 'negativeShift' | 'tooLong';
-
-/** Error esperable de cálculo. El motor no contiene frases: el texto es `error.<code>` en `i18n/`. */
-export class CalcError extends Error {
-  constructor(readonly code: ErrorCode) {
-    super(code);
-  }
-}

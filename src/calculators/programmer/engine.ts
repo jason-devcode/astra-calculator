@@ -1,31 +1,20 @@
-import { CalcError, type Base, type Env, type ErrorCode, type Width, type Word } from './contracts';
-import { evaluate, type Token } from './evaluate';
+import {
+  CalcError, closeParen, equals, HISTORY_LIMIT, openParen, placeOperand, pushOperator, type Algebra, type Flow, type Token,
+} from '@/core/flow';
+import type { Base, Env, ErrorCode, Width, Word } from './contracts';
+import { binaryOperation, evaluate } from './evaluate';
 import { operations } from './operations';
 import { read, resize, wrap } from './word';
 
-export const HISTORY_LIMIT = 50;
-const TOKEN_LIMIT = 500;
-
 export interface HistoryEntry {
-  readonly tokens: readonly Token[];
+  readonly tokens: readonly Token<Word>[];
   readonly value: Word;
   readonly width: Width;
   readonly signed: boolean;
 }
 
-export interface State extends Env {
+export interface State extends Env, Flow<Word> {
   readonly base: Base;
-  /** Lo que se ve en pantalla. */
-  readonly value: Word;
-  /** Expresión pendiente, sin incluir `value`. */
-  readonly tokens: readonly Token[];
-  /**
-   * typing: escribiendo `value` · result: `value` está terminado ·
-   * waiting: falta un operando · closed: el operando es el paréntesis recién cerrado.
-   */
-  readonly mode: 'typing' | 'result' | 'waiting' | 'closed';
-  /** Última operación, para repetirla con `=`. */
-  readonly repeat: { readonly id: string; readonly rhs: Word } | null;
   /** El número, no sus bits, para que sobreviva a los cambios de ancho. */
   readonly memory: bigint | null;
   readonly history: readonly HistoryEntry[];
@@ -52,39 +41,20 @@ export const initialState: State = {
   repeat: null, memory: null, history: [], error: null, outOfRange: false,
 };
 
-const number = (value: Word): Token => ({ type: 'number', value });
-
-export function openParens(tokens: readonly Token[]): number {
-  let depth = 0;
-  for (const { type } of tokens) depth += type === 'open' ? 1 : type === 'close' ? -1 : 0;
-  return depth;
-}
-
-/** Coloca `value` como operando actual; si había un paréntesis cerrado, lo sustituye. */
-function setOperand(state: State, value: Word, mode: State['mode'] = 'result'): State {
-  let { tokens } = state;
-  if (state.mode === 'closed') {
-    let start = tokens.length;
-    let depth = 0;
-    do {
-      const type = tokens[--start]!.type;
-      depth += type === 'close' ? 1 : type === 'open' ? -1 : 0;
-    } while (depth > 0);
-    tokens = tokens.slice(0, start);
-  }
-  return { ...state, tokens, value, mode };
-}
-
-/** Expresión con el operando actual ya incluido. */
-const committed = (state: State): readonly Token[] =>
-  state.mode === 'closed' ? state.tokens : [...state.tokens, number(state.value)];
-
-function binary(state: State, id: string): State {
-  const replaces = state.mode === 'waiting' && state.tokens.at(-1)?.type === 'operator';
-  const operands = replaces ? state.tokens.slice(0, -1) : committed(state);
-  if (operands.length >= TOKEN_LIMIT) throw new CalcError('tooLong');
-  const tokens: Token[] = [...operands, { type: 'operator', id }];
-  return { ...state, tokens, mode: 'waiting', value: evaluate.expression(tokens, state, true).value };
+/** Las operaciones binarias con el ancho y el signo actuales; va anotando el acarreo. */
+function arithmetic(state: State): Algebra<Word> & { readonly carry: boolean } {
+  let { carry } = state;
+  return {
+    precedence: (id) => binaryOperation(id).precedence,
+    apply(id, a, b) {
+      const result = evaluate.binary(binaryOperation(id), a, b, { ...state, carry });
+      carry = result.carry;
+      return result.value;
+    },
+    get carry() {
+      return carry;
+    },
+  };
 }
 
 const cleared = (state: State): State => ({ ...state, value: 0n, tokens: [], mode: 'result', repeat: null, carry: false });
@@ -112,45 +82,26 @@ const handlers: Handlers = {
     const current = typing ? shown(state) : 0n;
     const next = current * base + BigInt(current < 0n ? -digit : digit);
     const [min, max] = limits(state);
-    return next < min || next > max ? rejected(state) : setOperand(state, wrap(next, state.width), 'typing');
+    return next < min || next > max ? rejected(state) : placeOperand(state, wrap(next, state.width), 'typing');
   },
 
   operation(state, { id }) {
     const op = operations.get(id);
-    if (op.arity === 2) return binary(state, id);
+    if (op.arity === 2) return pushOperator(state, id, arithmetic(state));
     const { value, carry } = evaluate.unary(op, state.value, state);
     const mode = op.keepsTyping && state.mode === 'typing' ? 'typing' : 'result';
-    return { ...setOperand(state, value, mode), carry };
+    return { ...placeOperand(state, value, mode), carry };
   },
 
-  open(state) {
-    if (state.tokens.length >= TOKEN_LIMIT) throw new CalcError('tooLong');
-    const { tokens } = setOperand(state, 0n);
-    return { ...state, tokens: [...tokens, { type: 'open' }], value: 0n, mode: 'waiting' };
-  },
-
-  close(state) {
-    if (openParens(state.tokens) === 0) return state;
-    const tokens: Token[] = [...committed(state), { type: 'close' }];
-    return { ...state, tokens, mode: 'closed', value: evaluate.expression(tokens, state, true).value };
-  },
+  open: (state) => openParen(state, 0n),
+  close: (state) => closeParen(state, arithmetic(state)),
 
   equals(state) {
-    let tokens = [...committed(state)];
-    if (tokens.length === 1) {
-      if (!state.repeat || state.mode !== 'result') return { ...state, mode: 'result', repeat: null };
-      tokens.push({ type: 'operator', id: state.repeat.id }, number(state.repeat.rhs));
-    }
-    for (let n = openParens(tokens); n > 0; n--) tokens.push({ type: 'close' });
-    const { value, carry } = evaluate.expression(tokens, state);
-    const last = tokens.at(-1)!;
-    const operator = tokens.at(-2);
-    const entry: HistoryEntry = { tokens, value, width: state.width, signed: state.signed };
-    return {
-      ...state, value, carry, tokens: [], mode: 'result',
-      repeat: last.type === 'number' && operator?.type === 'operator' ? { id: operator.id, rhs: last.value } : null,
-      history: [entry, ...state.history].slice(0, HISTORY_LIMIT),
-    };
+    const math = arithmetic(state);
+    const { flow, done } = equals(state, math);
+    if (!done) return flow;
+    const entry: HistoryEntry = { tokens: done, value: flow.value, width: state.width, signed: state.signed };
+    return { ...flow, carry: math.carry, history: [entry, ...state.history].slice(0, HISTORY_LIMIT) };
   },
 
   backspace(state) {
@@ -159,7 +110,7 @@ const handlers: Handlers = {
   },
 
   clear: cleared,
-  clearEntry: (state) => setOperand(state, 0n, 'typing'),
+  clearEntry: (state) => placeOperand(state, 0n, 'typing'),
 
   // El número deja de estar «escribiéndose»: seguir en otra base mezclaría dígitos.
   base: (state, { base }) =>
@@ -170,7 +121,7 @@ const handlers: Handlers = {
     const cast = (word: Word) => resize(word, state.width, width, state.signed);
     return {
       ...state, width, value: cast(state.value),
-      tokens: state.tokens.map((t) => (t.type === 'number' ? number(cast(t.value)) : t)),
+      tokens: state.tokens.map((t) => (t.type === 'number' ? { ...t, value: cast(t.value) } : t)),
       repeat: state.repeat && { id: state.repeat.id, rhs: cast(state.repeat.rhs) },
     };
   },
@@ -180,12 +131,12 @@ const handlers: Handlers = {
     signed === state.signed ? state : { ...state, signed, mode: state.mode === 'typing' ? 'result' : state.mode },
 
   bit: (state, { index }) =>
-    index >= state.width ? state : setOperand(state, state.value ^ (1n << BigInt(index))),
+    index >= state.width ? state : placeOperand(state, state.value ^ (1n << BigInt(index))),
 
   enter(state, { value }) {
     const [min, max] = limits(state);
     if (value < min || value > max) return rejected(state);
-    return { ...setOperand(state, wrap(value, state.width)), repeat: null };
+    return { ...placeOperand(state, wrap(value, state.width)), repeat: null };
   },
 
   memory(state, { op }) {
@@ -196,13 +147,13 @@ const handlers: Handlers = {
       case 'add': return { ...state, memory: BigInt.asIntN(64, memory + current) };
       case 'subtract': return { ...state, memory: BigInt.asIntN(64, memory - current) };
       case 'clear': return { ...state, memory: null };
-      case 'recall': return state.memory === null ? state : { ...setOperand(state, wrap(memory, state.width)), repeat: null };
+      case 'recall': return state.memory === null ? state : { ...placeOperand(state, wrap(memory, state.width)), repeat: null };
     }
   },
 
   recall(state, { index }) {
     const entry = state.history[index];
-    return entry ? { ...setOperand(state, resize(entry.value, entry.width, state.width, entry.signed)), repeat: null } : state;
+    return entry ? { ...placeOperand(state, resize(entry.value, entry.width, state.width, entry.signed)), repeat: null } : state;
   },
 
   clearHistory: (state) => ({ ...state, history: [] }),
@@ -223,7 +174,7 @@ export function reduce(state: State, action: Action): State {
     return (handlers[action.type] as (s: State, a: Action) => State)(state, action);
   } catch (error) {
     if (!(error instanceof CalcError)) throw error;
-    return { ...cleared(state), error: error.code };
+    return { ...cleared(state), error: error.code as ErrorCode };
   }
 }
 

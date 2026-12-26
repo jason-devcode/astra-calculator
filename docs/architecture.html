@@ -34,6 +34,10 @@
     <li><code>graphics.scene(host, draw, prefer?)</code>: crea un canvas y llama a <code>draw(surface, ancho, alto)</code> al montar, al redimensionar y si cambia el backend.</li>
   </ul>
 </section>
+<section id="flow-core" data-kind="module" data-source="src/core/flow.ts">
+  <h2>Expresiones</h2>
+  <p>Encadenar operadores, paréntesis, precedencia y repetir con <code>=</code> es igual en todas las calculadoras y vive en <code>src/core/flow.ts</code>. Cada una extiende <code>Flow&lt;T&gt;</code> con su estado, elige su tipo de número <code>T</code> y aporta un <code>Algebra&lt;T&gt;</code> con la precedencia y las operaciones.</p>
+</section>
 <section id="render" data-kind="module" data-source="src/render/">
   <h2>Dibujo</h2>
   <p>Usa WebGL. Si no está disponible, o si se pierde el contexto en marcha, pasa a Canvas 2D y redibuja; quien dibuja no se entera. En <code>polyline</code>, un punto no finito corta el trazo.</p>

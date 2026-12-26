@@ -1,7 +1,8 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { Base, Width } from '../contracts';
-import { HISTORY_LIMIT, initialState, reduce, type Action } from '../engine';
+import { HISTORY_LIMIT } from '@/core/flow';
+import { initialState, reduce, type Action } from '../engine';
 import { operations } from '../operations';
 import { press, run, start } from './helpers';
 

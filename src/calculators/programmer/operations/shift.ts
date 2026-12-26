@@ -1,4 +1,5 @@
-import { CalcError, type Env, type Operation, type Word } from '../contracts';
+import { CalcError } from '@/core/flow';
+import type { Env, Operation, Word } from '../contracts';
 import { read } from '../word';
 
 /** Posiciones a desplazar, limitadas al ancho: más allá el resultado ya no cambia. */

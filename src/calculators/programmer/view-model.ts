@@ -1,8 +1,8 @@
 import type { I18n } from '@/core/contracts';
+import type { Token } from '@/core/flow';
 import type { View } from '@/ui/hyper';
 import type { Base, Env, Width } from './contracts';
 import type { State } from './engine';
-import type { Token } from './evaluate';
 import { operations } from './operations';
 import { format, group } from './word';
 
@@ -22,7 +22,7 @@ export function createPresenter(i18n: Pick<I18n, 'lang' | 't'>): (state: State) 
   const show = (value: bigint, base: Base, { width, signed }: Reading): string =>
     group(format(value, base, width, signed), base, i18n.t('thousands'));
 
-  const describe = (tokens: readonly Token[], base: Base, reading: Reading): string =>
+  const describe = (tokens: readonly Token<bigint>[], base: Base, reading: Reading): string =>
     tokens.map((token) => {
       switch (token.type) {
         case 'number': return show(token.value, base, reading);
