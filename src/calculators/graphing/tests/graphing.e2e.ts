@@ -276,6 +276,24 @@ test('el teclado por pestañas escribe una fórmula con huecos y paréntesis ya 
   await expect(page.locator('.graph-name')).toHaveText('A');
 });
 
+test('cada fila enseña el color de su curva y su fórmula ocupa el ancho libre', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await field(page, 0).fill('x');
+  await page.getByRole('button', { name: 'Añadir', exact: true }).click();
+  await field(page, 1).fill('1');
+  await showAll(page);
+  const colors: string[] = [];
+  for (const i of [0, 1]) {
+    const mark = row(page, i).locator('.graph-swatch span');
+    expect((await mark.boundingBox())!.width).toBeGreaterThanOrEqual(16);
+    colors.push(await mark.evaluate((el) => getComputedStyle(el).backgroundColor));
+    const { width } = (await row(page, i).boundingBox())!;
+    const others = await row(page, i).locator('.graph-line > :not(.graph-field):visible').evaluateAll((all) => all.reduce((sum, el) => sum + el.getBoundingClientRect().width, 0));
+    expect((await row(page, i).locator('.graph-field').boundingBox())!.width).toBeGreaterThan(width - others - 20);
+  }
+  expect(new Set([...colors, 'rgba(0, 0, 0, 0)']).size).toBe(3);
+});
+
 test('en pantallas pequeñas se ve la fila que se edita, y las demás al desplegar', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   await field(page, 0).fill('x');
