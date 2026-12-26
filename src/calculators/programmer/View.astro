@@ -82,18 +82,30 @@ const nibbles = Array.from({ length: 16 }, (_, i) => 15 - i);
     </div>
   </div>
 
-  <div class="prog-bits" data-show="tab=bits" data-set="width" role="group" {...mark({ label: t('tab.bits') })} hidden>
-    {nibbles.map((n) => (
-      <div class="prog-nibble" data-show={`w${n * 4}`}>
-        {[3, 2, 1, 0].map((i) => {
-          const bit = n * 4 + i;
-          return (
-            <button type="button" data-do={`bit:${bit}`} data-pressed={`b${bit}`} aria-label={`Bit ${bit}`}>
-              <span data-text={`b${bit}`}>0</span><small>{bit}</small>
-            </button>
-          );
-        })}
-      </div>
-    ))}
+  <div class="prog-bitview" data-show="tab=bits" hidden>
+    <div class="prog-bitbar" role="group" {...mark({ label: t('bits.bar') })}>
+      {tray.flatMap((group) => group.keys).map((o) => (
+        <Key do={`op:${o.id}`} name={opName(o.id)} caption={o.label} class={o.place === 'lower' ? 'prog-roomy' : undefined}>
+          {operationIcons[o.id] ? <Icon drawing={operationIcons[o.id]!} /> : o.label}
+        </Key>
+      ))}
+      <Key do="do:clearEntry" name={t('bits.zero.hint')} caption={t('bits.zero')} class="prog-action">00</Key>
+      <Key do="do:clear" name={ui('key.clear')} class="prog-action">C</Key>
+      <Key do="do:equals" name={ui('key.equals')} kind="primary" class="prog-action"><Icon drawing={arithmetic.equals} /></Key>
+    </div>
+    <div class="prog-bits" data-set="width" role="group" {...mark({ label: t('tab.bits') })}>
+      {nibbles.map((n) => (
+        <div class="prog-nibble" data-show={`w${n * 4}`}>
+          {[3, 2, 1, 0].map((i) => {
+            const bit = n * 4 + i;
+            return (
+              <button type="button" data-do={`bit:${bit}`} data-pressed={`b${bit}`} aria-label={`Bit ${bit}`}>
+                <span data-text={`b${bit}`}>0</span><small>{bit}</small>
+              </button>
+            );
+          })}
+        </div>
+      ))}
+    </div>
   </div>
 </Calculator>

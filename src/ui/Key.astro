@@ -1,5 +1,5 @@
 ---
-import { mark, type Text } from './text';
+import { mark, textOf, type Text } from './text';
 
 interface Props {
   do: string;
@@ -15,7 +15,7 @@ interface Props {
   closes?: string | undefined;
   kind?: 'digit' | 'primary' | undefined;
   /** Texto pequeño bajo el contenido. */
-  caption?: string | undefined;
+  caption?: Text | undefined;
   class?: string | undefined;
 }
 const { do: action, name, keys, enabled, pressed, show, hidden, closes, kind, caption, class: extra } = Astro.props;
@@ -23,4 +23,4 @@ const { do: action, name, keys, enabled, pressed, show, hidden, closes, kind, ca
 <button type="button" class:list={['key', kind && `key-${kind}`, extra]} {...mark({ label: name, title: name })}
   data-do={action} data-key={keys?.join(' ')} data-enabled={enabled}
   data-pressed={pressed} data-show={show} hidden={hidden}
-  popovertarget={closes} popovertargetaction={closes ? 'hide' : undefined}><slot />{caption && <small>{caption}</small>}</button>
+  popovertarget={closes} popovertargetaction={closes ? 'hide' : undefined}><slot />{caption && <small {...mark({ text: caption })}>{textOf(caption)}</small>}</button>

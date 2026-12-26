@@ -341,6 +341,27 @@ test('las tarjetas de bits y el historial usan la esquina común', async ({ page
   expect(new Set(radii).size).toBe(1);
 });
 
+test('en Bits se opera con compuertas y se ponen todos a cero sin volver al teclado', async ({ page }) => {
+  await page.getByRole('button', { name: 'BYTE, 8 bits' }).click();
+  await page.getByRole('button', { name: 'Bits', exact: true }).click();
+  const bit = (n: number) => page.getByRole('button', { name: `Bit ${n}`, exact: true });
+  const zero = page.getByRole('button', { name: 'Poner todos los bits a 0' });
+  for (const n of [0, 2, 3]) await bit(n).click(); // 1101
+  await page.getByRole('button', { name: 'Y lógico', exact: true }).click();
+  await zero.click();
+  await expect(value(page)).toHaveText('0');
+  await expect(page.locator('[data-calculator=programmer] .calc-expression')).toHaveText('13 And'); // la cuenta sigue
+  for (const n of [1, 2, 3]) await bit(n).click(); // 1110
+  await page.getByRole('button', { name: 'Calcular' }).click();
+  await expect(value(page)).toHaveText('12');
+  await expect(bit(2)).toHaveAttribute('aria-pressed', 'true');
+  await expect(bit(1)).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('button', { name: 'Negación de bits' }).click();
+  await expect(value(page)).toHaveText('-13');
+  await page.getByRole('button', { name: 'Borrar todo' }).click();
+  await expect(value(page)).toHaveText('0');
+});
+
 test('el selector de signo no tapa el número más largo', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.keyboard.type('0-1=');
