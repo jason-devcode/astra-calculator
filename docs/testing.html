@@ -28,7 +28,7 @@
 <section id="test-notes" data-kind="guide">
   <h2>Notas</h2>
   <ul>
-    <li>GitHub ejecuta todo en cada subida y en cada pull request (<code>.github/workflows/tests.yml</code>). Allí los límites de tiempo son el triple, porque las máquinas son compartidas.</li>
+    <li>GitHub ejecuta todo en cada subida y en cada pull request (<code>.github/workflows/tests.yml</code>). Allí los límites de tiempo son el triple, porque las máquinas son compartidas. Un test de navegador que falla y pasa al repetirlo sale anotado como «flaky» en la página de la ejecución: es un aviso para arreglarlo, no para ignorarlo.</li>
     <li>Los tests de navegador usan el Chrome del sistema (<code>channel: 'chrome'</code>).</li>
     <li>Los de rendimiento pueden fallar si la máquina está saturada: repítelos solos con <code>pnpm test resources</code> o <code>pnpm test:e2e -g "muy por debajo" --workers=1</code> antes de tocar el límite.</li>
     <li><code>fc.assert</code> es asíncrono en fast-check 5: siempre <code>return fc.assert(…)</code> o <code>await</code>.</li>

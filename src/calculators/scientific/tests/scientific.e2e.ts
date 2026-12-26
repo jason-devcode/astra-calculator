@@ -268,10 +268,14 @@ test('montar y desmontar no deja suscripciones, y pulsar cuesta menos de un foto
     for (const id of ['digit:7', 'op:sin', 'op:exp', 'op:ln', 'op:atan', 'op:sqrt', 'digit:7']) {
       const button = el.querySelector<HTMLElement>(`[data-do="${id}"]`)!;
       button.click(); // calienta
-      const t = performance.now();
-      button.click();
-      void document.body.offsetHeight;
-      worst = Math.max(worst, performance.now() - t);
+      const times = Array.from({ length: 9 }, () => {
+        const t = performance.now();
+        button.click();
+        void document.body.offsetHeight;
+        return performance.now() - t;
+      });
+      // La mediana mide la tecla; el máximo mediría una pausa cualquiera de la máquina.
+      worst = Math.max(worst, times.sort((a, b) => a - b)[4]!);
     }
     return { left: listeners.size, slowest: worst };
   }, root);
