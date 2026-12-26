@@ -6,15 +6,16 @@ interface Props {
   label: string;
   /** Acción que se dispara y clave de la vista que marca la opción activa. */
   name: string;
-  /** Con `icon`, `hint` (o `text`) pasa a ser su nombre accesible. */
-  options: readonly { value: string | number; text: string; hint?: string; icon?: Drawing }[];
+  /** `caption` va en pequeño bajo `text`. Con `icon`, `hint` (o `text`) pasa a ser su nombre accesible. */
+  options: readonly { value: string | number; text: string; hint?: string; icon?: Drawing; caption?: string }[];
 }
 const { label, name, options } = Astro.props;
 ---
 <div class="segmented" role="group" aria-label={label}>
-  {options.map(({ value, text, hint = text, icon }) => (
+  {options.map(({ value, text, hint = text, icon, caption }) => (
     <button type="button" data-do={`${name}:${value}`} data-pressed={`${name}=${value}`} aria-label={hint} title={hint}>
-      {icon ? <Icon drawing={icon} /> : text}
+      {icon ? <Icon drawing={icon} /> : <span>{text}</span>}
+      {caption && <small>{caption}</small>}
     </button>
   ))}
 </div>

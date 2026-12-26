@@ -9,8 +9,10 @@ import './style.css';
 
 const bases = [['HEX', 16, 'hex'], ['DEC', 10, 'dec'], ['OCT', 8, 'oct'], ['BIN', 2, 'bin']] as const;
 const widths = [
-  { value: 64, text: '64', hint: 'QWORD, 64 bits' }, { value: 32, text: '32', hint: 'DWORD, 32 bits' },
-  { value: 16, text: '16', hint: 'WORD, 16 bits' }, { value: 8, text: '8', hint: 'BYTE, 8 bits' },
+  { value: 64, text: '64', caption: 'QWORD', hint: 'QWORD, 64 bits' },
+  { value: 32, text: '32', caption: 'DWORD', hint: 'DWORD, 32 bits' },
+  { value: 16, text: '16', caption: 'WORD', hint: 'WORD, 16 bits' },
+  { value: 8, text: '8', caption: 'BYTE', hint: 'BYTE, 8 bits' },
 ];
 const tabs = [
   { value: 'pad', text: 'Teclado', icon: tabIcons.pad }, { value: 'bits', text: 'Bits', icon: tabIcons.bits },

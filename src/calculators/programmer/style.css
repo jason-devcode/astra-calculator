@@ -31,6 +31,7 @@
 
 .prog-controls { display: flex; gap: 8px; }
 .prog-controls > * { flex: 1; }
+.prog-controls > :last-child { flex: 2; } /* cuatro opciones con nombre frente a dos iconos */
 .prog-memory { display: grid; grid-template-columns: repeat(5, 1fr); }
 
 .prog-pad { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; }

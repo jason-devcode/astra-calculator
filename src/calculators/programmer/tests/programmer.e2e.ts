@@ -92,7 +92,14 @@ test('modo, memoria y funciones son iconos con nombre accesible', async ({ page 
     all.map((el) => ({ text: el.textContent!.trim(), name: el.getAttribute('aria-label'), hint: el.getAttribute('title'), drawing: el.querySelector('path')?.getAttribute('d') })));
   expect(buttons.filter((b) => b.text || !b.name || !b.hint || !b.drawing)).toEqual([]);
   expect(new Set(buttons.map((b) => b.drawing)).size).toBe(buttons.length); // ninguno repetido
-  await expect(page.locator('[data-do^="width:"]')).toHaveText(['64', '32', '16', '8']);
+});
+
+test('el tamaño muestra los bits y, debajo, el nombre de la palabra', async ({ page }) => {
+  const widths = page.locator('[data-do^="width:"]');
+  await expect(widths).toHaveText([/^64\s*QWORD$/, /^32\s*DWORD$/, /^16\s*WORD$/, /^8\s*BYTE$/]);
+  const [number, name] = await widths.first().locator('span, small').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().toJSON()));
+  expect(name.top).toBeGreaterThanOrEqual(number.bottom - 1);
+  expect(name.height).toBeLessThan(number.height);
 });
 
 // El peor caso visual: 64 bits a 1 en cada tamaño soportado.
