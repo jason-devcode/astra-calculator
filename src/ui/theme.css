@@ -130,8 +130,8 @@
   .side-sheet-end { @apply left-auto right-0; }
 
   .nav-item {
-    @apply mx-3 flex h-12 items-center rounded-control px-4 font-medium;
-    &:hover { @apply bg-container-high; }
+    @apply mx-3 mb-2 flex h-12 shrink-0 items-center rounded-control px-4 font-medium;
+    &:hover { background: color-mix(in srgb, var(--on-surface) 8%, var(--container)); }
     &[aria-current='page'] { @apply bg-container-high text-primary; }
   }
 

@@ -34,3 +34,20 @@ test('el título de cada calculadora se lee entero en el móvil más estrecho', 
     expect(await page.locator('main:not([hidden]) h1').evaluate((el) => el.scrollWidth - el.clientWidth), id).toBeLessThanOrEqual(0);
   }
 });
+
+test('en el menú las opciones están separadas y la elegida se distingue de la señalada', async ({ page }) => {
+  await page.goto('/');
+  const ids = await links(page);
+  test.skip(ids.length < 2, 'con una sola no hay menú');
+  await page.getByRole('button', { name: 'Cambiar de calculadora' }).click();
+  const items = page.locator('#nav a');
+  const boxes = await items.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
+  for (let i = 1; i < boxes.length; i++) expect(boxes[i]!.top - boxes[i - 1]!.bottom).toBeGreaterThanOrEqual(8);
+  const color = (el: Element) => getComputedStyle(el).backgroundColor;
+  const chosen = page.locator('#nav a[aria-current=page]');
+  const other = page.locator('#nav a:not([aria-current])').first();
+  const resting = await other.evaluate(color);
+  await other.hover();
+  const pointed = await other.evaluate(color);
+  expect(new Set([resting, pointed, await chosen.evaluate(color)]).size).toBe(3);
+});
