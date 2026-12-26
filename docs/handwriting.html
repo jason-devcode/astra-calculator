@@ -10,7 +10,7 @@
 <nav><a href="index.html">Inicio</a> · <a href="architecture.html">Arquitectura</a> · <a href="testing.html">Tests</a> · <a href="dependencies.html">Dependencias</a> · <a href="handwriting.html">Escritura a mano</a> · <a href="tasks.html">Tareas</a></nav>
 <main>
 <h1>Escritura a mano</h1>
-<p>Módulo en preparación: escribir fórmulas en un lienzo, o fotografiarlas, y obtener su LaTeX. Todavía no hay código en la app. Cuando exista, lo propio del módulo pasará a su <code>module.html</code>.</p>
+<p>Módulo en preparación: escribir fórmulas en un lienzo, o fotografiarlas, y obtener su LaTeX. Todavía no hay código en la app. Cuando exista, lo propio del módulo pasará a su <code>module.html</code>. Aparte: <a href="handwriting-models.html">datos y modelos</a>, <a href="handwriting-sources.html">fuentes</a> y <a href="tasks.html#task-handwriting">tareas</a>.</p>
 <section id="handwriting-design" data-kind="rules">
   <h2>Cómo debe usarse</h2>
   <p>Se escribe como en papel; el sistema solo interviene cuando ahorra trabajo.</p>
@@ -35,39 +35,6 @@
     </tbody>
   </table>
   <p>Una raya horizontal no se decide al dibujarla: con algo encima o debajo es una fracción; entre símbolos, un menos. Lo mismo con <code>x</code> y <code>\times</code>: se guardan varias opciones y decide el resto de la fórmula.</p>
-</section>
-<section id="handwriting-data" data-kind="guide">
-  <h2>Datos y licencia</h2>
-  <p><a href="https://arxiv.org/abs/2404.10690">MathWriting</a> (Google, 2024): 229.864 fórmulas a mano y 396.014 sintéticas para entrenar, 15.674 de validación, 7.644 de examen y 6.423 símbolos sueltos de 229 clases, con entre 1 y 60 ejemplos cada una.</p>
-  <p>Licencia CC BY-NC-SA 4.0: sin uso comercial y citando la fuente. El código de la app es MIT, así que un modelo entrenado con estos datos se publicará como descarga aparte, con la licencia de los datos.</p>
-</section>
-<section id="handwriting-model" data-kind="guide">
-  <h2>Modelo de imagen</h2>
-  <p>16,5 millones de parámetros: convoluciones y un transformador que lee una imagen de 512×128 y escribe el LaTeX símbolo a símbolo. Se entrena desde cero con MathWriting, con parte de las imágenes alteradas como si fueran fotos. En 8 bits ocupa 17,3 MB.</p>
-  <p>Se eligen 8 bits: pierden poca precisión y los procesadores de móvil los calculan de forma directa. Con 4 bits se ahorrarían unos 9 MB con más riesgo, y los pesos -1, 0 y 1 exigen reentrenar.</p>
-  <p>Estado: entrenando. En validación, la mejor medida es de un 64,5 % de fórmulas perfectas (1.500 fórmulas, paso 42.500 de 60.000). Falta el examen final, que en otros modelos sale entre 9 y 12 puntos más bajo. El código de entrenamiento está fuera del repositorio.</p>
-</section>
-<section id="handwriting-reference" data-kind="guide">
-  <h2>Con qué se compara</h2>
-  <p>Fórmulas perfectas en MathWriting, según <a href="https://arxiv.org/abs/2404.10690">sus autores</a>:</p>
-  <table>
-    <thead><tr><th>Modelo</th><th>Validación</th><th>Examen</th></tr></thead>
-    <tbody>
-      <tr><td>PaLIGemma, 3.000 millones de parámetros</td><td>80 %</td><td>69 %</td></tr>
-      <tr><td>CTC Transformer, 35 millones, con trazos</td><td>71 %</td><td>60 %</td></tr>
-      <tr><td>OCR de Google, con imagen</td><td>64 %</td><td>53 %</td></tr>
-    </tbody>
-  </table>
-  <p>Ninguno llega al 90 %. Por eso la corrección con un toque es parte del diseño.</p>
-</section>
-<section id="handwriting-sources" data-kind="guide">
-  <h2>De dónde salen las ideas</h2>
-  <ul>
-    <li><a href="https://www.cs.ucf.edu/courses/cap6105/readings/p87-taranta.pdf">Math Boxes</a>: cajas que crecen al escribir. Gustan en fórmulas complejas; en las sencillas se prefiere escribir libre. Si las cajas tardan en dibujarse, los símbolos caen en la equivocada.</li>
-    <li><a href="https://www.eecs.ucf.edu/~jjl/pubs/MathPaper_ICPR.pdf">MathPaper</a>: matrices con columnas mal alineadas.</li>
-    <li><a href="https://faculty.washington.edu/wobbrock/pubs/icmi-12.pdf">$P</a>: aprender un gesto con unos pocos ejemplos del usuario.</li>
-    <li><a href="https://arxiv.org/abs/2108.05002">Modelo de lenguaje matemático</a>: reordenar las lecturas posibles.</li>
-  </ul>
 </section>
 </main>
 </body>

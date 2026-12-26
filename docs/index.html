@@ -21,7 +21,7 @@ pnpm ctx '[data-dep=astro]'                    # una dependencia</pre>
 </section>
 <section id="summary" data-kind="guide">
   <h2>Qué es</h2>
-  <p>Una app Tauri que reúne varias calculadoras independientes, inspirada en la de Windows. Existen la estándar, la científica y la de programador; la gráfica está en <a href="tasks.html">tareas</a>.</p>
+  <p>Una app Tauri que reúne varias calculadoras independientes, inspirada en la de Windows. Existen la de programador, la estándar, la científica y la gráfica; la <a href="handwriting.html">escritura a mano</a> está en preparación.</p>
 </section>
 <section id="rules" data-kind="rules">
   <h2>Reglas</h2>
@@ -38,6 +38,7 @@ pnpm ctx '[data-dep=astro]'                    # una dependencia</pre>
     <li id="rule-ux">Mobile first, sin recargas y sin animaciones decorativas. Todo control mide al menos 24 px.</li>
     <li id="rule-platforms">Durante el desarrollo se prueba en escritorio. El emulador de Android es el último paso, cuando todo está desarrollado y probado: solo se ejecuta al publicar una versión definitiva.</li>
     <li id="rule-docs">Sin PRD ni ADR: la planificación y las decisiones viven en estos HTML y se actualizan en el mismo commit que el código.</li>
+    <li id="rule-docs-size">La documentación se reparte en páginas pequeñas, una por tema, que se enlazan entre sí en vez de repetirse: así se lee solo lo necesario. Una página no pasa de 12 KB ni una sección de 3,5 KB, salvo estas reglas. Lo comprueba un test.</li>
     <li id="rule-pnpm">Solo <code>pnpm</code>, por seguridad. Nunca <code>npm</code> ni <code>npx</code>: para ejecutar una herramienta instalada, <code>pnpm exec</code>.</li>
     <li id="rule-commits">Commits pequeños: cada uno hace una sola cosa y deja en verde los tests de su módulo. El mensaje va en inglés y sigue Conventional Commits: <code>feat</code>, <code>fix</code>, <code>refactor</code>, <code>perf</code>, <code>test</code>, <code>docs</code>, <code>style</code>, <code>build</code>, <code>ci</code> o <code>chore</code>, con el módulo entre paréntesis: <code>feat(programmer): add bit rotation</code>. Antes de cada uno, repasar estas reglas (<code>pnpm ctx '#rules'</code>).</li>
     <li id="rule-branches">Se trabaja siempre en ramas, nunca en <code>main</code>, y cada una tiene una sola responsabilidad. El nombre usa los tipos de commit: <code>feat/&lt;tema&gt;</code>, <code>fix/&lt;tema&gt;</code>, <code>refactor/&lt;tema&gt;</code>, <code>docs/&lt;tema&gt;</code>, <code>ci/&lt;tema&gt;</code>…</li>

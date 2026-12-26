@@ -130,6 +130,15 @@ describe('documentación', () => {
     }
   });
 
+  it('las páginas y secciones son pequeñas, para no leer de más', () => {
+    const size = (text: string) => new TextEncoder().encode(text).length;
+    const large = [...pages].flatMap(([path, page]) => [
+      ...(size(read(path)) > 12_000 ? [path] : []),
+      ...[...page.querySelectorAll('section:not(#rules)')].filter((node) => size(node.outerHTML) > 3_500).map((node) => `${path}#${node.id}`),
+    ]);
+    expect(large).toEqual([]);
+  });
+
   it('los ids son únicos en todo el proyecto y los enlaces existen', () => {
     const ids = [...pages.values()].flatMap((page) => [...page.querySelectorAll('[id]')].map((node) => node.id));
     expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
