@@ -3,6 +3,7 @@ import { persist, persistPart, restore } from '@/core/persist';
 import { createStore } from '@/core/store';
 import { bindCaret } from '@/ui/caret';
 import { bindFit } from '@/ui/fit';
+import { keepRow } from '@/ui/history';
 import { bindActions, bindView, isEditing } from '@/ui/hyper';
 import { codecs, session, SESSION_KEYS } from './codecs';
 import type { Base, Width } from './contracts';
@@ -13,7 +14,7 @@ import { format, parseNumber } from './word';
 const BASES: readonly unknown[] = [2, 8, 10, 16];
 const WIDTHS: readonly unknown[] = [8, 16, 32, 64];
 
-const mount: Mount = (root, { storage, i18n }) => {
+const mount: Mount = (root, { storage, i18n, sheets }) => {
   const base = storage.get('base');
   const width = storage.get('width');
   const signed = storage.get('signed') !== false; // con signo salvo que se haya elegido lo contrario
@@ -42,6 +43,7 @@ const mount: Mount = (root, { storage, i18n }) => {
     bit: (arg) => send({ type: 'bit', index: Number(arg) }),
     memory: (op) => send({ type: 'memory', op } as Action),
     recall: (arg) => send({ type: 'recall', index: Number(arg) }),
+    keep: (arg) => keepRow(sheets, present(store.state), arg),
     base(arg) {
       send({ type: 'base', base: Number(arg) as Base });
       storage.set('base', store.state.base);

@@ -1,5 +1,7 @@
 ---
 import '@/ui/theme.css';
+import Sheets from '@/sheets/Sheets.astro';
+import Icon from '@/ui/Icon.astro';
 import es from '@/ui/i18n/es';
 import { mark, textOf, texts } from '@/ui/text';
 import { calculators } from '@/shell/catalog';
@@ -23,7 +25,9 @@ const t = texts('ui', es);
     <nav id="nav" popover class="side-sheet side-sheet-start" {...mark({ label: t('nav.label') })}>
       <p class="px-7 py-4 text-lg font-medium">Astra Calculator</p>
       {calculators.map(({ id, title }) => <a class="nav-item" href={`#${id}`} {...mark({ text: title })}>{textOf(title)}</a>)}
+      <button type="button" class="nav-item nav-sheets" data-open-sheets><Icon name="sheet" /><span {...mark({ text: t('sheets.label') })}>{textOf(t('sheets.label'))}</span></button>
     </nav>
+    <Sheets />
     <script>import '@/shell/main';</script>
   </body>
 </html>

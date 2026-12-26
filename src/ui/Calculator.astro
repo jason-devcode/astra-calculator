@@ -2,8 +2,8 @@
 /**
  * Estructura común: barra, pantalla, zona de trabajo y panel lateral con memoria e historial.
  * La vista aporta `value`, `before` y `after` (el valor partido por el cursor, con `splitAtCaret`), `size` (de `displaySize`), `error`, `notice`, `expression`, `memory`
- * (si hay algo guardado), `memoryValue`, `history` y `hasHistory`;
- * el cliente, las acciones `memory`, `recall` y `do:clearHistory`.
+ * (si hay algo guardado), `memoryValue`, `history` (de `historyRow`) y `hasHistory`;
+ * el cliente, las acciones `memory`, `recall`, `keep` (con `keepRow`) y `do:clearHistory`.
  */
 import AppBar from './AppBar.astro';
 import Icon from './Icon.astro';
@@ -52,14 +52,18 @@ const memory = [['clear', 'MC'], ['recall', 'MR'], ['add', 'M+'], ['subtract', '
     </div>
     <div class="app-bar">
       <h2 class="flex-1 pl-2 font-medium" {...mark({ text: ui('history.label') })}>{textOf(ui('history.label'))}</h2>
+      <button type="button" class="icon-button" data-open-sheets {...mark({ label: ui('sheets.open'), title: ui('sheets.open') })}><Icon name="sheet" /></button>
       <button type="button" class="icon-button" data-do="do:clearHistory" data-show="hasHistory" {...mark({ label: ui('history.clear'), title: ui('history.clear') })} hidden><Icon name="delete" /></button>
     </div>
     <p class="px-4 text-on-variant" data-show="hasHistory=false" {...mark({ text: ui('history.empty') })}>{textOf(ui('history.empty'))}</p>
     <div class="calc-history-list" data-each="history">
       <template>
-        <button type="button" data-set="do" popovertarget={history} popovertargetaction="hide">
-          <span data-text="text"></span><strong data-text="result"></strong>
-        </button>
+        <div class="calc-history-row">
+          <button type="button" class="calc-history-item" data-set="do=recall" popovertarget={history} popovertargetaction="hide">
+            <span data-text="text"></span><strong data-text="result"></strong>
+          </button>
+          <button type="button" class="icon-button" data-set="do=keep" {...mark({ label: ui('sheets.keep'), title: ui('sheets.keep') })}><Icon name="keep" /></button>
+        </div>
       </template>
     </div>
   </aside>

@@ -5,6 +5,7 @@ import type { Token } from '@/core/flow';
 import type { Registry } from '@/core/registry';
 import { splitAtCaret } from './caret';
 import { displaySize } from './display';
+import { historyRow } from './history';
 import type { View } from './hyper';
 
 /** Los datos que `Calculator.astro` espera de una calculadora de decimales. Cada una añade los suyos. */
@@ -39,9 +40,7 @@ export function createDecimalPresenter<C extends object>(
   function history({ history: source, exponential }: DecimalState<C>): View[] {
     const { lang } = i18n;
     if (cached?.source !== source || cached.exponential !== exponential || cached.lang !== lang) {
-      const items = source.map(({ tokens, value }, index) => ({
-        text: `${describe(tokens, exponential)} =`, result: show(value, exponential), do: `recall:${index}`,
-      }));
+      const items = source.map(({ tokens, value }, index) => historyRow(index, `${describe(tokens, exponential)} =`, show(value, exponential)));
       cached = { source, exponential, lang, items };
     }
     return cached.items;

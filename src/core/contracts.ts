@@ -24,6 +24,7 @@ export interface Services {
   readonly storage: KeyValueStore;
   readonly graphics: Graphics;
   readonly i18n: I18n;
+  readonly sheets: Sheets;
 }
 
 /** Una cuenta terminada, tal como se lee. */

@@ -2,6 +2,7 @@ import type { I18n } from '@/core/contracts';
 import type { Token } from '@/core/flow';
 import { splitAtCaret } from '@/ui/caret';
 import { displaySize } from '@/ui/display';
+import { historyRow } from '@/ui/history';
 import type { View } from '@/ui/hyper';
 import type { Base, Env, Width } from './contracts';
 import type { State } from './engine';
@@ -12,6 +13,7 @@ import { format, group, wrap } from './word';
 type Reading = Pick<Env, 'width' | 'signed'>;
 
 const NAMES: Record<Width, string> = { 8: 'BYTE', 16: 'WORD', 32: 'DWORD', 64: 'QWORD' };
+const BASE_NAMES: Record<Base, string> = { 2: 'BIN', 8: 'OCT', 10: 'DEC', 16: 'HEX' };
 const superscript = (n: number): string => [...String(n)].map((digit) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(digit)]).join('');
 
 const BIT = Array.from({ length: 64 }, (_, i) => `b${i}`);
@@ -58,9 +60,9 @@ export function createPresenter(i18n: Pick<I18n, 'lang' | 't'>): (state: State) 
   function history({ history: source, base }: State): View[] {
     const { lang } = i18n;
     if (cached?.source !== source || cached.base !== base || cached.lang !== lang) {
-      const items = source.map((entry, index) => ({
-        text: `${describe(entry.tokens, base, entry)} =`, result: show(entry.value, base, entry), do: `recall:${index}`,
-      }));
+      const items = source.map((entry, index) => historyRow(
+        index, `${describe(entry.tokens, base, entry)} =`, show(entry.value, base, entry), `${BASE_NAMES[base]} · ${NAMES[entry.width]}`,
+      ));
       cached = { source, base, lang, items };
     }
     return cached.items;

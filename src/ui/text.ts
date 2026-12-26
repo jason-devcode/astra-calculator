@@ -14,7 +14,7 @@ export const texts = <D extends Dictionary>(namespace: string, words: D) =>
 
 const plain = (text: Text): string => (typeof text === 'string' ? text : 'key' in text ? text.text : text.es);
 
-const TARGETS = { text: 'data-t-text', label: 'aria-label', title: 'title' } as const;
+const TARGETS = { text: 'data-t-text', label: 'aria-label', title: 'title', placeholder: 'placeholder' } as const;
 
 /** Atributos de un nodo traducible. El contenido se pinta aparte con `textOf`. */
 export function mark(parts: { readonly [T in keyof typeof TARGETS]?: Text | undefined }): Record<string, string> {
@@ -33,7 +33,7 @@ export const textOf = plain;
 export function translateNodes(root: ParentNode, lang: Lang, lookup: (namespace: string, key: string) => string | undefined): void {
   // Las plantillas también: de ellas saldrán los próximos elementos de las listas.
   for (const template of root.querySelectorAll('template')) translateNodes(template.content, lang, lookup);
-  for (const target of ['text', 'label', 'title'] as const) {
+  for (const target of Object.keys(TARGETS) as (keyof typeof TARGETS)[]) {
     for (const node of root.querySelectorAll(`[data-t-${target}]`)) {
       const source = node.getAttribute(`data-t-${target}`)!;
       const [namespace, key] = source.split(':') as [string, string];

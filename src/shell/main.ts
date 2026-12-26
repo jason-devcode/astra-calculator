@@ -1,4 +1,5 @@
-import type { Dictionary, Lang, Mount } from '@/core/contracts';
+import type { CalculatorManifest, Dictionary, Lang, Mount } from '@/core/contracts';
+import { mountSheets } from '@/sheets/client';
 import { createHost, type Slot } from './host';
 import { createI18n } from './i18n';
 import { initLanguage } from './language';
@@ -6,10 +7,13 @@ import { createServices, createStorage } from './services';
 import { initTheme } from './theme';
 
 const clients = import.meta.glob<Mount>('/src/calculators/*/client.ts', { import: 'default' });
-const dictionaries = import.meta.glob<Dictionary>(['/src/calculators/*/i18n/*.ts', '/src/ui/i18n/*.ts'], { import: 'default' });
+const manifests = import.meta.glob<CalculatorManifest>('/src/calculators/*/manifest.ts', { eager: true, import: 'default' });
+const dictionaries = import.meta.glob<Dictionary>(['/src/calculators/*/i18n/*.ts', '/src/{ui,sheets}/i18n/*.ts'], { import: 'default' });
+
+const SHARED: ReadonlySet<string> = new Set(['ui', 'sheets']);
 
 const i18n = createI18n(
-  (namespace, lang) => dictionaries[namespace === 'ui' ? `/src/ui/i18n/${lang}.ts` : `/src/calculators/${namespace}/i18n/${lang}.ts`]!(),
+  (namespace, lang) => dictionaries[`/src/${SHARED.has(namespace) ? '' : 'calculators/'}${namespace}/i18n/${lang}.ts`]!(),
   document.documentElement.lang as Lang, // fijado por public/boot.js
 );
 
@@ -34,7 +38,6 @@ for (const root of document.querySelectorAll<HTMLElement>('[data-calculator]')) 
 
 const storage = createStorage('shell');
 const language = initLanguage(storage, i18n);
-const host = createHost(slots, (id) => createServices(id, i18n.scope(id)));
 const nav = document.getElementById('nav')!;
 
 async function route(): Promise<void> {
@@ -50,7 +53,13 @@ async function route(): Promise<void> {
   if (nav.matches(':popover-open')) nav.hidePopover();
 }
 
-await i18n.use('ui');
+await Promise.all([i18n.use('ui'), i18n.use('sheets')]);
+const sheets = mountSheets(document.querySelector<HTMLElement>('[data-sheets]')!, {
+  storage,
+  i18n: i18n.scope('sheets'),
+  titleOf: (id) => manifests[`/src/calculators/${id}/manifest.ts`]?.title[i18n.lang] ?? '',
+});
+const host = createHost(slots, (id) => createServices(id, i18n.scope(id), { add: (calculation) => sheets.add(id, calculation) }));
 initTheme(storage, i18n.scope('ui'));
 addEventListener('hashchange', route);
 await route();

@@ -22,12 +22,12 @@ describe('vista', () => {
     const present = createPresenter(i18n('es'));
     let state = press('250 add 10 =', start(10, 16));
     state = reduce(reduce(state, { type: 'width', width: 8 }), { type: 'base', base: 16 });
-    expect(present(state)['history']).toEqual([{ text: 'FA + A =', result: '104', do: 'recall:0' }]);
+    expect(present(state)['history']).toEqual([{ text: 'FA + A =', result: '104', detail: 'HEX · WORD', recall: 'recall:0', keep: 'keep:0' }]);
   });
   it('el historial conserva la lectura con que se calculó', () => {
     const state = reduce(press('250 add 5 =', start(10, 8, false)), { type: 'sign', signed: true });
     const view = createPresenter(i18n('es'))(state);
-    expect(view['history']).toEqual([{ text: '250 + 5 =', result: '255', do: 'recall:0' }]);
+    expect(view['history']).toEqual([{ text: '250 + 5 =', result: '255', detail: 'DEC · BYTE', recall: 'recall:0', keep: 'keep:0' }]);
     expect(view).toMatchObject({ dec: '-1', sign: 'signed' });
   });
   it('al cambiar de idioma rehace el historial con sus separadores', () => {

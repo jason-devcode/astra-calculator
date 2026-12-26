@@ -7,6 +7,7 @@ import { persist, persistPart, restore } from '@/core/persist';
 import { createStore, type Store } from '@/core/store';
 import { bindCaret } from './caret';
 import { bindFit } from './fit';
+import { keepRow } from './history';
 import { bindActions, bindView, isEditing, type Handlers, type View } from './hyper';
 
 interface Options<C extends object, S extends DecimalState<C>, A> {
@@ -21,7 +22,7 @@ interface Options<C extends object, S extends DecimalState<C>, A> {
 /** Conecta una calculadora de decimales: teclas, cursor, portapapeles, guardado e idioma. */
 export function mountDecimal<C extends object, S extends DecimalState<C>, A = never>(
   root: HTMLElement,
-  { storage, i18n }: Services,
+  { storage, i18n, sheets }: Services,
   { initial, reduce, codecs, present, handlers }: Options<C, S, A>,
 ): Dispose {
   const { session, ...kept } = codecs;
@@ -42,6 +43,7 @@ export function mountDecimal<C extends object, S extends DecimalState<C>, A = ne
     do: (type) => send({ type } as DecimalAction),
     memory: (op) => send({ type: 'memory', op } as DecimalAction),
     recall: (arg) => send({ type: 'recall', index: Number(arg) }),
+    keep: (arg) => keepRow(sheets, present(store.state), arg),
     ...handlers?.(store),
   });
 

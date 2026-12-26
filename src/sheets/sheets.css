@@ -1,0 +1,24 @@
+.sheets { width: 420px; max-width: 92vw; user-select: text; }
+.sheets-title { flex: 1; min-width: 0; height: 40px; padding: 0 8px; border-radius: var(--corner); background: transparent; font-size: 16px; font-weight: 500; text-overflow: ellipsis; }
+.sheets-title:hover, .sheets-title:focus { background: var(--digit); }
+.sheets ::placeholder { color: var(--on-variant); opacity: 1; }
+.sheets-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 8px 8px; }
+.sheets-item { width: calc(100% - 8px); margin-inline: 4px; }
+.sheets-item[data-current='true'] { background: var(--container-high); color: var(--primary); }
+.sheets-write { width: 100%; height: 44px; margin-bottom: 8px; background: var(--container-high); }
+.sheets-entry { margin-bottom: 8px; padding: 8px 8px 0; border-radius: var(--corner); background: var(--surface); }
+.sheets-calculation { padding-bottom: 6px; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.sheets-calculation span { display: block; color: var(--on-variant); font-size: 13px; }
+.sheets-calculation strong { font-size: 20px; font-weight: 500; }
+/* 16 px: con menos, algunos móviles amplían la página al enfocar. */
+.sheets textarea { display: block; width: 100%; min-height: 40px; max-height: 40vh; padding: 8px; border-radius: var(--corner); background: var(--digit); font-size: 16px; line-height: 24px; resize: vertical; field-sizing: content; }
+.sheets-entry footer { display: flex; align-items: center; }
+.sheets-entry footer small { flex: 1; min-width: 0; color: var(--on-variant); font-size: 12px; }
+.sheets-undo { display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+.sheets-alert { padding: 4px 16px 8px; color: var(--error); }
+
+/* Arriba: abajo taparía las teclas. */
+.toast { inset: calc(env(safe-area-inset-top) + 6px) 0 auto; width: fit-content; max-width: calc(100vw - 16px); margin: 0 auto; padding-left: 16px; border-radius: var(--corner); background: var(--on-surface); color: var(--surface); }
+.toast:popover-open { display: flex; align-items: center; gap: 8px; }
+.toast span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toast .text-button { color: inherit; text-decoration: underline; }

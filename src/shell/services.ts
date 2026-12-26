@@ -1,4 +1,4 @@
-import type { I18n, KeyValueStore, Services } from '@/core/contracts';
+import type { I18n, KeyValueStore, Services, Sheets } from '@/core/contracts';
 
 /** localStorage con espacio de nombres. Guardar es opcional: si falla, la app sigue. */
 export function createStorage(namespace: string): KeyValueStore {
@@ -22,8 +22,9 @@ export function createStorage(namespace: string): KeyValueStore {
   };
 }
 
-export const createServices = (id: string, i18n: I18n): Services => ({
+export const createServices = (id: string, i18n: I18n, sheets: Sheets): Services => ({
   i18n,
+  sheets,
   storage: createStorage(id),
   graphics: {
     // Se descarga solo cuando una calculadora dibuja.

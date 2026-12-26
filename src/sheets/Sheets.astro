@@ -1,0 +1,59 @@
+---
+/** Panel de hojas y aviso al guardar. Va una sola vez en la página, fuera de las calculadoras. */
+import Icon from '@/ui/Icon.astro';
+import { mark, textOf, texts } from '@/ui/text';
+import es from './i18n/es';
+import './sheets.css';
+
+const t = texts('sheets', es);
+const named = (key: keyof typeof es) => mark({ label: t(key), title: t(key) });
+---
+<div data-sheets>
+  <aside id="sheets" popover class="side-sheet side-sheet-end sheets" {...mark({ label: t('sheets') })}>
+    <div class="app-bar" data-show="list" hidden>
+      <h2 class="flex-1 pl-2 font-medium" {...mark({ text: t('sheets') })}>{textOf(t('sheets'))}</h2>
+      <button type="button" class="icon-button" data-do="create" {...named('create')}><Icon name="add" /></button>
+      <button type="button" class="icon-button" popovertarget="sheets" {...named('close')}><Icon name="close" /></button>
+    </div>
+    <div class="app-bar" data-show="list=false">
+      <button type="button" class="icon-button" data-do="list" {...named('all')}><Icon name="back" /></button>
+      <input class="sheets-title" type="text" maxlength="100" autocomplete="off" data-value="title" data-input="title" {...mark({ label: t('title'), placeholder: t('untitled') })} />
+      <button type="button" class="icon-button" data-do="removeSheet" {...named('removeSheet')}><Icon name="delete" /></button>
+      <button type="button" class="icon-button" popovertarget="sheets" {...named('close')}><Icon name="close" /></button>
+    </div>
+
+    <p class="sheets-alert" role="alert" data-show="unsaved" {...mark({ text: t('unsaved') })} hidden>{textOf(t('unsaved'))}</p>
+    <p class="sheets-alert" role="alert" data-show="full" {...mark({ text: t('full') })} hidden>{textOf(t('full'))}</p>
+    <div class="sheets-undo" role="status" data-show="undo" hidden>
+      <span {...mark({ text: t('removed') })}>{textOf(t('removed'))}</span>
+      <button type="button" class="text-button" data-do="undo" {...mark({ text: t('undo') })}>{textOf(t('undo'))}</button>
+    </div>
+
+    <div class="sheets-body" data-show="list" data-each="sheets" hidden>
+      <template>
+        <button type="button" class="nav-item sheets-item" data-set="do=open">
+          <span class="flex-1 truncate text-left" data-text="title"></span><small data-text="count"></small>
+        </button>
+      </template>
+    </div>
+    <div class="sheets-body" data-show="list=false">
+      <button type="button" class="key sheets-write" data-do="write" {...mark({ text: t('write') })}>{textOf(t('write'))}</button>
+      <p class="px-2 text-on-variant" data-show="hasEntries=false" {...mark({ text: t('empty') })}>{textOf(t('empty'))}</p>
+      <div data-each="entries">
+        <template>
+          <article class="sheets-entry">
+            <div data-show="calculated" class="sheets-calculation"><span data-text="expression"></span><strong data-text="result"></strong></div>
+            <textarea rows="1" maxlength="5000" data-value="note" data-set="input=edit" {...mark({ label: t('note'), placeholder: t('note.add') })}></textarea>
+            <footer><small data-text="about"></small><button type="button" class="icon-button" data-set="do=remove" {...named('remove')}><Icon name="delete" /></button></footer>
+          </article>
+        </template>
+      </div>
+    </div>
+  </aside>
+
+  <div popover="manual" class="toast" role="status">
+    <span data-text="toast"></span>
+    <button type="button" class="text-button" data-do="annotate" data-show="full=false" {...mark({ text: t('annotate') })}>{textOf(t('annotate'))}</button>
+    <button type="button" class="text-button" data-do="show" data-show="full" {...mark({ text: t('open') })} hidden>{textOf(t('open'))}</button>
+  </div>
+</div>

@@ -373,7 +373,7 @@ test('copia el valor y pega números', async ({ page }) => {
 
 test('las tarjetas de bits y el historial usan la esquina común', async ({ page }) => {
   await page.keyboard.type('1+1=');
-  const radii = await page.evaluate(() => ['.prog-nibble', '.calc-history-list button', '.key'].map((selector) =>
+  const radii = await page.evaluate(() => ['.prog-nibble', '.calc-history-item', '.key'].map((selector) =>
     getComputedStyle(document.querySelector(`[data-calculator=programmer] ${selector}`)!).borderTopLeftRadius));
   expect(new Set(radii).size).toBe(1);
 });

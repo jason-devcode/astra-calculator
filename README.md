@@ -33,6 +33,7 @@ Several calculators share one small core, like planets around the same star. Eac
 - **Exact decimals.** `0.1 + 0.2` is `0.3`. The scientific calculator works with 40 significant digits and shows 20.
 - **Edit anywhere.** Click between two digits, or use the arrow keys, to insert or delete right there. Results can be corrected too.
 - **Remembers your work.** History, memory and preferences are still there when you reopen the app.
+- **Calculation sheets.** Save results from any calculator with your own notes, in as many named sheets as you need.
 - **Fits your system.** Light, dark or automatic theme; English, Spanish or automatic language.
 - **Light.** About 18 KB of compressed JavaScript in total, with no third-party runtime libraries. Each calculator and language is loaded only when needed.
 - **Responsive.** Designed mobile first, from 320 px wide phones to desktop windows.
@@ -203,6 +204,7 @@ Every push runs all of them on GitHub Actions. Expected values always come from 
 - [x] Scientific calculator
 - [x] Standard calculator
 - [x] Automatic builds for Linux, Windows and Android
+- [x] Calculation sheets with notes
 - [ ] Graphing calculator, drawn with WebGL
 
 ## License
