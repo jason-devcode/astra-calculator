@@ -29,7 +29,7 @@
   <h2>Notas</h2>
   <ul>
     <li>Los tests de navegador usan el Chrome del sistema (<code>channel: 'chrome'</code>).</li>
-    <li>Los de rendimiento pueden fallar si la máquina está saturada: repítelos solos con <code>pnpm test resources</code> antes de tocar el límite.</li>
+    <li>Los de rendimiento pueden fallar si la máquina está saturada: repítelos solos con <code>pnpm test resources</code> o <code>pnpm test:e2e -g "muy por debajo" --workers=1</code> antes de tocar el límite.</li>
     <li><code>fc.assert</code> es asíncrono en fast-check 5: siempre <code>return fc.assert(…)</code> o <code>await</code>.</li>
   </ul>
 </section>
