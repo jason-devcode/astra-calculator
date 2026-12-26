@@ -4,8 +4,8 @@ for (const colorScheme of ['dark', 'light'] as const) {
   test(`en tema ${colorScheme}, el igual es azul y los números destacan de funciones y fondo`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
     await page.goto('/');
-    const visible = page.locator('main:not([hidden])');
-    await expect(visible.locator('[aria-pressed=true]').first()).toBeVisible();
+    const visible = page.locator('main[data-mounted]');
+    await expect(visible).toBeVisible();
     const color = (selector: string) => visible.locator(selector).first().evaluate((el) =>
       getComputedStyle(el).backgroundColor.match(/\d+/g)!.slice(0, 3).map(Number) as [number, number, number]);
     const light = ([r, g, b]: number[]) => r! + g! + b!;
@@ -21,7 +21,7 @@ for (const colorScheme of ['dark', 'light'] as const) {
 test('la tecla de signo es +/− y del color de los números', async ({ page }) => {
   await page.goto('/');
   const sign = page.getByRole('button', { name: 'Cambiar signo' });
-  const digit = page.locator('main:not([hidden]) .key-digit:enabled').first();
+  const digit = page.locator('main[data-mounted] .key-digit:enabled').first();
   await expect(sign).toBeVisible();
   const background = (el: Element) => getComputedStyle(el).backgroundColor;
   expect(await sign.evaluate(background)).toBe(await digit.evaluate(background));

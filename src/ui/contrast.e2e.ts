@@ -36,8 +36,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
     for (const id of await page.locator('#nav a').evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).hash.slice(1)))) {
       await page.goto(`/#${id}`);
       const root = page.locator(`[data-calculator="${id}"]`);
-      await expect(root.locator('[aria-pressed=true]').first()).toBeVisible();
+      await expect(root).toHaveAttribute('data-mounted');
       await page.keyboard.type('5+3=5+128');
+      expect(await weakTexts(page), id).toEqual([]);
       const store = root.locator('[data-do="memory:store"]');
       if (await store.count()) await store.click();
       // Cada opción de cada selector, activa e inactiva.

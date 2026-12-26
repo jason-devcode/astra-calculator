@@ -15,7 +15,6 @@ export default {
   'key.second': '2ª función: inversas y variantes',
   'key.hyperbolic': 'Funciones hiperbólicas',
   'key.exponent': 'Escribir el exponente de 10',
-  'key.point': 'Coma decimal',
   'op.sin': 'Seno',
   'op.cos': 'Coseno',
   'op.tan': 'Tangente',

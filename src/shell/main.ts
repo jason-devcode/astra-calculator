@@ -20,7 +20,14 @@ for (const root of document.querySelectorAll<HTMLElement>('[data-calculator]')) 
     root,
     async load() {
       const [mount] = await Promise.all([clients[`/src/calculators/${id}/client.ts`]!(), i18n.use(id)]);
-      return mount;
+      return (element, services) => {
+        const dispose = mount(element, services);
+        element.dataset['mounted'] = ''; // ya responde a teclas y clics
+        return () => {
+          delete element.dataset['mounted'];
+          dispose();
+        };
+      };
     },
   });
 }

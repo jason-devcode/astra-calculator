@@ -46,4 +46,5 @@ export default {
   'op.square': 'Square',
   'op.sqrt': 'Square root',
   'op.inverse': 'Reciprocal',
+  'key.point': 'Decimal point',
 } satisfies Record<keyof typeof es, string>;

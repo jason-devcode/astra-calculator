@@ -63,7 +63,7 @@ async function check(file, abi) {
   }
   adb('install', '--abi', abi, join(folder, file));
   shell('am', 'start', '-W', '-n', `${APP}/.MainActivity`);
-  const title = await until('el título', (nodes) => ['Scientific', 'Programmer'].map((name) => named(name)(nodes)).find(Boolean));
+  const title = await until('el título', (nodes) => ['Standard', 'Scientific', 'Programmer'].map((name) => named(name)(nodes)).find(Boolean));
   for (const key of ['5', 'Add', '3', 'Calculate']) await tap(key);
   await until('el resultado 8', (nodes) => nodes.find(({ text, right, bottom, top }) => text === '8' && right > title.right && bottom - top > 60));
   const { status, navigation } = bars();

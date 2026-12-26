@@ -44,4 +44,5 @@ export default {
   'op.square': 'Cuadrado',
   'op.sqrt': 'Raíz cuadrada',
   'op.inverse': 'Inverso',
+  'key.point': 'Coma decimal',
 };

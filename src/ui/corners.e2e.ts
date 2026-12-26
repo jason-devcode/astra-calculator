@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('todas las esquinas son casi rectas y con la misma medida', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('main:not([hidden]) [aria-pressed=true]').first()).toBeVisible();
+  await expect(page.locator('main[data-mounted]')).toBeVisible();
   const radii = await page.evaluate(() => {
     const rounded = [...document.querySelectorAll<HTMLElement>('body *')].map((el) => getComputedStyle(el).borderTopLeftRadius).filter((r) => r !== '0px');
     return [...new Set(rounded)];

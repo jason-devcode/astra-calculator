@@ -17,7 +17,6 @@ export default {
   'key.second': '2nd function: inverses and variants',
   'key.hyperbolic': 'Hyperbolic functions',
   'key.exponent': 'Type the power of 10',
-  'key.point': 'Decimal point',
   'op.sin': 'Sine',
   'op.cos': 'Cosine',
   'op.tan': 'Tangent',
