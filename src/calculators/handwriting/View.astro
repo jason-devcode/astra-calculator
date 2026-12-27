@@ -93,7 +93,10 @@ const t = texts(manifest.id, es);
       <button type="button" class="key" data-do="twin" {...mark({ text: t('picked.twin') })}>{textOf(t('picked.twin'))}</button>
       <button type="button" class="key" data-do="drop" {...mark({ text: t('picked.drop') })}>{textOf(t('picked.drop'))}</button>
     </div>
-    <div class="ink-chips" data-show="chipped" data-each="chips"><template><button type="button" data-set="do=action" {...mark({ label: t('peek'), title: t('peek') })}>TeX</button></template></div>
+    <div class="ink-chips" data-show="chipped" data-each="chips"><template><div class="ink-tag">
+      <button type="button" data-set="do=action" {...mark({ label: t('peek'), title: t('peek') })}>TeX</button>
+      <button type="button" class="ink-grip" data-set="grip=at" {...mark({ label: t('move'), title: t('move') })}><Icon drawing={{ d: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3' }} /></button>
+    </div></template></div>
     <div class="ink-peek" data-show="peeking" role="group" {...mark({ label: t('peek.card') })} hidden>
       <div class="math math-display"></div>
       <code data-text="latex"></code>
