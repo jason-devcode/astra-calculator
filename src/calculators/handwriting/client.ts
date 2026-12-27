@@ -73,6 +73,12 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   let folded = storage.get('folded') === true;
   /** A pantalla completa solo quedan el papel y las herramientas; la fórmula, si se pide. */
   let full = storage.get('full') === true, fullFormula = storage.get('fullFormula') === true;
+  /** Si se enseña la vista previa de la expresión actual, junto a ella. */
+  let peeking = false;
+  /** Dónde está cada expresión ya leída, para poner su botón. */
+  let tags: readonly { readonly at: number; readonly frame: Frame }[] = [];
+  const chipBox = root.querySelector<HTMLElement>('.ink-chips')!, card = root.querySelector<HTMLElement>('.ink-peek')!, cardFormula = card.querySelector<HTMLElement>('.math')!;
+  let chips: readonly { action: string }[] = [];
   const unfolded = (): boolean => lens.open || (full ? fullFormula : !folded);
   /** Si se ven las fórmulas en limpio en vez de la letra. */
   let cleaned = storage.get('clean') === true;
@@ -103,9 +109,35 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     const { page, past, next, book } = store.state;
     const filled = page.strokes.length > 0, any = filled || Boolean(page.figures?.length);
     update({
-      ...lens.view, empty: !any && !live && !writing && !lens.open, filled: any && !lens.open, readable: Boolean(reading.latex) && (filled || lens.open), canUndo: past.length > 0 && !lens.open, canRedo: next.length > 0 && !lens.open, tool: tool === 'pen' ? size : tool, hasPicked: picked.size + pickedFigures.size > 0 && !lens.open, hasInk: picked.size > 0, isPen: tool === 'pen', panel, zooming, unfolded: unfolded(), full: full && !lens.open, barred: !full || lens.open, isMenu: panel === 'menu' || panel === 'paper' || panel === 'layers', isShaping: panel === 'shapes' || tool === 'text' || SHAPES.some((name) => name === tool), neat, cleaned, printed: isPrinted(store.state.page, picked.size ? pickedOnes() : current()), ...layerRows(book), kind: paper.kind, gap: paper.gap, ruled: paper.kind !== 'blank', magnet: paper.magnet, look: paper.notebook ? 'notebook' : 'plain', aid, zoom: `${Math.round(eye().zoom * 100)} %`, paper: !lens.open, choosing: chosen !== undefined, typing: typing && filled && !lens.open, editable: current().length > 0 && !lens.open, latex: typed() ?? reading.latex,
+      ...lens.view, empty: !any && !live && !writing && !lens.open, filled: any && !lens.open, readable: Boolean(reading.latex) && (filled || lens.open), canUndo: past.length > 0 && !lens.open, canRedo: next.length > 0 && !lens.open, tool: tool === 'pen' ? size : tool, hasPicked: picked.size + pickedFigures.size > 0 && !lens.open, hasInk: picked.size > 0, isPen: tool === 'pen', panel, zooming, unfolded: unfolded(), chips, chipped: !lens.open && !live && (tool === 'pen' || tool === 'hand'), peeking: peeking && !lens.open && Boolean(reading.latex), full: full && !lens.open, barred: !full || lens.open, isMenu: panel === 'menu' || panel === 'paper' || panel === 'layers', isShaping: panel === 'shapes' || tool === 'text' || SHAPES.some((name) => name === tool), neat, cleaned, printed: isPrinted(store.state.page, picked.size ? pickedOnes() : current()), ...layerRows(book), kind: paper.kind, gap: paper.gap, ruled: paper.kind !== 'blank', magnet: paper.magnet, look: paper.notebook ? 'notebook' : 'plain', aid, zoom: `${Math.round(eye().zoom * 100)} %`, paper: !lens.open, choosing: chosen !== undefined, typing: typing && filled && !lens.open, editable: current().length > 0 && !lens.open, latex: typed() ?? reading.latex,
       choices: chosen === undefined ? none : choicesFor(reading.options(chosen)), status: status && i18n.t(status), reader: watcher.ready ? 'image' : 'strokes',
     });
+    if (peeking && cardFormula.firstElementChild) settle(cardFormula);
+    placeChips();
+  }
+  /** Cada botón, encima de su expresión, y la vista previa, donde quepa. Solo se mueven: no se rehacen. */
+  function placeChips(): void {
+    const { zoom, x, y } = eye(), buttons = [...chipBox.querySelectorAll('button')], wide = host.clientWidth, high = host.clientHeight;
+    const onScreen = ({ left, top, right, bottom }: Frame): Frame => ({ left: (left - x) * zoom, top: (top - y) * zoom, right: (right - x) * zoom, bottom: (bottom - y) * zoom });
+    tags.forEach(({ frame }, i) => {
+      const button = buttons[i], { left, top, right, bottom } = onScreen(frame);
+      if (!button) return;
+      // Muy lejos o fuera de la vista, sobra.
+      button.hidden = right < 0 || left > wide || bottom < 0 || top > high || bottom - top < 16;
+      button.style.translate = `${Math.max(4, left - 8)}px ${Math.max(4, top - 34)}px`;
+    });
+    if (!card.offsetWidth) return;
+    const { strokes } = store.state.page, group = current();
+    if (!group.length || !group.every((i) => i < strokes.length)) return;
+    const { left, top, bottom } = onScreen(boundsOf(strokes, group)), { offsetWidth, offsetHeight } = card, under = bottom + 12;
+    const place = under + offsetHeight < high - 8 ? under : top - 12 - offsetHeight;
+    card.style.translate = `${Math.max(8, Math.min(left - 8, wide - offsetWidth - 8))}px ${Math.max(8, Math.min(place, high - offsetHeight - 8))}px`;
+  }
+  /** Enseña la vista previa de la expresión actual, o la quita. */
+  function peek(on: boolean): void {
+    peeking = on;
+    show();
+    paint();
   }
   const none: readonly never[] = [];
   /** Las filas del panel de capas. Cambiar un nombre no las rehace: el campo perdería el foco. */
@@ -141,6 +173,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     }
     formula.replaceChildren(...content);
     settle(formula);
+    cardFormula.replaceChildren(...(peeking && reading.box ? [draw(reading.box)] : []));
   }
 
   function display(next: Reading): void {
@@ -245,6 +278,9 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     under = shown.slice(0, Math.max(at, 0)).map(inked);
     over = shown.slice(at + 1).map(inked);
     cleanFor = store.state.page.strokes;
+    const { strokes } = store.state.page;
+    tags = groups.flatMap((group, at) => (scribe.reading(store.state.page, group)?.latex ? [{ at, frame: boundsOf(strokes, group) }] : []));
+    if (chips.length !== tags.length || tags.some(({ at }, i) => chips[i]!.action !== `peek:${at}`)) chips = tags.map(({ at }) => ({ action: `peek:${at}` }));
     sketch.redraw();
   }
 
@@ -352,6 +388,13 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     if (!matchMedia('(pointer: fine)').matches) return;
     if (full) void document.documentElement.requestFullscreen?.().catch(() => undefined);
     else if (document.fullscreenElement) void document.exitFullscreen();
+  }
+  function typeLatex(): void {
+    typing = !typing;
+    chosen = undefined;
+    show();
+    paint();
+    if (typing) root.querySelector<HTMLElement>('.ink-latex')!.focus();
   }
   function open(next: typeof panel): void {
     panel = next;
@@ -689,6 +732,23 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
       paint();
     },
     full: () => fill(!full),
+    peek(at) {
+      const [first] = groups[Number(at)] ?? [], stroke = store.state.page.strokes[first ?? -1];
+      if (!stroke) return;
+      const same = peeking && groups[Number(at)] === current();
+      anchor = stroke;
+      typing = false;
+      peeking = !same;
+      sketch.redraw();
+      present();
+    },
+    // Corregir se hace abajo, así que se despliega.
+    correct() {
+      peeking = false;
+      if (full) storage.set('fullFormula', fullFormula = true);
+      else storage.set('folded', folded = false);
+      if (!typing) typeLatex();
+    },
     zooming() { zooming = !zooming; paint(); },
     layer: () => switchTo(() => store.dispatch({ type: 'layer', name: '' })),
     folder: () => store.dispatch({ type: 'folder', name: '' }),
@@ -710,13 +770,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     clear() { panel = ''; store.dispatch({ type: 'clear' }); },
     picture: () => { panel = ''; lens.actions[lens.view['canFilm'] ? 'camera' : 'photo']!('', ''); },
     copy: () => void copy(),
-    typing() {
-      typing = !typing;
-      chosen = undefined;
-      show();
-      paint();
-      if (typing) root.querySelector<HTMLElement>('.ink-latex')!.focus();
-    },
+    typing: () => typeLatex(),
     type: (_, text) => store.dispatch({ type: 'type', strokes: current(), text }),
     save,
     choose(index) {
@@ -780,7 +834,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
 
   // En táctil, el ratón de mentira llega al levantar el dedo y le quitaría el foco al texto recién abierto.
   // Al volver al papel, lo desplegado se recoge.
-  host.addEventListener('pointerdown', () => { if (panel) open(''); }, { signal: stop.signal });
+  host.addEventListener('pointerdown', () => { if (peeking) peek(false); if (panel) open(''); }, { signal: stop.signal });
   host.addEventListener('mousedown', (event) => event.preventDefault(), { signal: stop.signal });
   field.addEventListener('input', placeField, { signal: stop.signal });
   field.addEventListener('blur', finish, { signal: stop.signal });
@@ -796,7 +850,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
       store.dispatch({ type: 'erase', gone: pickedOnes(), figures: [...pickedFigures] });
       return select([]);
     }
-    if (event.key === 'Escape' && host.clientWidth && !isEditing() && (panel || full)) return panel ? open('') : fill(false);
+    if (event.key === 'Escape' && host.clientWidth && !isEditing() && (panel || peeking || full)) return panel ? open('') : peeking ? peek(false) : fill(false);
     if (!(event.ctrlKey || event.metaKey) || !host.clientWidth || isEditing() || lens.open) return;
     const act = { z: event.shiftKey ? 'redo' : 'undo', y: 'redo' }[event.key.toLowerCase()] as 'undo' | 'redo' | undefined;
     if (act) { select([]); event.preventDefault(); store.dispatch({ type: act }); }

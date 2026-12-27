@@ -92,6 +92,17 @@ const t = texts(manifest.id, es);
       <button type="button" class="key" data-do="twin" {...mark({ text: t('picked.twin') })}>{textOf(t('picked.twin'))}</button>
       <button type="button" class="key" data-do="drop" {...mark({ text: t('picked.drop') })}>{textOf(t('picked.drop'))}</button>
     </div>
+    <div class="ink-chips" data-show="chipped" data-each="chips"><template><button type="button" data-set="do=action" {...mark({ label: t('peek'), title: t('peek') })}>TeX</button></template></div>
+    <div class="ink-peek" data-show="peeking" role="group" {...mark({ label: t('peek.card') })} hidden>
+      <div class="math math-display"></div>
+      <code data-text="latex"></code>
+      <div>
+        <button type="button" class="key" data-do="copy" {...mark({ text: t('peek.copy') })}>{textOf(t('peek.copy'))}</button>
+        <button type="button" class="key" data-do="print" data-show="printed=false" {...mark({ text: t('print') })}>{textOf(t('print'))}</button>
+        <button type="button" class="key" data-do="print" data-show="printed" {...mark({ text: t('print.back') })} hidden>{textOf(t('print.back'))}</button>
+        <button type="button" class="key" data-do="correct" {...mark({ text: t('peek.fix') })}>{textOf(t('peek.fix'))}</button>
+      </div>
+    </div>
     <div class="ink-corner ink-left" data-show="paper">
       <button type="button" class="icon-button" data-do="fold" data-pressed="unfolded" {...mark({ label: t('fold'), title: t('fold') })}><Icon drawing={{ d: 'M4 5h16v14H4zM4 14h16M9 16.5h6' }} /></button>
     </div>

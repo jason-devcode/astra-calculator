@@ -169,6 +169,40 @@ test('a pantalla completa se sigue escribiendo, y al salir todo vuelve a su siti
   await expect(page.getByRole('button', { name: 'Copiar LaTeX' })).toBeVisible();
 });
 
+test('cada expresión tiene un botón con la vista previa de su LaTeX', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await write(page, seven(30, 60), ...plus(85, 64), seven(150, 60));
+  await expect(formula(page)).toHaveText('7+7');
+  await write(page, seven(60, 260));
+  await expect(formula(page)).toHaveText('7');
+  await page.getByRole('button', { name: 'Fórmula y sus botones' }).click(); // también con lo de abajo recogido
+  const chips = page.getByRole('button', { name: 'Vista previa del LaTeX' }), card = page.getByRole('group', { name: 'LaTeX de esta expresión' });
+  await expect(chips).toHaveCount(2);
+  await chips.first().click();
+  await expect(card.locator('code')).toHaveText('7+7');
+  await expect(card.locator('.math')).toHaveText('7+7');
+  const [paper, box] = [(await page.locator('.ink-page').boundingBox())!, (await card.boundingBox())!];
+  expect([box.x >= paper.x, box.x + box.width <= paper.x + paper.width, box.y > paper.y + 108]).toEqual([true, true, true]); // cabe, y no tapa su expresión
+  await card.getByRole('button', { name: 'Copiar' }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('7+7');
+  await card.getByRole('button', { name: 'Pasar a LaTeX' }).click();
+  await expect(card.getByRole('button', { name: 'Volver a mi letra' })).toBeVisible();
+  await chips.first().click(); // otra vez, la quita
+  await expect(card).toBeHidden();
+  await chips.last().click();
+  await expect(card.locator('code')).toHaveText('7');
+  await chips.last().click();
+  await expect(card).toBeHidden();
+  await chips.last().click();
+  await card.getByRole('button', { name: 'Corregir' }).click();
+  await expect(card).toBeHidden();
+  await page.getByRole('textbox', { name: 'LaTeX de la fórmula' }).fill('x^2');
+  await chips.last().click();
+  await expect(card.locator('code')).toHaveText('x^2');
+  await write(page, seven(230, 260)); // al volver al papel, se quita
+  await expect(card).toBeHidden();
+});
+
 test('dos fórmulas separadas se leen cada una por su lado', async ({ page }) => {
   await write(page, seven(30, 40), ...plus(85, 44), seven(150, 40));
   await expect(formula(page)).toHaveText('7+7');
@@ -894,11 +928,13 @@ test('escribir y borrar muchas veces no acumula nodos', async ({ page }) => {
   const count = () => page.locator('[data-calculator=handwriting] *').count();
   await write(page, seven(30, 40));
   await expect(formula(page)).toHaveText('7');
+  await expect(page.locator('.ink-chips button')).toHaveCount(1);
   const before = await count();
   for (let i = 0; i < 10; i++) {
     await more(page, 'Borrar todo');
     await write(page, seven(30, 40));
   }
   await expect(formula(page)).toHaveText('7');
+  await expect(page.locator('.ink-chips button')).toHaveCount(1);
   expect(await count()).toBe(before);
 });

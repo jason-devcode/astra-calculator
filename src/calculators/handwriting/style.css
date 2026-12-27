@@ -67,6 +67,14 @@
 .ink-toggles .key { display: flex; flex: 1; align-items: center; justify-content: center; width: auto; height: 40px; background: var(--container-high); font-size: 14px; }
 .ink-toggles [aria-pressed='true'] { color: var(--primary); }
 .ink-toggles [aria-pressed='true']::before { content: '✓'; margin-right: 6px; }
+/* El botón de cada expresión y su vista previa. */
+.ink-chips[hidden], .ink-peek[hidden], .ink-peek [hidden] { display: none; }
+.ink-chips button { position: absolute; top: 0; left: 0; width: 36px; height: 24px; border-radius: var(--corner); background: var(--container); color: var(--on-variant); font-size: 12px; }
+.ink-peek { position: absolute; top: 0; left: 0; z-index: 1; display: grid; gap: 8px; width: max-content; max-width: min(420px, calc(100% - 16px)); padding: 12px; border-radius: var(--corner); background: var(--surface); color: var(--on-surface); box-shadow: 0 4px 16px rgb(0 0 0 / 0.35); }
+.ink-peek .math { max-height: 30vh; overflow: auto; font-size: 26px; }
+.ink-peek code { max-height: 72px; overflow: auto; color: var(--on-variant); font: 14px/20px ui-monospace, monospace; overflow-wrap: anywhere; user-select: text; }
+.ink-peek > div:last-child { display: flex; flex-wrap: wrap; gap: 4px; }
+.ink-peek .key { width: auto; height: 40px; padding: 0 12px; background: var(--container-high); font-size: 14px; white-space: nowrap; }
 .ink-corner { position: absolute; right: 8px; bottom: 8px; display: flex; align-items: center; border-radius: var(--corner); background: var(--container); color: var(--on-surface); }
 .ink-left { right: auto; left: 8px; }
 .ink-corner[hidden], .ink-corner [hidden] { display: none; }
