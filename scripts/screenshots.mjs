@@ -1,13 +1,13 @@
 // pnpm screenshots — rehace las imágenes del README en docs/screenshots. Requiere Chrome e ImageMagick (GIF).
 import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 
 const out = 'docs/screenshots';
 const url = 'http://astra.test'; // ficticia: las respuestas salen de dist/, sin servidor
-const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.mjs': 'text/javascript' };
 mkdirSync(out, { recursive: true });
 execFileSync('pnpm', ['build'], { stdio: 'ignore' });
 const frames = mkdtempSync(join(tmpdir(), 'astra-shots-'));
@@ -18,10 +18,10 @@ async function open(browser, id, { width, height, theme = 'dark', scale = 2 }) {
   await page.route(`${url}/**`, (route) => {
     const { pathname } = new URL(route.request().url());
     const file = join('dist', pathname === '/' ? 'index.html' : pathname);
-    return route.fulfill({ path: file, contentType: mime[extname(file)] });
+    return route.fulfill({ path: file, ...(mime[extname(file)] && { contentType: mime[extname(file)] }) });
   });
   await page.goto(`${url}/#${id}`);
-  await page.locator(`[data-calculator="${id}"] [aria-pressed=true]`).first().waitFor();
+  await page.locator(`[data-calculator="${id}"][data-mounted]`).waitFor();
   const press = (action) => page.locator(`[data-calculator="${id}"] [data-do="${action}"]:visible`).click();
   return { page, press, type: (keys) => page.keyboard.type(keys), shot: async (name) => {
     await page.mouse.move(0, 0);
@@ -43,6 +43,58 @@ try {
     await type('(FF12345A&FFFF)|C0000000=');
     await type('DEADBEEF&FF00FF00');
     await shot('programmer-desktop');
+  }
+  {
+    // Escritura: la misma suma en la hoja, delante de la cámara y en una nota.
+    const { strokes } = JSON.parse(readFileSync('src/calculators/handwriting/tests/real.json', 'utf8'))[2];
+    const { page, press, shot } = await open(browser, 'handwriting', phone);
+    await page.evaluate((drawn) => localStorage.setItem('astra.handwriting.page', JSON.stringify({ strokes: drawn, fixes: [] })), strokes);
+    await page.reload();
+    const read = () => page.locator('.ink-formula .math-fraction').waitFor({ timeout: 60_000 });
+    await page.locator('.ink[data-reader=image]').waitFor({ timeout: 60_000 });
+    await read();
+    await shot('handwriting-page');
+    await press('clear');
+    await page.evaluate((drawn) => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 1200, height: 1500 }), pen = canvas.getContext('2d');
+      const light = pen.createLinearGradient(0, 0, 1200, 1500);
+      light.addColorStop(0, '#efeadd');
+      light.addColorStop(1, '#a8a398');
+      const xs = drawn.flatMap((stroke) => stroke.filter((_, i) => i % 2 === 0)), ys = drawn.flatMap((stroke) => stroke.filter((_, i) => i % 2)), scale = 900 / (Math.max(...xs) - Math.min(...xs));
+      const paint = () => {
+        pen.setTransform(1, 0, 0, 1, 0, 0);
+        pen.fillStyle = light;
+        pen.fillRect(0, 0, 1200, 1500);
+        Object.assign(pen, { strokeStyle: 'rgb(95 125 175 / 0.35)', lineWidth: 2, lineCap: 'round', lineJoin: 'round' });
+        pen.beginPath();
+        for (let at = 30; at < 1500; at += 60) { pen.moveTo(at, 0); pen.lineTo(at, 1500); pen.moveTo(0, at); pen.lineTo(1200, at); }
+        pen.stroke();
+        pen.setTransform(1, 0.02, -0.02, 1, 150 - Math.min(...xs) * scale, 565 - Math.min(...ys) * scale);
+        Object.assign(pen, { strokeStyle: '#26315f', lineWidth: 8 });
+        for (const stroke of drawn) {
+          pen.beginPath();
+          for (let i = 0; i < stroke.length; i += 2) pen.lineTo(stroke[i] * scale, stroke[i + 1] * scale);
+          pen.stroke();
+        }
+      };
+      setInterval(paint, 40);
+      paint();
+      Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: async () => canvas.captureStream(25) } });
+    }, strokes);
+    await press('camera');
+    const focus = page.locator('.ink-focus');
+    await focus.focus();
+    for (let i = 0; i < 8; i++) await page.keyboard.press('Shift+ArrowDown');
+    await page.waitForTimeout(3000); // hasta que se lee con el recuadro ya en su sitio
+    await read();
+    await focus.blur();
+    await shot('handwriting-camera');
+    await press('save');
+    await page.locator('.toast .text-button:visible').click();
+    await page.keyboard.type('Sum of the first n numbers');
+    await page.waitForTimeout(600);
+    await shot('handwriting-note');
+    await page.context().close();
   }
   for (const [name, view] of [['graphing-desktop', { ...desktop, theme: 'light' }], ['graphing-phone', phone]]) {
     const { page, press, shot } = await open(browser, 'graphing', view);
