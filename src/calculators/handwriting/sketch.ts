@@ -50,7 +50,7 @@ export interface Sheet extends Inked {
   /** La expresión con la que se está trabajando, si hay varias. */
   readonly marked: Frame | null;
   /** Lo seleccionado, y cuánto se ha arrastrado, en unidades del papel. */
-  readonly picked: { readonly strokes: ReadonlySet<number>; readonly figures: ReadonlySet<Figure>; readonly dx: number; readonly dy: number } | null;
+  readonly picked: { readonly strokes: ReadonlySet<number>; readonly figures: ReadonlySet<Figure>; readonly dx: number; readonly dy: number; /** Si se lleva en el dedo, el recuadro que ocupaba. */ readonly lifted: Frame | null } | null;
 }
 export interface Sketch {
   /** Vuelve a pintar lo escrito. */
@@ -150,10 +150,26 @@ export function createSketch(host: HTMLElement, sheet: () => Sheet): Sketch {
       pen.globalAlpha = 1;
     }
     for (const layer of under) paintInk(pen, layer, visible, none, null);
+    if (picked?.lifted) paintLift(pen, picked.lifted, picked.dx, picked.dy, view.zoom);
     paintInk(pen, now, visible, fading, picked);
     for (const layer of over) paintInk(pen, layer, visible, none, null);
   }
 
+  /** Una expresión levantada: su hueco, a trazos, y una hoja con sombra que sigue al dedo. */
+  function paintLift(pen: CanvasRenderingContext2D, { left, top, right, bottom }: Frame, dx: number, dy: number, zoom: number): void {
+    const air = 12 / zoom, box = [left - air, top - air, right - left + 2 * air, bottom - top + 2 * air] as const, colour = getComputedStyle(host).getPropertyValue('--picked');
+    pen.save();
+    Object.assign(pen, { strokeStyle: colour, lineWidth: 1.5 / zoom, globalAlpha: 0.5 });
+    pen.setLineDash([6 / zoom, 5 / zoom]);
+    pen.strokeRect(...box);
+    pen.setLineDash([]);
+    pen.translate(dx, dy);
+    Object.assign(pen, { globalAlpha: 0.95, shadowColor: 'rgb(0 0 0 / 0.5)', shadowBlur: 24, shadowOffsetY: 8, fillStyle: getComputedStyle(host.parentElement!).backgroundColor });
+    pen.fillRect(...box);
+    Object.assign(pen, { globalAlpha: 1, shadowColor: 'transparent' });
+    pen.strokeRect(...box);
+    pen.restore();
+  }
   function paintInk(pen: CanvasRenderingContext2D, { strokes, nibs, clean, figures = [] }: Inked, visible: Frame, fading: ReadonlySet<number>, picked: Sheet['picked']): void {
     const typeset = new Set(clean.flatMap((formula) => formula.strokes));
     for (const figure of figures) {
@@ -167,9 +183,21 @@ export function createSketch(host: HTMLElement, sheet: () => Sheet): Sketch {
       paintFigure(pen, figure);
       pen.restore();
     }
-    for (const { print, x, y, size } of clean) if (meets({ left: x, top: y, right: x + print.width * size, bottom: y + print.height * size }, visible)) paintPrint(pen, print, x, y, size);
+    const held = new Set<number>(); // los de fórmulas elegidas enteras: se mueven como se ven, en LaTeX
+    for (const { print, x, y, size, strokes: own } of clean) {
+      const moved = picked && own.every((i) => picked.strokes.has(i)) ? picked : null;
+      if (moved) own.forEach((i) => held.add(i));
+      if (!moved && !meets({ left: x, top: y, right: x + print.width * size, bottom: y + print.height * size }, visible)) continue;
+      pen.save();
+      if (moved) {
+        pen.translate(moved.dx, moved.dy);
+        pen.fillStyle = getComputedStyle(host).getPropertyValue('--picked');
+      }
+      paintPrint(pen, print, x, y, size);
+      pen.restore();
+    }
     strokes.forEach((stroke, i) => {
-      if (typeset.has(i) && !picked?.strokes.has(i)) return;
+      if (held.has(i) || (typeset.has(i) && !picked?.strokes.has(i))) return;
       const nib = nibs[i] ?? PLAIN;
       let kept = paths.get(stroke);
       if (kept?.nib !== nib) paths.set(stroke, kept = { nib, frame: frameOf([stroke]), path: pathOf(outlineOf(stroke, nib, true)) });

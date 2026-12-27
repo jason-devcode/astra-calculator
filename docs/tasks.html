@@ -59,6 +59,7 @@
     <li>Hecho, para la 0.2: fórmulas en limpio en su sitio y descarga como imagen.</li>
     <li>Hecho, para la 0.2: capas y carpetas.</li>
     <li>Hecho, para la 0.2: texto libre y figuras que el lector no mira.</li>
+    <li>Hecho: mover una expresión por su asa o manteniéndola pulsada.</li>
     <li>Hecho, para la 0.2: una fila de herramientas con lo demás plegado, pantalla completa, vista previa del LaTeX en cada expresión, y sesión que se guarda, se exporta y se importa.</li>
     <li>Hecho: sacar o cargar una foto y rodear la fórmula. Faltan más fotos reales.</li>
     <li>Hecho: cámara en vivo, con recuadro y ajustes. Falta probarla en un móvil y en la app instalada.</li>
@@ -67,9 +68,9 @@
 </section>
 <section id="task-android" data-kind="task" data-status="done">
   <h2>APK de Android</h2>
-  <p>GitHub compila un APK por arquitectura: <code>arm64-v8a</code> (ARMv8-A), <code>armeabi-v7a</code> (ARMv7-A), <code>x86</code> y <code>x86_64</code>. Antes de publicar, <code>scripts/check-android.mjs</code> los abre en un emulador, hace una cuenta pulsando la pantalla y comprueba que las barras del sistema no tapan la app. El emulador es de 64 bits: los dos de 32 bits se compilan y se revisan, pero no se abren.</p>
+  <p>GitHub compila un APK por arquitectura: <code>arm64-v8a</code> (ARMv8-A), <code>armeabi-v7a</code> (ARMv7-A), <code>x86</code> y <code>x86_64</code>. Antes de publicar, <code>scripts/check-android.mjs</code> los abre en un emulador, hace una cuenta pulsando la pantalla y comprueba que ni las barras del sistema ni el teclado tapan la app. El emulador es de 64 bits: los dos de 32 bits se compilan y se revisan, pero no se abren.</p>
   <p>Versiones: de Android 7.0 (API 24, el mínimo de Tauri) a Android 16 (API 36, con la que se compila). En el emulador se prueba con Android 15. La interfaz necesita Android System WebView 114 o posterior, por <code>popover</code>. No se ha probado en otras versiones.</p>
-  <p>El proyecto de Android se genera en cada compilación (<code>src-tauri/gen/</code> no se guarda); los iconos salen de <code>src-tauri/icons/android/</code>, y la actividad, <code>Files.kt</code> (guardar la exportación) y los colores de las barras, de <code>src-tauri/android/</code>. El permiso de cámara se añade al manifiesto en <code>tests.yml</code>.</p>
+  <p>El proyecto de Android se genera en cada compilación (<code>src-tauri/gen/</code> no se guarda); los iconos salen de <code>src-tauri/icons/android/</code>, y la actividad, <code>Files.kt</code> (guardar la exportación) y los colores de las barras, de <code>src-tauri/android/</code>. <code>MainActivity.kt</code> reserva el sitio de las barras y del teclado: al abrirse, la página se encoge. El permiso de cámara se añade al manifiesto en <code>tests.yml</code>.</p>
 </section>
 <section id="android-key" data-kind="guide">
   <h2>Clave de firma de Android</h2>
