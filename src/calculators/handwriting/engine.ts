@@ -1,6 +1,7 @@
 /** Lo escrito y lo corregido. No sabe de pantallas ni de redes. */
 import { frameOf, heightOf, scratched, simplify, widthOf, type Stroke } from './ink';
 import type { Said } from './said';
+import { TYPED_LIMIT } from './typed';
 
 /** «Estos trazos son este símbolo», dicho por el usuario. */
 export interface Fix { readonly strokes: readonly number[]; readonly label: string }
@@ -11,6 +12,8 @@ export interface Page {
   readonly said?: Said;
   /** Salió de una foto: sus trazos no van en el orden en que se escribieron. */
   readonly photo?: true;
+  /** LaTeX escrito a mano: vale más que lo leído, hasta que cambien los trazos. */
+  readonly typed?: string;
 }
 export interface State {
   readonly page: Page;
@@ -22,6 +25,7 @@ export type Action =
   | { readonly type: 'photo'; readonly strokes: readonly Stroke[] }
   | { readonly type: 'fix'; readonly fix: Fix }
   | { readonly type: 'say'; readonly said: Said }
+  | { readonly type: 'type'; readonly text: string }
   | { readonly type: 'open'; readonly page: Page }
   | { readonly type: 'undo' | 'clear' };
 
@@ -47,13 +51,14 @@ function without(page: Page, gone: readonly number[]): Page {
 
 export function reduce(state: State, action: Action): State {
   const { page, past } = state;
+  const { typed: _, ...drawn } = page;
   const turn = (next: Page): State => ({ page: next, past: [...past, page].slice(-UNDO) });
   switch (action.type) {
     case 'draw': {
       const gone = scratched(action.stroke, page.strokes);
-      if (gone) return turn(without(page, gone));
+      if (gone) return turn(without(drawn, gone));
       if (page.strokes.length >= STROKES) return state;
-      return turn({ ...page, strokes: [...page.strokes, simplify(action.stroke, SMOOTH)] });
+      return turn({ ...drawn, strokes: [...page.strokes, simplify(action.stroke, SMOOTH)] });
     }
     case 'photo': {
       // Si hay demasiados, lo que sobra es lo más pequeño.
@@ -64,6 +69,12 @@ export function reduce(state: State, action: Action): State {
     case 'fix': {
       const others = page.fixes.filter((fix) => !fix.strokes.some((i) => action.fix.strokes.includes(i)));
       return turn({ ...page, fixes: [...others, action.fix] });
+    }
+    // Escribir letra a letra es un solo paso al deshacer.
+    case 'type': {
+      if (!page.strokes.length) return state;
+      const next = { ...page, typed: action.text.slice(0, TYPED_LIMIT) };
+      return page.typed === undefined ? turn(next) : { page: next, past };
     }
     case 'open': return turn(action.page);
     case 'say': return turn({ ...page, said: action.said });

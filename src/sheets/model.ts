@@ -2,7 +2,7 @@ import type { Calculation } from '@/core/contracts';
 import { listCodec, type Codec } from '@/core/persist';
 
 /** La imagen va aparte, en `images.ts`: aquí solo consta que la hay. */
-export type Saved = Omit<Calculation, 'image'> & { readonly calculator: string; readonly pictured?: true };
+export type Saved = Omit<Calculation, 'image' | 'exact'> & { readonly calculator: string; readonly pictured?: true };
 
 export interface Entry {
   readonly id: number;
@@ -35,7 +35,7 @@ export interface State {
 }
 
 export type Action =
-  | { type: 'add'; at: number; calculation: Saved }
+  | { type: 'add'; at: number; calculation: Saved; reviewed?: true }
   | { type: 'replace'; id: number; calculation: Saved }
   | { type: 'review'; id: number }
   | { type: 'write'; at: number }
@@ -80,7 +80,7 @@ export const opened = ({ sheets, current }: Content): Sheet => sheets.find(({ id
 export function reduce(state: State, action: Action): State {
   const { sheets, current } = state;
   switch (action.type) {
-    case 'add': return insert(state, { at: action.at, note: '', calculation: action.calculation });
+    case 'add': return insert(state, { at: action.at, note: '', calculation: action.calculation, ...(action.reviewed && { reviewed: true }) });
     // Quien vuelve para corregir ya lo ha mirado. La imagen sigue siendo la misma.
     case 'replace': return change(state, action.id, ({ calculation }) => ({ calculation: { ...action.calculation, ...(calculation?.pictured && { pictured: true }) }, reviewed: true }));
     case 'review': return change(state, action.id, ({ reviewed }) => ({ reviewed: reviewed ? undefined : true }));

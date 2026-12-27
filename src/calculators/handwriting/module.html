@@ -23,6 +23,7 @@
     <tr><td><code>spans.ts</code></td><td>Parte en tramos una línea demasiado larga para verla entera.</td></tr>
     <tr><td><code>closer.ts</code></td><td>Vuelve a leer ampliado un numerador o denominador que se veía diminuto.</td></tr>
     <tr><td><code>tex.ts</code></td><td>Del LaTeX que escribe a la fórmula dibujada y al texto que se copia.</td></tr>
+    <tr><td><code>typed.ts</code></td><td>LaTeX escrito a mano: de texto a los trozos que dibuja <code>tex.ts</code>.</td></tr>
     <tr><td><code>said.ts</code></td><td>Correcciones que se conservan al volver a leer.</td></tr>
     <tr><td><code>segment.ts</code></td><td>Lector de trazos: qué trazos forman cada símbolo.</td></tr>
     <tr><td><code>raster.ts</code>, <code>network.ts</code></td><td>Lo que ve la red y la red, sin dependencias. El archivo es <code>model/symbols.bin</code>.</td></tr>
@@ -48,6 +49,7 @@
     <li>Entre una letra y su mayúscula de igual dibujo decide el tamaño de lo que la rodea.</li>
     <li>Tocar un símbolo de la fórmula ofrece otras tres lecturas. La elegida se conserva aunque se escriba o se tache alrededor. No hace falta acertar en el símbolo: vale el más cercano.</li>
     <li>La fórmula limpia se compone con las proporciones de LaTeX: las letras se apoyan en la línea base, y el eje, a la altura del =, cruza el centro de fracciones y signos grandes. Estos se dibujan en <code>math.css</code>: en cada fuente miden distinto. Dos o tres integrales seguidas se juntan, y se copian como <code>\iint</code> o <code>\iiint</code>.</li>
+    <li>El lápiz junto a la fórmula deja escribir su LaTeX, para cuando la lectura no se arregla símbolo a símbolo. Se dibuja al teclear, se copia tal cual y manda sobre lo leído hasta que cambien los trazos. Una nota guardada así queda revisada.</li>
     <li>Se subraya lo que el lector da por debajo del 60 %.</li>
     <li>Tachar en zigzag borra los trazos cuyo centro queda debajo.</li>
   </ul>

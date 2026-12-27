@@ -164,6 +164,28 @@ test('corregir una guardada cambia su nota, y todo se exporta con su imagen', as
   expect([bytes.subarray(0, 4).toString('hex'), bytes.includes('images/00002.jpg'), bytes.includes('"reviewed": true'), bytes.includes(Buffer.from('ffd8ff', 'hex'))]).toEqual(['504b0304', true, true, true]);
 });
 
+test('una mala lectura se arregla escribiendo el LaTeX, y su nota queda revisada', async ({ page }) => {
+  await write(page, seven(60, 40));
+  await expect(formula(page)).toHaveText('7');
+  await page.getByRole('button', { name: 'Guardar en las notas' }).click();
+  await page.getByRole('button', { name: 'Escribir el LaTeX' }).click();
+  const field = page.getByRole('textbox', { name: 'LaTeX de la fórmula' });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('7');
+  await field.fill('');
+  await page.keyboard.type('\\frac{7}{x\\sin y}');
+  await expect(formula(page).locator('.math-fraction')).toHaveText('7xsiny');
+  await expect(field).toHaveValue('\\frac{7}{x\\sin y}'); // lo tecleado no se toca
+  await page.getByRole('button', { name: 'Guardar en las notas' }).click();
+  await page.locator('.toast').getByRole('button', { name: 'Añadir nota' }).click();
+  await expect(page.locator('.sheets-entry')).toHaveCount(1);
+  await expect(page.locator('.sheets-calculation')).toHaveText('\\frac{7}{x\\sin y}');
+  await expect(page.getByRole('button', { name: 'Revisada' })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect(formula(page)).toHaveText('7');
+});
+
 test('en modo foto se saca y se lee, y la app recuerda modo y ajustes', async ({ page }) => {
   await fakeCamera(page);
   await page.getByRole('button', { name: 'Cámara' }).click();

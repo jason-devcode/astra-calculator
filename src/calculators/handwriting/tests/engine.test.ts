@@ -48,6 +48,21 @@ it('abrir una guardada sustituye a la hoja, y deshacer la devuelve', () => {
   expect(reduce(state, { type: 'undo' }).page.strokes).toEqual([stroke(0)]);
 });
 
+describe('el LaTeX escrito a mano', () => {
+  const type = (text: string): Action => ({ type: 'type', text });
+  it('escribirlo entero se deshace de una vez, y se guarda con la hoja', () => {
+    const state = after(draw(0), type('x'), type('x^'), type('x^2'));
+    expect(state.page.typed).toBe('x^2');
+    expect(pageCodec.decode(JSON.parse(JSON.stringify(pageCodec.encode(state.page))))).toEqual(state.page);
+    expect(reduce(state, { type: 'undo' }).page).toEqual(after(draw(0)).page);
+  });
+  it('deja de valer al escribir o tachar en la hoja', () => {
+    expect(after(draw(0), type('x'), draw(50)).page).not.toHaveProperty('typed');
+    expect(after(draw(20), draw(300), type('x'), scratch(0, 60)).page).not.toHaveProperty('typed');
+  });
+  it('sin nada en la hoja no hay fórmula que escribir', () => expect(after(type('x'))).toBe(initialState));
+});
+
 describe('una foto', () => {
   const photo = (count: number): Action => ({ type: 'photo', strokes: Array.from({ length: count }, (_, i) => [0, i, i + 1, i]) });
   it('sustituye a lo escrito, y deshacer lo devuelve', () => {

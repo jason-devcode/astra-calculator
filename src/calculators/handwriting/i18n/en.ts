@@ -28,6 +28,8 @@ export default {
   'photo.empty': 'Nothing written can be seen in the photo',
   'photo.failed': 'Could not open the image',
   formula: 'Formula as read: tap a symbol to correct it',
+  typing: 'Type the LaTeX',
+  latex: 'LaTeX of the formula',
   choices: 'Other readings of this symbol',
   dismiss: 'Leave it as it is',
   undo: 'Undo',

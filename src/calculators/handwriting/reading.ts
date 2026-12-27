@@ -8,6 +8,7 @@ import { carry, say, type Said } from './said';
 import type { Found } from './segment';
 import { isSymbol } from './symbols';
 import { boxOf, latexOf } from './tex';
+import { tokensOf } from './typed';
 import type { Token } from './vision';
 
 export interface Reading {
@@ -46,4 +47,11 @@ export function fromImage(tokens: readonly Token[], before: Said | undefined): R
     options: (at) => (said.sure.includes(at) ? settled(said.tokens[at]!, tokens[at]!.options) : tokens[at]!.options).filter(({ label }) => isSymbol(label)),
     fix: (at, label) => ({ type: 'say', said: say(said, at, letter.exec(label)?.[1] ?? label) }),
   };
+}
+
+/** Lo escrito a mano se da por bueno: se copia tal cual y no hay nada que corregir tocando. */
+export function fromText(text: string): Reading {
+  const tokens = tokensOf(text);
+  if (!tokens.length) return blank;
+  return { box: boxOf(tokens), latex: text.trim(), options: (at) => [{ label: tokens[at]!, score: 0 }], fix: () => ({ type: 'undo' }) };
 }

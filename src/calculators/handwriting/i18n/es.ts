@@ -26,6 +26,8 @@ export default {
   'photo.empty': 'No se ve nada escrito en la foto',
   'photo.failed': 'No se pudo abrir la imagen',
   formula: 'Fórmula leída: toca un símbolo para corregirlo',
+  typing: 'Escribir el LaTeX',
+  latex: 'LaTeX de la fórmula',
   choices: 'Otras lecturas de este símbolo',
   dismiss: 'Dejarlo como está',
   undo: 'Deshacer',

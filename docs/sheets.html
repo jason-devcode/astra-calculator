@@ -27,9 +27,9 @@
 <section id="sheets-contract" data-kind="api" data-source="src/core/contracts.ts">
   <h2>Guardar desde una calculadora</h2>
   <ul>
-    <li><code>sheets.add({ expression, result, detail?, data?, formula?, image? })</code> guarda en la hoja abierta y devuelve <code>replace(cuenta)</code>, que la cambia en su sitio conservando nota e imagen.</li>
+    <li><code>sheets.add({ expression, result, detail?, data?, formula?, exact?, image? })</code> guarda en la hoja abierta y devuelve <code>replace(cuenta)</code>, que la cambia en su sitio conservando nota e imagen.</li>
     <li>Con <code>data</code>, la hoja ofrece «Abrir» y se lo pasa a <code>sheets.onOpen(handler)</code> junto a <code>replace</code>, abriendo antes la calculadora si hace falta. Es JSON que solo entiende quien lo guardó, y debe validarlo.</li>
-    <li>Con <code>formula</code> (de <code>packBox</code>, en <code>src/ui/math-pack.ts</code>), <code>expression</code> es LaTeX.</li>
+    <li>Con <code>formula</code> (de <code>packBox</code>, en <code>src/ui/math-pack.ts</code>), <code>expression</code> es LaTeX. Con <code>exact</code>, la nota nace revisada: la escribió el usuario.</li>
   </ul>
 </section>
 <section id="sheets-export" data-kind="guide" data-source="src/sheets/export.ts">
