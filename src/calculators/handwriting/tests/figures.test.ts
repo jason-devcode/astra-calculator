@@ -2,7 +2,7 @@ import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { pageCodec } from '../codecs';
 import { initialState, pick, reduce, type Action, type State } from '../engine';
-import { changeFigure, drawn, frameOfFigure, linesOfFigure, readFigure, SHAPES, touchesFigure, type Figure } from '../figures';
+import { changeFigure, drawn, frameOfFigure, freehand, linesOfFigure, readFigure, SHAPES, touchesFigure, type Figure } from '../figures';
 import { touched } from '../pen';
 import { shifted } from '../transform';
 
@@ -44,6 +44,14 @@ describe('en la hoja', () => {
     const moved = reduce(state, { type: 'move', strokes: [0], to: [[5, 5, 5, 45]], figures: new Map([[box, changeFigure(box, shifted(5, 5))]]) });
     expect(moved.page.figures![0]).toMatchObject({ x: 15, y: 25 });
     expect(reduce(moved, { type: 'undo' }).page).toEqual(state.page); // todo en un solo paso
+  });
+  it('un trazo de dibujo se guarda con lo que se apretó, y sigue sin ser un trazo de escribir', () => {
+    const wavy = Array.from({ length: 40 }, (_, i) => [i * 5, 50 + Math.sin(i / 3) * 20]).flat(), line = freehand(wavy, wavy.filter((_, i) => i % 2 === 0).map(() => 0.4), 5, false, 1);
+    const { page } = after(add(line));
+    expect([page.strokes.length, line.points.length < wavy.length, line.force!.length * 2 === line.points.length]).toEqual([0, true, true]);
+    expect(pageCodec.decode(JSON.parse(JSON.stringify(pageCodec.encode(page))))!.figures![0]).toMatchObject({ kind: 'free', size: 5, force: line.force });
+    expect(linesOfFigure(freehand([0, 0, 50, 1, 100, 0], undefined, 5, true, 1))[0]).toEqual([0, 0, 100, 0]); // el trazo inteligente también vale aquí
+    expect([{ ...line, points: [1] }, { ...line, points: 'x' }, { ...line, size: -1 }].flatMap(readFigure)).toEqual([]);
   });
   it('se guardan, y lo dañado se descarta sin perder lo demás', () => {
     const { page } = after(add(box), add(note));

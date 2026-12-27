@@ -17,6 +17,10 @@ const t = texts(manifest.id, es);
   <div class="ink-pens" role="group" {...mark({ label: t('tools') })}>
     <button type="button" class="icon-button" data-do="undo" data-enabled="canUndo" {...mark({ label: t('undo'), title: t('undo') })}><Icon drawing={{ d: 'M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-4' }} /></button>
     <button type="button" class="icon-button" data-do="redo" data-enabled="canRedo" {...mark({ label: t('redo'), title: t('redo') })}><Icon drawing={{ d: 'M16 5l4 4-4 4M20 9H10a5 5 0 0 0 0 10h4' }} /></button>
+    <button type="button" class="icon-button" data-do="mode" data-pressed="sketching" {...mark({ label: t('mode.toggle'), title: t('mode.toggle') })}>
+      <span data-show="scribing"><Icon drawing={{ d: 'M13 5H5l5 7-5 7h8M15 14l5 5M20 14l-5 5' }} /></span>
+      <span data-show="sketching" hidden><Icon drawing={{ d: 'M3 19 10 6l7 13zM14 9c2-5 7-3 6 1s-4 2-3 5' }} /></span>
+    </button>
     <button type="button" class="icon-button ink-more" data-do="pen" data-pressed="isPen" {...mark({ label: t('pen'), title: t('pen.why') })}><Icon drawing={{ d: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3' }} /></button>
     <button type="button" class="icon-button" data-do="tool:eraser" data-pressed="tool=eraser" {...mark({ label: t('tool.eraser'), title: t('tool.eraser') })}><Icon drawing={{ d: 'M8.5 19.5 4 15a1.5 1.5 0 0 1 0-2.1L12.9 4a1.5 1.5 0 0 1 2.1 0l5 5a1.5 1.5 0 0 1 0 2.1l-8.4 8.4zM8.6 8.3l7.1 7.1M8.5 19.5H20' }} /></button>
     <button type="button" class="icon-button ink-more" data-do="panel:shapes" data-pressed="isShaping" {...mark({ label: t('shapes'), title: t('shapes') })}><Icon drawing={{ d: 'M4 4h8v8H4zM12.5 16.5a4 4 0 1 0 8 0 4 4 0 1 0-8 0M4 20l6-4M17 4v6M14.5 4h5' }} /></button>
@@ -85,7 +89,8 @@ const t = texts(manifest.id, es);
   <div class="ink-page" data-set="look">
     <div class="ink-canvas" role="img" {...mark({ label: t('canvas') })}></div>
     <textarea class="ink-text" maxlength="2000" autocapitalize="off" spellcheck="false" {...mark({ label: t('shape.text') })} hidden></textarea>
-    <p class="ink-hint" data-show="empty" {...mark({ text: t('hint') })}>{textOf(t('hint'))}</p>
+    <p class="ink-hint" data-show="blankWrite" {...mark({ text: t('hint') })}>{textOf(t('hint'))}</p>
+    <p class="ink-hint" data-show="blankDraw" {...mark({ text: t('hint.draw') })} hidden>{textOf(t('hint.draw'))}</p>
     <div class="ink-picked" data-set="ink=hasInk" data-show="hasPicked" role="group" {...mark({ label: t('picked') })} hidden>
       <button type="button" class="key ink-only" data-do="print" data-show="printed=false" {...mark({ text: t('print') })}>{textOf(t('print'))}</button>
       <button type="button" class="key ink-only" data-do="print" data-show="printed" {...mark({ text: t('print.back') })} hidden>{textOf(t('print.back'))}</button>
@@ -122,7 +127,7 @@ const t = texts(manifest.id, es);
       <button type="button" class="ink-percent" data-do="zooming" data-pressed="zooming" data-text="zoom" {...mark({ title: t('zoom') })}></button>
       <button type="button" class="icon-button" data-do="full" data-pressed="full" {...mark({ label: t('screen'), title: t('screen') })}><Icon drawing={{ d: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5' }} /></button>
     </div>
-    <div class="ink-photo" data-show="empty">
+    <div class="ink-photo" data-show="blankWrite">
       <button type="button" class="key" data-do="camera" data-show="canFilm" {...mark({ text: t('camera') })} hidden>{textOf(t('camera'))}</button>
       <button type="button" class="key" data-do="photo" {...mark({ text: t('photo') })}>{textOf(t('photo'))}</button>
       <button type="button" class="key" data-do="again" data-show="again" {...mark({ text: t('again') })} hidden>{textOf(t('again'))}</button>

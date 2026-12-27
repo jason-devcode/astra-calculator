@@ -9,7 +9,7 @@ import { blockOf, currentOf, exportItems, exportSession, importFile, isLayer, re
 import { emptyPage, isPrinted, pick, wordOf, type Page } from './engine';
 import { bindCarry } from './carry';
 import { circled } from './chooser';
-import { changeFigure, drawn, frameOfFigure, LEADING, pointsOfFigure, SHAPES, TEXT, touchesFigure, withPoint, type Figure, type Shape } from './figures';
+import { changeFigure, drawn, frameOfFigure, freehand, LEADING, pointsOfFigure, SHAPES, TEXT, touchesFigure, withPoint, type Figure, type Placed, type Shape, type Text } from './figures';
 import { bindGestures } from './gestures';
 import { boundsOf, groupsOf, letterOf } from './group';
 import { frameOf, heightOf, joined, middleOf, widthOf, type Frame, type Stroke } from './ink';
@@ -48,7 +48,7 @@ const TOOLS = ['pen', 'eraser', 'hand', 'select', 'text', ...SHAPES] as const;
 /** Aire del recuadro de lo seleccionado, y a cuánto se coge un asa, en píxeles. */
 const AIR = 12, GRAB = 20;
 /** Lo que se guarda además de lo escrito, y viaja con la sesión. */
-const DESK = ['size', 'tool', 'neat', 'view', 'paper', 'zooming', 'folded', 'full', 'fullFormula', 'clean', 'aid'] as const;
+const DESK = ['size', 'tool', 'neat', 'sketching', 'view', 'paper', 'zooming', 'folded', 'full', 'fullFormula', 'clean', 'aid'] as const;
 const PANELS = ['pen', 'shapes', 'menu', 'paper', 'layers'] as const;
 const AIDS = ['none', 'loupe', 'offset'] as const;
 /** Con la tinta separada, cuánto sale por encima del dedo. */
@@ -66,6 +66,8 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   let live = false;
   let size = SIZES[1]!;
   let tool: (typeof TOOLS)[number] = 'pen', neat = true;
+  /** En modo dibujo, lo que se traza no es para leer. */
+  let sketching = false;
   /** Lo que lleva tocado la goma desde que se apoyó. */
   let fading: ReadonlySet<number> = new Set(), rubbed: ReadonlySet<Figure> = new Set();
   /** Los trazos seleccionados, y lo que se llevan arrastrados. */
@@ -100,6 +102,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     size = SIZES.find((value) => value === storage.get('size')) ?? SIZES[1]!;
     tool = TOOLS.find((name) => name === storage.get('tool')) ?? 'pen';
     neat = storage.get('neat') !== false;
+    sketching = storage.get('sketching') === true;
     view = storage.get('view') ? readView(storage.get('view')) : undefined;
     paper = readPaper(storage.get('paper'));
     zooming = storage.get('zooming') === true;
@@ -121,7 +124,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   /** La imagen de la que salieron esos trazos, y la nota donde ya están guardados. */
   let origin: { strokes: ReadonlySet<Stroke>; picture: Blob } | undefined, kept: { strokes: ReadonlySet<Stroke>; replace: Replace } | undefined;
   /** Clave del aviso, para que cambie con el idioma. */
-  let status: '' | 'loading' | 'load.failed' | 'copied' | 'copy.failed' | 'saved' | 'save.failed' | 'full' | 'opened' | 'import.failed' | Notice = 'loading';
+  let status: '' | 'loading' | 'load.failed' | 'copied' | 'copy.failed' | 'saved' | 'save.failed' | 'full' | 'opened' | 'mode.draw' | 'mode.write' | 'import.failed' | Notice = 'loading';
 
   /** La expresión con la que se trabaja: la última escrita o tocada. */
   function current(): readonly number[] {
@@ -134,8 +137,9 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   function paint(): void {
     const { page, past, next, book } = store.state;
     const filled = page.strokes.length > 0, any = filled || Boolean(page.figures?.length);
+    const blankPage = !any && !live && !writing && !lens.open;
     update({
-      ...lens.view, empty: !any && !live && !writing && !lens.open, filled: any && !lens.open, readable: Boolean(reading.latex) && (filled || lens.open), canUndo: past.length > 0 && !lens.open, canRedo: next.length > 0 && !lens.open, tool: tool === 'pen' ? size : tool, hasPicked: (picked.size + pickedFigures.size > 0 || loose !== null) && !lifted && !lens.open, hasInk: picked.size > 0 && !loose, isLoose: loose !== null, whole: !loose, loosable: !loose && pickedGroup() !== undefined, droppable: picked.size + pickedFigures.size > 0, isPen: tool === 'pen', panel, zooming, unfolded: unfolded(), chips, chipped: !lens.open && !live && (tool === 'pen' || tool === 'hand'), peeking: peeking && !lens.open && Boolean(reading.latex), full: full && !lens.open, barred: !full || lens.open, isMenu: panel === 'menu' || panel === 'paper' || panel === 'layers', isShaping: panel === 'shapes' || tool === 'text' || SHAPES.some((name) => name === tool), neat, cleaned, printed: isPrinted(store.state.page, picked.size ? pickedOnes() : current()), ...layerRows(book), kind: paper.kind, gap: paper.gap, ruled: paper.kind !== 'blank', magnet: paper.magnet, look: paper.notebook ? 'notebook' : 'plain', aid, zoom: `${Math.round(eye().zoom * 100)} %`, paper: !lens.open, choosing: chosen !== undefined, typing: typing && filled && !lens.open, editable: current().length > 0 && !lens.open, latex: typed() ?? reading.latex,
+      ...lens.view, empty: !any && !live && !writing && !lens.open, filled: any && !lens.open, readable: Boolean(reading.latex) && (filled || lens.open), canUndo: past.length > 0 && !lens.open, canRedo: next.length > 0 && !lens.open, tool: tool === 'pen' ? size : tool, hasPicked: (picked.size + pickedFigures.size > 0 || loose !== null) && !lifted && !lens.open, hasInk: picked.size > 0 && !loose, isLoose: loose !== null, whole: !loose, loosable: !loose && pickedGroup() !== undefined, droppable: picked.size + pickedFigures.size > 0, isPen: tool === 'pen', sketching, scribing: !sketching, blankDraw: sketching && blankPage, blankWrite: !sketching && blankPage, panel, zooming, unfolded: unfolded(), chips, chipped: !lens.open && !live && ((tool === 'pen' && !sketching) || tool === 'hand'), peeking: peeking && !lens.open && Boolean(reading.latex), full: full && !lens.open, barred: !full || lens.open, isMenu: panel === 'menu' || panel === 'paper' || panel === 'layers', isShaping: panel === 'shapes' || tool === 'text' || SHAPES.some((name) => name === tool), neat, cleaned, printed: isPrinted(store.state.page, picked.size ? pickedOnes() : current()), ...layerRows(book), kind: paper.kind, gap: paper.gap, ruled: paper.kind !== 'blank', magnet: paper.magnet, look: paper.notebook ? 'notebook' : 'plain', aid, zoom: `${Math.round(eye().zoom * 100)} %`, paper: !lens.open, choosing: chosen !== undefined, typing: typing && filled && !lens.open, editable: current().length > 0 && !lens.open, latex: typed() ?? reading.latex,
       choices: chosen === undefined ? none : choicesFor(reading.options(chosen)), status: status && i18n.t(status), reader: watcher.ready ? 'image' : 'strokes',
     });
     if (peeking && cardFormula.firstElementChild) settle(cardFormula);
@@ -691,12 +695,12 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   }
 
   const isShape = (name: string): name is Shape => SHAPES.some((shape) => shape === name);
-  const sketched = (kind: Shape, { points }: Trail): Figure => drawn(kind, toPaper(eye(), points.slice(0, 2)) as [number, number], toPaper(eye(), points.slice(-2)) as [number, number], (size * 0.7) / eye().zoom);
+  const sketched = (kind: Shape, { points }: Trail): Placed => drawn(kind, toPaper(eye(), points.slice(0, 2)) as [number, number], toPaper(eye(), points.slice(-2)) as [number, number], (size * 0.7) / eye().zoom);
 
   const stopCarry = bindCarry(host.parentElement!, host, {
     find(x, y, pointer) {
       // Con un lápiz, quedarse quieto es pensar: solo se levanta con la mano.
-      if (lens.open || groupedFor !== store.state.page || !(tool === 'hand' || (tool === 'pen' && pointer !== 'pen'))) return undefined;
+      if (lens.open || groupedFor !== store.state.page || !(tool === 'hand' || (tool === 'pen' && !sketching && pointer !== 'pen'))) return undefined;
       const [px, py] = toPaper(eye(), [x, y]) as [number, number], at = groups.findIndex((group) => { const { left, right, top, bottom } = boundsOf(store.state.page.strokes, group); return px >= left && px <= right && py >= top && py <= bottom; });
       return at < 0 ? undefined : at;
     },
@@ -760,7 +764,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
       sketch.live(null);
       if (tool === 'select' && !trail.erases) return choose(trail, true);
       if (tool === 'text' && !trail.erases) {
-        const [x, y] = toPaper(eye(), trail.points.slice(0, 2)) as [number, number], old = (store.state.page.figures ?? []).findLast((figure) => figure.kind === 'text' && touchesFigure(figure, x, y, 4 / eye().zoom, touched));
+        const [x, y] = toPaper(eye(), trail.points.slice(0, 2)) as [number, number], old = (store.state.page.figures ?? []).findLast((figure): figure is Text => figure.kind === 'text' && touchesFigure(figure, x, y, 4 / eye().zoom, touched));
         return old ? write(old.x, old.y, old) : write(x, y - (size * LETTER) / eye().zoom / 2);
       }
       if (isShape(tool) && !trail.erases) {
@@ -777,6 +781,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
         store.dispatch({ type: 'erase', gone, figures });
         return paint();
       }
+      if (sketching) return store.dispatch({ type: 'figure', figure: freehand(toPaper(eye(), trail.points), trail.force, size, neat, 1 / eye().zoom) });
       store.dispatch({ type: 'draw', stroke: toPaper(eye(), trail.points), nib: { size, force: trail.force }, neat, pixel: 1 / eye().zoom });
       anchor = store.state.page.strokes.at(-1);
       settleSoon();
@@ -915,6 +920,14 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
       peeking = !same;
       sketch.redraw();
       present();
+    },
+    // Pasa de escribir fórmulas a dibujar, siempre con el lápiz en la mano.
+    mode() {
+      storage.set('sketching', sketching = !sketching);
+      peeking = false;
+      take(size);
+      status = sketching ? 'mode.draw' : 'mode.write';
+      paint();
     },
     shut: () => peek(false),
     // Corregir se hace abajo, así que se despliega.

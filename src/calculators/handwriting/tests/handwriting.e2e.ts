@@ -598,6 +598,28 @@ for (const printed of [false, true]) test(`ajustar un trazo suelto cambia lo que
   await expect(page.getByRole('button', { name: 'Ajustar trazos' })).toBeVisible();
 });
 
+test('en modo dibujo lo trazado no se lee, y se vuelve a escribir cuando se quiera', async ({ page }) => {
+  await write(page, seven(60, 60), ...plus(115, 64));
+  await expect(formula(page)).toHaveText('7+');
+  const mode = page.getByRole('button', { name: 'Modo dibujo' });
+  await mode.click();
+  await expect(page.locator('.ink-status')).toHaveText(/no se lee/);
+  await write(page, seven(180, 60), [[60, 250], [90, 200], [120, 250], [150, 200]]); // al lado de la fórmula, y lejos
+  await expect.poll(async () => (await page0(page)).figures?.map(({ kind }) => kind)).toEqual(['free', 'free']);
+  await page.waitForTimeout(300);
+  await expect(formula(page)).toHaveText('7+');
+  expect((await page0(page)).strokes).toHaveLength(3);
+  await page.reload(); // se recuerda
+  await expect(mode).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Goma' }).click(); // la goma sirve para las dos cosas
+  await write(page, [[85, 225], [100, 228], [125, 225]]);
+  await expect.poll(async () => (await page0(page)).figures?.length).toBe(1);
+  await mode.click();
+  await expect(mode).toHaveAttribute('aria-pressed', 'false');
+  await write(page, seven(60, 330));
+  await expect(formula(page)).toHaveText('7');
+});
+
 test('en papel rayado lo escrito se apoya en la línea al parar', async ({ page }) => {
   await more(page, 'Papel');
   await page.getByRole('button', { name: 'Líneas' }).click();

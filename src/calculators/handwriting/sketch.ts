@@ -79,6 +79,8 @@ const PLAIN: Nib = { size: 5 };
 const LOUPE = 128, GROWS = 1.6, RISE = 112;
 
 export const fontOf = (size: number): string => `${size}px system-ui, sans-serif`;
+/** Los bordes ya calculados de los trazos de dibujo. */
+const drawings = new WeakMap<Figure, Path2D>();
 /** Una figura, del color que tenga puesto el lápiz. */
 function paintFigure(pen: CanvasRenderingContext2D, figure: Figure): void {
   if (figure.kind === 'text') {
@@ -86,6 +88,11 @@ function paintFigure(pen: CanvasRenderingContext2D, figure: Figure): void {
     pen.textBaseline = 'alphabetic';
     figure.text.split('\n').forEach((line, i) => pen.fillText(line, figure.x, figure.y + figure.size * (LEADING * i + 1)));
     return;
+  }
+  if (figure.kind === 'free') {
+    let path = drawings.get(figure);
+    if (!path) drawings.set(figure, path = pathOf(outlineOf(figure.points, figure, true)));
+    return pen.fill(path);
   }
   Object.assign(pen, { strokeStyle: pen.fillStyle, lineWidth: figure.size, lineCap: 'round', lineJoin: 'round' });
   for (const line of linesOfFigure(figure)) {

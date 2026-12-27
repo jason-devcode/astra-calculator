@@ -36,6 +36,7 @@
 .ink-more { position: relative; }
 .ink-more::after { content: ''; position: absolute; right: 4px; bottom: 4px; border: 3px solid; border-top-color: transparent; border-left-color: transparent; opacity: 0.6; }
 .ink-hint { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; color: var(--on-variant); text-align: center; pointer-events: none; }
+.ink-pens [hidden], .ink-hint[hidden] { display: none; }
 .ink-pens .icon-button { flex: 1; width: auto; min-width: 0; max-width: 48px; }
 .ink-picked { position: absolute; bottom: 56px; left: 50%; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; width: max-content; max-width: calc(100% - 16px); translate: -50%; }
 /* A las figuras no les toca nada de LaTeX. */
