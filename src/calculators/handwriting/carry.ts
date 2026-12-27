@@ -1,10 +1,11 @@
-/** Mover una expresión sin cambiar de herramienta: por su asa, o manteniéndola pulsada hasta que se levanta. */
+/** Mover una expresión o una figura sin cambiar de herramienta: por su asa, o manteniéndola pulsada hasta que se levanta. */
 import type { Dispose } from '@/core/contracts';
 
-interface Carrier {
-  /** La expresión que hay ahí y se puede coger manteniéndola pulsada, si hay alguna. */
-  find(x: number, y: number, pointer: string): number | undefined;
-  lift(at: number, x: number, y: number): void;
+interface Carrier<Thing> {
+  /** Lo que hay ahí y se puede coger manteniéndolo pulsado, si hay algo. */
+  find(x: number, y: number, pointer: string): Thing | undefined;
+  /** Un número es una expresión, cogida por su asa. */
+  lift(what: Thing | number, x: number, y: number): void;
   move(x: number, y: number): void;
   /** Se suelta; falso si se interrumpe y vuelve a su sitio. */
   drop(done: boolean): void;
@@ -14,7 +15,7 @@ interface Carrier {
 const HOLD = 450, SHAKE = 8;
 
 /** `page` contiene el lienzo y las asas (`data-grip`): escucha antes que el lápiz y los gestos. */
-export function bindCarry(page: HTMLElement, host: HTMLElement, on: Carrier): Dispose {
+export function bindCarry<Thing>(page: HTMLElement, host: HTMLElement, on: Carrier<Thing>): Dispose {
   const stop = new AbortController(), options = { signal: stop.signal, capture: true };
   let held: { id: number; x: number; y: number; timer: number } | null = null, carried: number | null = null;
   const place = (event: PointerEvent): [number, number] => { const { left, top } = host.getBoundingClientRect(); return [event.clientX - left, event.clientY - top]; };
