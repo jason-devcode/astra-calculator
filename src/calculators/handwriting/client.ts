@@ -1007,7 +1007,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
       present();
     },
     // Pasa de escribir fórmulas a dibujar, siempre con el lápiz en la mano.
-    mode() {
+    sketching() {
       storage.set('sketching', sketching = !sketching);
       peeking = false;
       take(size);
