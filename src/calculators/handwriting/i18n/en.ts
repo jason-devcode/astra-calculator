@@ -3,6 +3,11 @@ import type es from './es';
 export default {
   canvas: 'Page for writing by hand',
   hint: 'Write a formula here',
+  camera: 'Take a photo',
+  photo: 'Load a photo',
+  'photo.reading': 'Reading the photo…',
+  'photo.empty': 'Nothing written can be seen in the photo',
+  'photo.failed': 'Could not open the image',
   formula: 'Formula as read: tap a symbol to correct it',
   choices: 'Other readings of this symbol',
   dismiss: 'Leave it as it is',

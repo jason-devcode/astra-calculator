@@ -15,6 +15,11 @@ const t = texts(manifest.id, es);
   <div class="ink-page">
     <div class="ink-canvas" role="img" {...mark({ label: t('canvas') })}></div>
     <p class="ink-hint" data-show="empty" {...mark({ text: t('hint') })}>{textOf(t('hint'))}</p>
+    <div class="ink-photo" data-show="empty">
+      <button type="button" class="key ink-camera" data-do="photo:camera" {...mark({ text: t('camera') })}>{textOf(t('camera'))}</button>
+      <button type="button" class="key" data-do="photo:file" {...mark({ text: t('photo') })}>{textOf(t('photo'))}</button>
+      <input type="file" accept="image/*" hidden />
+    </div>
   </div>
   <div class="ink-choices" data-show="choosing" role="group" {...mark({ label: t('choices') })} hidden>
     <div data-each="choices"><template><button type="button" class="key math" data-text="text" data-set="do=action"></button></template></div>

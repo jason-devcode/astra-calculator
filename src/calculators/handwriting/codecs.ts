@@ -20,13 +20,14 @@ const isSaid = (raw: unknown): raw is Said => {
 };
 
 export const pageCodec: Codec<Page> = {
-  encode: ({ strokes, fixes, said }) => ({ ...(said && { said }), strokes: strokes.map((stroke) => stroke.map((value) => Math.round(value * 10) / 10)), fixes }),
+  encode: ({ strokes, fixes, said, photo }) => ({ ...(said && { said }), ...(photo && { photo }), strokes: strokes.map((stroke) => stroke.map((value) => Math.round(value * 10) / 10)), fixes }),
   decode(raw) {
-    const { strokes, fixes, said } = (raw ?? {}) as Record<string, unknown>;
+    const { strokes, fixes, said, photo } = (raw ?? {}) as Record<string, unknown>;
     if (!Array.isArray(strokes) || strokes.length > STROKES || !strokes.every(isStroke) || !Array.isArray(fixes)) return undefined;
     return {
       strokes, fixes: fixes.filter((fix) => isFix(fix, strokes.length)).map(({ strokes: parts, label }: Fix) => ({ strokes: parts, label })),
       ...(isSaid(said) && { said: { read: said.read, tokens: said.tokens, sure: said.sure } }),
+      ...(photo === true && { photo }),
     };
   },
 };

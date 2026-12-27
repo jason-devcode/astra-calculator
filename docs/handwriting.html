@@ -10,13 +10,13 @@
 <nav><a href="index.html">Inicio</a> · <a href="architecture.html">Arquitectura</a> · <a href="testing.html">Tests</a> · <a href="dependencies.html">Dependencias</a> · <a href="handwriting.html">Escritura a mano</a> · <a href="tasks.html">Tareas</a></nav>
 <main>
 <h1>Escritura a mano</h1>
-<p>Escribir fórmulas en un lienzo, o fotografiarlas, y obtener su LaTeX. El lienzo está en el módulo Escritura (detalle en su <code>module.html</code>); las fotos, por hacer. Aparte: <a href="handwriting-models.html">datos y modelos</a>, <a href="handwriting-sources.html">fuentes</a> y <a href="tasks.html#task-handwriting">tareas</a>.</p>
+<p>Escribir fórmulas en un lienzo, o fotografiarlas, y obtener su LaTeX. El lienzo está en el módulo Escritura (detalle en su <code>module.html</code>), y también las fotos. Aparte: <a href="handwriting-models.html">datos y modelos</a>, <a href="handwriting-sources.html">fuentes</a> y <a href="tasks.html#task-handwriting">tareas</a>.</p>
 <section id="handwriting-design" data-kind="rules">
   <h2>Cómo debe usarse</h2>
   <p>Se escribe como en papel; el sistema solo interviene cuando ahorra trabajo.</p>
   <ul>
     <li>La letra del usuario no se cambia ni se mueve mientras escribe. La fórmula limpia sale debajo y se actualiza sola.</li>
-    <li>Sin modos ni menús. Tres botones: deshacer, borrar y copiar LaTeX. Tachar también borra.</li>
+    <li>Sin modos ni menús. Tres botones: deshacer, borrar y copiar LaTeX. Tachar también borra. Los de foto salen solo con la hoja vacía.</li>
     <li>Los huecos (límites, fracción, celdas) aparecen solo al dibujar una estructura que los tiene, y desaparecen si no se usan.</li>
     <li>Nunca pregunta: elige lo más probable y subraya lo dudoso. Tocar un símbolo de la fórmula limpia ofrece tres opciones.</li>
     <li>Las filas y columnas de una matriz se deducen de lo escrito.</li>
@@ -34,10 +34,16 @@
       <tr><td>De trazos</td><td>Agrupa trazos, reconoce cada símbolo y los coloca con reglas. Pesa 391 KB y responde mientras el otro carga, o si no puede cargar.</td></tr>
     </tbody>
   </table>
-  <p>En las mismas 621 fórmulas de validación, el de imagen acierta enteras el 68 % y el de trazos el 26 % (<a href="handwriting-models.html">modelos</a>). Las fotos usarán el de imagen.</p>
+  <p>En las mismas 621 fórmulas de validación, el de imagen acierta enteras el 68 % y el de trazos el 26 % (<a href="handwriting-models.html">modelos</a>).</p>
   <p>El de imagen corre en WebAssembly, y por eso la política de seguridad de la app instalada lleva <code>wasm-unsafe-eval</code>. No permite ejecutar JavaScript escrito como texto ni cargar código de fuera; un test impide abrirla más.</p>
   <p>Una fracción junto a un sumatorio deja letras de 15 píxeles, y ahí el de imagen confunde <code>n</code> con <code>x</code>. Esas partes se leen también ampliadas. En 900 fórmulas con fracción queda igual (gana 1 y pierde 1, casi nunca hace falta), pero arregla las dos de letra real que lo motivaron. Hacerlo en todas las fracciones empeora: del 61 % al 57 %.</p>
   <p>Probado y descartado, porque arreglaba casi tantas fórmulas como estropeaba: que voten los dos en cada símbolo (gana 5 y pierde 2 de 420) y dar ventaja a una letra que ya sale en la fórmula (gana 5 y pierde 5 de 830).</p>
+</section>
+<section id="handwriting-photos" data-kind="guide">
+  <h2>Fotos</h2>
+  <p>La foto se convierte en trazos finos, como los que el modelo aprendió, y sigue el mismo camino que lo escrito. Darle la foto encogida acierta mucho menos: 14 % frente a 60 % en la primera prueba, de 300 fotos.</p>
+  <p>Medido con fotos <strong>simuladas</strong> de fórmulas de validación escritas de verdad, con sombra, giro, perspectiva y grano: 70,4 % enteras en 240, frente al 72,5 % de las mismas escritas en la hoja. Limpiar una de 1600 × 1200 tarda unos 0,1 s en un portátil. Falta medirlo con fotos reales.</p>
+  <p>Probado y descartado: volver a leer ampliadas las fracciones, como en la hoja. Sin orden de escritura no cambió ninguna de 210, y encontrar las partes tardaba un segundo.</p>
 </section>
 </main>
 </body>

@@ -32,6 +32,51 @@ test('lo escrito se lee debajo y se copia como LaTeX', async ({ page, context })
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('7+7');
 });
 
+/** Un PNG de papel con sombra y un 7 + 7 a boli, o vacío. */
+const paper = async (page: Page, written = true): Promise<Buffer> => Buffer.from(await page.evaluate((ink) => {
+  const canvas = Object.assign(document.createElement('canvas'), { width: 2400, height: 1600 }), pen = canvas.getContext('2d')!;
+  const light = pen.createLinearGradient(0, 0, 2400, 1600);
+  light.addColorStop(0, '#f4f1e8');
+  light.addColorStop(1, '#8d8a84');
+  pen.fillStyle = light;
+  pen.fillRect(0, 0, 2400, 1600);
+  Object.assign(pen, { strokeStyle: '#26315f', lineWidth: 14, lineCap: 'round', lineJoin: 'round' });
+  if (ink) pen.stroke(new Path2D('M500 500h300l-190 480M1000 740h300M1150 590v300M1500 500h300l-190 480'));
+  return canvas.toDataURL('image/png').split(',')[1]!;
+}, written), 'base64');
+
+async function load(page: Page, button: string, buffer: Buffer): Promise<void> {
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: button }).click();
+  await (await chooser).setFiles({ name: 'foto.png', mimeType: 'image/png', buffer });
+}
+
+test('una foto pasa a la hoja, se lee y se puede completar a mano', async ({ page }) => {
+  await load(page, 'Cargar foto', await paper(page));
+  await expect(formula(page)).toHaveText('7+7');
+  await expect(page.locator('.ink-status')).toHaveText('');
+  await expect(page.getByRole('button', { name: 'Cargar foto' })).toBeHidden();
+  await page.reload();
+  await expect(formula(page)).toHaveText('7+7', { timeout: 20_000 });
+  await page.getByRole('button', { name: 'Borrar todo' }).click();
+  await expect(page.getByRole('button', { name: 'Cargar foto' })).toBeVisible();
+});
+
+test('la cámara se ofrece donde se toca la pantalla', async ({ page }, { project }) => {
+  const camera = page.getByRole('button', { name: 'Sacar foto' });
+  if (project.name !== 'movil') return expect(camera).toBeHidden();
+  await load(page, 'Sacar foto', await paper(page));
+  await expect(page.locator('.ink input[type=file]')).toHaveAttribute('capture');
+  await expect(formula(page)).toHaveText('7+7');
+});
+
+test('una foto sin nada escrito o un archivo que no es una imagen lo dicen', async ({ page }) => {
+  await load(page, 'Cargar foto', await paper(page, false));
+  await expect(page.locator('.ink-status')).toHaveText('No se ve nada escrito en la foto');
+  await load(page, 'Cargar foto', Buffer.from('hola'));
+  await expect(page.locator('.ink-status')).toHaveText('No se pudo abrir la imagen');
+});
+
 test('una raya entre dos números puestos en vertical es una fracción', async ({ page }) => {
   await write(page, seven(60, 20), [[40, 85], [115, 86]], seven(60, 105));
   await expect(formula(page).locator('.math-fraction')).toHaveText('77');

@@ -10,8 +10,10 @@ import { frameOf, type Stroke } from './ink';
 import modelUrl from './model/symbols.bin?url';
 import { readModel } from './network';
 import { bindPen } from './pen';
+import { placed, strokesOf } from './photo';
 import { createReader } from './reader';
 import { blank, fromImage, fromStrokes, type Reading } from './reading';
+import { grayOf } from './snapshot';
 import { choicesFor, isDoubtful } from './view-model';
 import type { Token } from './vision';
 import { createWatcher } from './watcher';
@@ -30,6 +32,7 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
   const store = createStore<State, Parameters<typeof reduce>[1]>({ ...initialState, ...restore<State>(storage, codecs) }, reduce);
   const host = root.querySelector<HTMLElement>('.ink-canvas')!;
   const formula = root.querySelector<HTMLElement>('.ink-formula')!;
+  const picker = root.querySelector<HTMLInputElement>('input[type=file]')!;
   const update = bindView(root);
   let disposed = false;
   let scene: Scene | undefined;
@@ -41,7 +44,7 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
   /** Símbolo que se está corrigiendo. */
   let chosen: number | undefined;
   /** Clave del aviso, para que cambie con el idioma. */
-  let status: '' | 'loading' | 'load.failed' | 'copied' | 'copy.failed' = 'loading';
+  let status: '' | 'loading' | 'load.failed' | 'copied' | 'copy.failed' | 'photo.reading' | 'photo.empty' | 'photo.failed' = 'loading';
   /** Si lo guardado se escribió en una pantalla mayor, se ve más pequeño en vez de cortado. */
   let scale = 1;
 
@@ -78,6 +81,7 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
   function display(next: Reading): void {
     chosen = undefined;
     reading = next;
+    if (status === 'photo.reading') status = '';
     show();
     paint();
   }
@@ -85,12 +89,18 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
   async function readPage(): Promise<void> {
     const { page } = store.state;
     if (!page.strokes.length) return display(blank);
+    // Sin el orden de escritura, el lector de trazos no sirve: se espera al otro.
+    if (page.photo && !watcher.ready) {
+      display(blank);
+      status = watcher.failed ? 'load.failed' : 'photo.reading';
+      return paint();
+    }
     if (!watcher.ready) return display(read ? fromStrokes(read(page)) : blank);
     if (looked?.strokes !== page.strokes) {
       const fresh = (): boolean => !disposed && store.state.page.strokes === page.strokes;
       const look = async (strokes: readonly Stroke[]): Promise<readonly Token[] | null> => (fresh() ? watcher.read(strokes) : null);
       const first = await look(page.strokes);
-      const tokens = first && read ? await lookCloser(first, page.strokes, read({ ...page, fixes: [] }).row, look) : first;
+      const tokens = first && read && !page.photo ? await lookCloser(first, page.strokes, read({ ...page, fixes: [] }).row, look) : first;
       if (disposed || !tokens) return; // ya se está leyendo algo más nuevo
       looked = { strokes: page.strokes, tokens };
     }
@@ -107,7 +117,7 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
   const watcher = createWatcher(() => void readPage());
 
   const unsubscribe = store.subscribe(() => {
-    if (status === 'copied' || status === 'copy.failed') status = '';
+    if (status !== 'loading' && status !== 'load.failed') status = '';
     chosen = undefined;
     paint();
     scene?.redraw();
@@ -139,7 +149,26 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
     if (!disposed) paint();
   }
 
+  /** Pasa a la hoja lo escrito en la imagen. */
+  async function load(file: File): Promise<void> {
+    status = 'photo.reading';
+    paint();
+    try {
+      const strokes = strokesOf(await grayOf(file));
+      if (disposed) return;
+      if (strokes.length) store.dispatch({ type: 'photo', strokes: placed(strokes, host.clientWidth, host.clientHeight) });
+      status = strokes.length ? 'photo.reading' : 'photo.empty';
+    } catch {
+      status = 'photo.failed';
+    }
+    if (!disposed) paint();
+  }
+
   const stopActions = bindActions(root, {
+    photo(from) {
+      picker.toggleAttribute('capture', from === 'camera');
+      picker.click();
+    },
     undo: () => store.dispatch({ type: 'undo' }),
     clear: () => store.dispatch({ type: 'clear' }),
     copy: () => void copy(),
@@ -161,6 +190,11 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
 
   // Los símbolos son pequeños: si se toca al lado de uno, vale el más cercano.
   const stop = new AbortController();
+  picker.addEventListener('change', () => {
+    const [file] = picker.files ?? [];
+    picker.value = ''; // para poder elegir la misma otra vez
+    if (file) void load(file);
+  }, { signal: stop.signal });
   formula.addEventListener('click', (event) => {
     if ((event.target as Element).closest('button')) return;
     const distance = (button: Element): number => {

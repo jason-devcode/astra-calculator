@@ -7,20 +7,22 @@ import type { Answer, Question } from './vision.worker';
 export interface Watcher {
   /** Falso mientras carga, o si no se pudo cargar. */
   readonly ready: boolean;
+  readonly failed: boolean;
   /** Lo que se lee, o null si entretanto se pidió otra cosa o falló. */
   read(strokes: readonly Stroke[]): Promise<readonly Token[] | null>;
   dispose: Dispose;
 }
 
-/** Habla con el modelo de imagen, que vive en su worker. `onReady` avisa cuando ya se puede usar. */
-export function createWatcher(onReady: () => void): Watcher {
+/** Habla con el modelo de imagen, que vive en su worker. `onSettled` avisa cuando ya se puede usar, o cuando se sabe que no. */
+export function createWatcher(onSettled: () => void): Watcher {
   const worker = new Worker(new URL('./vision.worker.ts', import.meta.url), { type: 'module' });
   const waiting = new Map<number, (tokens: readonly Token[] | null) => void>();
-  let ready = false, count = 0;
+  let ready = false, failed = false, count = 0;
   worker.onmessage = ({ data }: MessageEvent<Answer>) => {
     if ('ready' in data) {
       ready = data.ready;
-      if (ready) onReady();
+      failed = !ready;
+      onSettled();
       return;
     }
     waiting.get(data.id)?.(data.tokens);
@@ -28,6 +30,7 @@ export function createWatcher(onReady: () => void): Watcher {
   };
   return {
     get ready() { return ready; },
+    get failed() { return failed; },
     read(strokes) {
       const question: Question = { id: ++count, picture: pictureOf(strokes) };
       worker.postMessage(question, [question.picture.pixels.buffer]);

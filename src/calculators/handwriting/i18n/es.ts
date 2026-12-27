@@ -1,6 +1,11 @@
 export default {
   canvas: 'Hoja para escribir a mano',
   hint: 'Escribe una fórmula aquí',
+  camera: 'Sacar foto',
+  photo: 'Cargar foto',
+  'photo.reading': 'Leyendo la foto…',
+  'photo.empty': 'No se ve nada escrito en la foto',
+  'photo.failed': 'No se pudo abrir la imagen',
   formula: 'Fórmula leída: toca un símbolo para corregirlo',
   choices: 'Otras lecturas de este símbolo',
   dismiss: 'Dejarlo como está',

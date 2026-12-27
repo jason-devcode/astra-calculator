@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import { InferenceSession, Tensor, env } from 'onnxruntime-web/wasm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { lookCloser } from '../closer';
+import { frameOf } from '../ink';
 import vocabulary from '../model/vocabulary.json';
+import { strokesOf } from '../photo';
 import { HEIGHT, pictureOf } from '../picture';
 import { createReader } from '../reader';
 import { fromImage } from '../reading';
@@ -10,6 +12,7 @@ import { choicesFor } from '../view-model';
 import { look, type Parts, type Token } from '../vision';
 import { textOf } from '../symbols';
 import { model } from './model';
+import { shot, type Mark } from './paper';
 import cases from './real.json';
 
 let parts: Parts;
@@ -50,6 +53,15 @@ describe('letra real', () => {
     const { row } = createReader(model)({ strokes, fixes: [] });
     const tokens = await lookCloser(await read(strokes), strokes, row, read);
     expect(fromImage(tokens!, undefined).latex).toBe(latex);
+  }, 20_000);
+
+  it('fotografiada en papel cuadriculado y con sombra se lee igual que en la hoja', async () => {
+    const { strokes } = cases[0]!;
+    const { left, top, right } = frameOf(strokes), scale = 700 / (right - left);
+    const at = (value: number, i: number): number => (i % 2 ? (value - top) * scale + 150 : (value - left) * scale + 250);
+    const marks = strokes.flatMap((stroke) => Array.from({ length: stroke.length / 2 - 1 }, (_, i) => stroke.slice(i * 2, i * 2 + 4).map(at) as unknown as Mark));
+    const photo = shot({ marks, width: 1200, height: 900, grid: 60, light: (x, y) => 1 - 0.4 * x - (y > 0.6 ? 0.2 : 0) });
+    expect((await read(strokesOf(photo))).map(({ label }) => label)).toEqual((await read(strokes)).map(({ label }) => label));
   }, 20_000);
 
   it('si ya hay algo más nuevo que leer, lo deja', async () => {

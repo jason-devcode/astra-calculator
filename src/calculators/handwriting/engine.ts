@@ -1,5 +1,5 @@
 /** Lo escrito y lo corregido. No sabe de pantallas ni de redes. */
-import { scratched, simplify, type Stroke } from './ink';
+import { frameOf, heightOf, scratched, simplify, widthOf, type Stroke } from './ink';
 import type { Said } from './said';
 
 /** «Estos trazos son este símbolo», dicho por el usuario. */
@@ -9,6 +9,8 @@ export interface Page {
   readonly fixes: readonly Fix[];
   /** Correcciones sobre la fórmula leída entera. */
   readonly said?: Said;
+  /** Salió de una foto: sus trazos no van en el orden en que se escribieron. */
+  readonly photo?: true;
 }
 export interface State {
   readonly page: Page;
@@ -17,6 +19,7 @@ export interface State {
 }
 export type Action =
   | { readonly type: 'draw'; readonly stroke: Stroke }
+  | { readonly type: 'photo'; readonly strokes: readonly Stroke[] }
   | { readonly type: 'fix'; readonly fix: Fix }
   | { readonly type: 'say'; readonly said: Said }
   | { readonly type: 'undo' | 'clear' };
@@ -50,6 +53,12 @@ export function reduce(state: State, action: Action): State {
       if (gone) return turn(without(page, gone));
       if (page.strokes.length >= STROKES) return state;
       return turn({ ...page, strokes: [...page.strokes, simplify(action.stroke, SMOOTH)] });
+    }
+    case 'photo': {
+      // Si hay demasiados, lo que sobra es lo más pequeño.
+      const sizes = action.strokes.map((stroke) => { const frame = frameOf([stroke]); return widthOf(frame) + heightOf(frame); });
+      const least = [...sizes].sort((a, b) => b - a)[STROKES] ?? -1;
+      return turn({ strokes: action.strokes.filter((_, i) => sizes[i]! > least).map((stroke) => simplify(stroke, SMOOTH)), fixes: [], photo: true });
     }
     case 'fix': {
       const others = page.fixes.filter((fix) => !fix.strokes.some((i) => action.fix.strokes.includes(i)));
