@@ -96,6 +96,7 @@ export default {
   pen: 'Lápiz',
   'pen.why': 'Lápiz: púlsalo otra vez para ver sus opciones',
   size: 'Grosor',
+  fold: 'Fórmula y sus botones',
   zoom: 'Ampliación',
   'zoom.in': 'Acercar',
   'zoom.out': 'Alejar',

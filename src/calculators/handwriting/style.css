@@ -64,6 +64,7 @@
 .ink-toggles [aria-pressed='true'] { color: var(--primary); }
 .ink-toggles [aria-pressed='true']::before { content: '✓'; margin-right: 6px; }
 .ink-corner { position: absolute; right: 8px; bottom: 8px; display: flex; align-items: center; border-radius: var(--corner); background: var(--container); color: var(--on-surface); }
+.ink-left { right: auto; left: 8px; }
 .ink-corner[hidden], .ink-corner [hidden] { display: none; }
 .ink-corner .icon-button { width: 40px; height: 40px; }
 .ink-percent { min-width: 56px; height: 40px; color: var(--on-variant); font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -106,6 +107,7 @@
 .ink-latex { display: block; width: 100%; margin-top: 4px; padding: 8px 12px; border-radius: var(--corner); background: var(--digit); font: 16px/24px ui-monospace, monospace; resize: none; user-select: text; }
 .ink-paper[hidden], .ink-shapes[hidden], .ink-menu[hidden] { display: none; }
 .ink-keys { display: grid; flex-shrink: 0; grid-template-columns: 1fr 1fr 1fr 2fr; gap: 4px; height: 64px; padding: 0 8px 8px; }
+.ink-keys[hidden] { display: none; }
 .ink-copy { font-size: 16px; font-weight: 500; }
 
 @media (max-height: 520px) {

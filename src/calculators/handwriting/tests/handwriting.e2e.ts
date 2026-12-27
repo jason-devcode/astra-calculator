@@ -128,6 +128,22 @@ test('solo hay un panel desplegado, y se recoge al elegir o al volver al papel',
   await expect(formula(page)).toHaveText('7');
 });
 
+test('lo de abajo se recoge para dejar sitio al papel, y se recuerda', async ({ page }) => {
+  await write(page, seven(60, 90));
+  await expect(formula(page)).toHaveText('7');
+  const height = async () => (await page.locator('.ink-canvas').boundingBox())!.height, before = await height();
+  const fold = page.getByRole('button', { name: 'Fórmula y sus botones' });
+  await fold.click();
+  await expect(formula(page)).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Copiar LaTeX' })).toBeHidden();
+  expect(await height()).toBeGreaterThan(before + 100);
+  await write(page, ...plus(115, 94)); // se sigue escribiendo y leyendo
+  await page.reload();
+  await expect(fold).toHaveAttribute('aria-pressed', 'false');
+  await fold.click();
+  await expect(formula(page)).toHaveText('7+');
+});
+
 test('dos fórmulas separadas se leen cada una por su lado', async ({ page }) => {
   await write(page, seven(30, 40), ...plus(85, 44), seven(150, 40));
   await expect(formula(page)).toHaveText('7+7');

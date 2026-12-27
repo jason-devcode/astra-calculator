@@ -69,6 +69,8 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   let paper = readPaper(storage.get('paper'));
   /** El panel desplegado bajo las herramientas: solo uno a la vez. */
   let panel: (typeof PANELS)[number] | '' = '', zooming = false;
+  /** Si la fórmula y sus botones, abajo, están recogidos. */
+  let folded = storage.get('folded') === true;
   /** Si se ven las fórmulas en limpio en vez de la letra. */
   let cleaned = storage.get('clean') === true;
   /** Cómo se ve lo que tapa el dedo. */
@@ -98,7 +100,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     const { page, past, next, book } = store.state;
     const filled = page.strokes.length > 0, any = filled || Boolean(page.figures?.length);
     update({
-      ...lens.view, empty: !any && !live && !writing && !lens.open, filled: any && !lens.open, readable: Boolean(reading.latex) && (filled || lens.open), canUndo: past.length > 0 && !lens.open, canRedo: next.length > 0 && !lens.open, tool: tool === 'pen' ? size : tool, hasPicked: picked.size + pickedFigures.size > 0 && !lens.open, hasInk: picked.size > 0, isPen: tool === 'pen', panel, zooming, isMenu: panel === 'menu' || panel === 'paper' || panel === 'layers', isShaping: panel === 'shapes' || tool === 'text' || SHAPES.some((name) => name === tool), neat, cleaned, printed: isPrinted(store.state.page, picked.size ? pickedOnes() : current()), ...layerRows(book), kind: paper.kind, gap: paper.gap, ruled: paper.kind !== 'blank', magnet: paper.magnet, look: paper.notebook ? 'notebook' : 'plain', aid, zoom: `${Math.round(eye().zoom * 100)} %`, paper: !lens.open, choosing: chosen !== undefined, typing: typing && filled && !lens.open, editable: current().length > 0 && !lens.open, latex: typed() ?? reading.latex,
+      ...lens.view, empty: !any && !live && !writing && !lens.open, filled: any && !lens.open, readable: Boolean(reading.latex) && (filled || lens.open), canUndo: past.length > 0 && !lens.open, canRedo: next.length > 0 && !lens.open, tool: tool === 'pen' ? size : tool, hasPicked: picked.size + pickedFigures.size > 0 && !lens.open, hasInk: picked.size > 0, isPen: tool === 'pen', panel, zooming, unfolded: !folded || lens.open, isMenu: panel === 'menu' || panel === 'paper' || panel === 'layers', isShaping: panel === 'shapes' || tool === 'text' || SHAPES.some((name) => name === tool), neat, cleaned, printed: isPrinted(store.state.page, picked.size ? pickedOnes() : current()), ...layerRows(book), kind: paper.kind, gap: paper.gap, ruled: paper.kind !== 'blank', magnet: paper.magnet, look: paper.notebook ? 'notebook' : 'plain', aid, zoom: `${Math.round(eye().zoom * 100)} %`, paper: !lens.open, choosing: chosen !== undefined, typing: typing && filled && !lens.open, editable: current().length > 0 && !lens.open, latex: typed() ?? reading.latex,
       choices: chosen === undefined ? none : choicesFor(reading.options(chosen)), status: status && i18n.t(status), reader: watcher.ready ? 'image' : 'strokes',
     });
   }
@@ -659,6 +661,14 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     pen() {
       if (tool === 'pen') return open(panel === 'pen' ? '' : 'pen');
       take(size);
+    },
+    fold() {
+      folded = !folded;
+      storage.set('folded', folded);
+      typing = false;
+      chosen = undefined;
+      show();
+      paint();
     },
     zooming() { zooming = !zooming; paint(); },
     layer: () => switchTo(() => store.dispatch({ type: 'layer', name: '' })),
