@@ -240,7 +240,7 @@ test('la sesión se exporta entera y se importa en otro sitio tal como estaba', 
   await expect(other.locator('.ink-status')).toHaveText(/^Sesión abierta/);
   await expect(other.locator('.ink-page')).toHaveAttribute('data-look', 'notebook');
   await expect(formula(other)).toBeHidden();
-  await expect(other.locator('.ink-chips button')).toHaveCount(1);
+  await expect(other.locator('.ink-tag')).toHaveCount(1);
   const after = await other.evaluate(kept);
   for (const name of ['page', 'book', 'paper', 'folded', 'view']) expect([name, after[`astra.handwriting.${name}`]]).toEqual([name, before[`astra.handwriting.${name}`]]);
   await other.getByRole('button', { name: 'Deshacer' }).click(); // vuelve lo que había
@@ -474,6 +474,49 @@ test('con el teclado abierto se ve lo que se escribe, abajo y en el papel', asyn
   await page.keyboard.type('se ve');
   await page.keyboard.press('Escape');
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('astra.handwriting.page')!).figures[0].text)).toBe('se ve');
+});
+
+for (const [name, tool, clean] of [['por su asa', 'pen', false], ['manteniéndola pulsada, con el lápiz', 'pen', false], ['manteniéndola pulsada, con la mano y ya en LaTeX', 'tool:hand', true]] as const) {
+  test(`una expresión se mueve ${name}, y se deshace`, async ({ page }) => {
+    await write(page, seven(60, 60), ...plus(115, 64));
+    await write(page, seven(60, 300));
+    await expect(page.locator('.ink-tag')).toHaveCount(2);
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('astra.handwriting.page')!) as { strokes: number[][]; words?: { printed?: true }[] });
+    const chip = page.getByRole('button', { name: 'Vista previa del LaTeX' }).first();
+    if (clean) {
+      await chip.click();
+      await page.getByRole('group', { name: 'LaTeX de esta expresión' }).getByRole('button', { name: 'Pasar a LaTeX' }).click();
+      await page.keyboard.press('Escape');
+    }
+    if (tool !== 'pen') await page.locator(`[data-calculator=handwriting] [data-do="${tool}"]`).click();
+    const { strokes } = await saved(), box = (await page.locator('.ink-canvas').boundingBox())!, client = await page.context().newCDPSession(page);
+    const finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) => client.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: box.x + x, y: box.y + y, id: 0 }] });
+    let [x, y] = [80, 80];
+    if (name === 'por su asa') {
+      const grip = (await page.getByRole('button', { name: 'Arrastra para mover' }).first().boundingBox())!;
+      [x, y] = [grip.x - box.x + grip.width / 2, grip.y - box.y + grip.height / 2];
+    }
+    await finger('touchStart', x, y);
+    if (name !== 'por su asa') await page.waitForTimeout(600);
+    const tag = page.locator('.ink-tag').first(), from = (await tag.boundingBox())!;
+    for (let i = 1; i <= 10; i++) await finger('touchMove', x + i * 6, y + i * 10);
+    await expect.poll(async () => { const to = (await tag.boundingBox())!; return [Math.round(to.x - from.x), Math.round(to.y - from.y)]; }).toEqual([60, 100]); // sigue al dedo
+    await finger('touchEnd');
+    await expect.poll(async () => (await saved()).strokes.map((stroke, i) => [0, 1].map((k) => Math.round(stroke[k]! - strokes[i]![k]!)))).toEqual([[60, 100], [60, 100], [60, 100], [0, 0]]);
+    await expect(page.locator('.ink-tag')).toHaveCount(2);
+    await chip.click();
+    await expect(page.locator('.ink-peek code')).toHaveText('7+');
+    expect((await saved()).words?.some(({ printed }) => printed) ?? false).toBe(clean); // en LaTeX sigue en LaTeX
+    await page.getByRole('button', { name: 'Deshacer' }).click();
+    await expect.poll(async () => (await saved()).strokes).toEqual(strokes);
+  });
+}
+
+test('escribir encima de una expresión sin pararse no la levanta', async ({ page }) => {
+  await write(page, seven(60, 60), ...plus(115, 64));
+  await expect(formula(page)).toHaveText('7+');
+  await write(page, [[70, 90], [110, 90], [150, 92]]);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('astra.handwriting.page')!).strokes.length)).toBe(4);
 });
 
 test('en papel rayado lo escrito se apoya en la línea al parar', async ({ page }) => {
@@ -1026,13 +1069,13 @@ test('escribir y borrar muchas veces no acumula nodos', async ({ page }) => {
   const count = () => page.locator('[data-calculator=handwriting] *').count();
   await write(page, seven(30, 40));
   await expect(formula(page)).toHaveText('7');
-  await expect(page.locator('.ink-chips button')).toHaveCount(1);
+  await expect(page.locator('.ink-tag')).toHaveCount(1);
   const before = await count();
   for (let i = 0; i < 10; i++) {
     await more(page, 'Borrar todo');
     await write(page, seven(30, 40));
   }
   await expect(formula(page)).toHaveText('7');
-  await expect(page.locator('.ink-chips button')).toHaveCount(1);
+  await expect(page.locator('.ink-tag')).toHaveCount(1);
   expect(await count()).toBe(before);
 });

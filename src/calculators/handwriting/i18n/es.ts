@@ -105,6 +105,7 @@ export default {
   'session.export': 'Exportar la sesión entera',
   'session.import': 'Importar un archivo',
   opened: 'Sesión abierta. Deshacer devuelve lo de antes',
+  move: 'Arrastra para mover esta expresión',
   zoom: 'Ampliación',
   'zoom.in': 'Acercar',
   'zoom.out': 'Alejar',
