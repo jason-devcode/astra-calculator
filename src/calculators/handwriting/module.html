@@ -15,6 +15,7 @@
     <tr><td><code>engine.ts</code>, <code>codecs.ts</code></td><td>Trazos y correcciones, deshacer y guardado.</td></tr>
     <tr><td><code>ink.ts</code></td><td>Geometría de los trazos: caja, simplificar, cortes y tachones.</td></tr>
     <tr><td><code>picture.ts</code>, <code>vision.ts</code></td><td>Lector de imagen: lo que ve y cómo escribe el LaTeX. Corre en <code>vision.worker.ts</code>, y <code>watcher.ts</code> habla con él.</td></tr>
+    <tr><td><code>closer.ts</code></td><td>Vuelve a leer ampliado un numerador o denominador que se veía diminuto.</td></tr>
     <tr><td><code>tex.ts</code></td><td>Del LaTeX que escribe a la fórmula dibujada y al texto que se copia.</td></tr>
     <tr><td><code>said.ts</code></td><td>Correcciones que se conservan al volver a leer.</td></tr>
     <tr><td><code>segment.ts</code></td><td>Lector de trazos: qué trazos forman cada símbolo.</td></tr>
@@ -31,6 +32,7 @@
   <h2>Comportamiento</h2>
   <ul>
     <li>Lee el modelo de imagen, en segundo plano. Si se escribe algo más mientras piensa, deja lo viejo y empieza con lo nuevo; la fórmula anterior sigue a la vista.</li>
+    <li>La hoja entera se lee reducida a 128 píxeles de alto. Si una parte de una fracción se vería tres veces mayor ella sola y tiene algo dudoso, se lee también ampliada; el lector de trazos dice cuáles son sus trazos.</li>
     <li>Mientras carga, o si no puede, lee el de trazos: suyas son las reglas de agrupar y colocar que siguen.</li>
     <li>Los trazos se agrupan en orden de escritura, de uno a cuatro, eligiendo el reparto que la red ve más probable en conjunto. Un trazo que cruza otro anterior va con él.</li>
     <li>La red tiene una respuesta para «esto no es un símbolo»: así no junta dos que están cerca.</li>

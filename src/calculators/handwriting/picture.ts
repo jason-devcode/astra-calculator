@@ -12,10 +12,16 @@ const REACH = 1.5;
 
 export interface Picture { readonly width: number; /** De 0 a 1, tinta clara sobre fondo oscuro. */ readonly pixels: Float32Array }
 
+/** Cuánto se encoge o se amplía lo escrito para que quepa. */
+export function scaleOf(strokes: readonly Stroke[]): number {
+  const frame = frameOf(strokes);
+  return Math.min((WIDEST - 2 * MARGIN) / Math.max(widthOf(frame), 1e-3), (HEIGHT - 2 * MARGIN) / Math.max(heightOf(frame), 1e-3));
+}
+
 /** Lo escrito, ajustado al cuadro sin deformarlo y centrado. */
 export function pictureOf(strokes: readonly Stroke[]): Picture {
   const frame = frameOf(strokes);
-  const scale = Math.min((WIDEST - 2 * MARGIN) / Math.max(widthOf(frame), 1e-3), (HEIGHT - 2 * MARGIN) / Math.max(heightOf(frame), 1e-3));
+  const scale = scaleOf(strokes);
   const width = Math.min(Math.max(Math.ceil((widthOf(frame) * scale + 2 * MARGIN) / STEP), 1) * STEP, WIDEST);
   const left = (width - widthOf(frame) * scale) / 2 - frame.left * scale, top = (HEIGHT - heightOf(frame) * scale) / 2 - frame.top * scale;
   const pixels = new Float32Array(width * HEIGHT);

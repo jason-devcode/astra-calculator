@@ -107,6 +107,7 @@ test('lo escrito sigue ahí al volver a abrir', async ({ page }) => {
 test('si el modelo grande no carga, lee el pequeño', async ({ page }) => {
   await page.route('**/*.onnx*', (route) => route.abort());
   await page.reload();
+  await expect(page.locator('[data-calculator=handwriting][data-mounted] canvas')).toBeVisible();
   await expect(page.locator('.ink-status')).toBeEmpty();
   await write(page, seven(30, 40), ...plus(85, 44), seven(150, 40));
   await expect(formula(page)).toHaveText('7+7');

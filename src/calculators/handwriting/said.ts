@@ -14,7 +14,7 @@ export const say = (said: Said, at: number, label: string): Said =>
   ({ ...said, tokens: said.tokens.map((token, i) => (i === at ? label : token)), sure: [...new Set([...said.sure, at])].sort((a, b) => a - b) });
 
 /** Para cada parte de `before`, su sitio en `after`, o −1 si ya no está. Es el emparejamiento con menos cambios. */
-function match(before: readonly string[], after: readonly string[]): number[] {
+export function match(before: readonly string[], after: readonly string[]): number[] {
   // cost[i][j]: cambios para pasar de before[i…] a after[j…]. Cambiar una parte cuesta algo menos que quitarla y poner otra.
   const cost = Array.from({ length: before.length + 1 }, () => new Array<number>(after.length + 1).fill(0));
   const swap = (i: number, j: number): number => (before[i] === after[j] ? 0 : 1.5);

@@ -1,12 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { InferenceSession, Tensor, env } from 'onnxruntime-web/wasm';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { lookCloser } from '../closer';
 import vocabulary from '../model/vocabulary.json';
 import { HEIGHT, pictureOf } from '../picture';
+import { createReader } from '../reader';
 import { fromImage } from '../reading';
 import { choicesFor } from '../view-model';
 import { look, type Parts, type Token } from '../vision';
 import { textOf } from '../symbols';
+import { model } from './model';
 import cases from './real.json';
 
 let parts: Parts;
@@ -41,6 +44,12 @@ describe('letra real', () => {
     tokens.forEach(({ label }, i) => {
       if (label !== expected[i]) expect(choicesFor(reading.options(i)).map(({ text }) => text)).toContain(textOf(expected[i]!));
     });
+  }, 20_000);
+
+  it.each(cases.slice(1))('$latex: mirando de cerca el numerador, sale entera', async ({ latex, strokes }) => {
+    const { row } = createReader(model)({ strokes, fixes: [] });
+    const tokens = await lookCloser(await read(strokes), strokes, row, read);
+    expect(fromImage(tokens!, undefined).latex).toBe(latex);
   }, 20_000);
 
   it('si ya hay algo más nuevo que leer, lo deja', async () => {

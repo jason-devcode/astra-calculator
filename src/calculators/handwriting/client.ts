@@ -3,6 +3,7 @@ import { persist, restore } from '@/core/persist';
 import { createStore } from '@/core/store';
 import { bindActions, bindView } from '@/ui/hyper';
 import { draw } from '@/ui/math';
+import { lookCloser } from './closer';
 import { pageCodec } from './codecs';
 import { initialState, reduce, type State } from './engine';
 import { frameOf, type Stroke } from './ink';
@@ -84,7 +85,10 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
     if (!page.strokes.length) return display(blank);
     if (!watcher.ready) return display(read ? fromStrokes(read(page)) : blank);
     if (looked?.strokes !== page.strokes) {
-      const tokens = await watcher.read(page.strokes);
+      const fresh = (): boolean => !disposed && store.state.page.strokes === page.strokes;
+      const look = async (strokes: readonly Stroke[]): Promise<readonly Token[] | null> => (fresh() ? watcher.read(strokes) : null);
+      const first = await look(page.strokes);
+      const tokens = first && read ? await lookCloser(first, page.strokes, read({ ...page, fixes: [] }).row, look) : first;
       if (disposed || !tokens) return; // ya se está leyendo algo más nuevo
       looked = { strokes: page.strokes, tokens };
     }
