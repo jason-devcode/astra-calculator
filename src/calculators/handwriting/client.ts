@@ -944,7 +944,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     if (replace && !filming) kept = { strokes: new Set(page.strokes), replace };
   }
   const lens = createLens(root, storage, {
-    strokesOf: (gray) => watcher.strokes(gray),
+    nameOf: (kind) => i18n.t(`filter.${kind}`),
     write(strokes, picture, one) {
       origin = { strokes: new Set(bring(fromPhoto(strokes, one))), picture };
       status = 'photo.reading';

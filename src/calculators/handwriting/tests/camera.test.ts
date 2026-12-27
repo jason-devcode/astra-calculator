@@ -3,24 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { createEye } from '../eye';
 import { middleBox, moved, resized, type Box } from '../focus';
 import { initialSettings, settingsCodec, type Settings } from '../settings';
-import { cssOf, plainTone, toned } from '../tone';
-
-describe('ajustes de imagen', () => {
-  it('sin tocar nada, no cambia nada', () => {
-    expect(cssOf(plainTone)).toBe('');
-    expect([0, 90, 255].map((light) => toned(plainTone, light))).toEqual([0, 90, 255]);
-  });
-  // Los valores salen de la definición de los filtros de CSS: brillo multiplica y contraste separa del gris medio.
-  it.each([[1.5, 1, 100, 150], [2, 1, 200, 255], [1, 2, 100, 72.5], [1, 0, 10, 127.5], [0.5, 2, 200, 72.5]])('brillo %d y contraste %d dejan %d en %d', (bright, contrast, light, result) => {
-    expect(toned({ bright, contrast }, light)).toBeCloseTo(result, 6);
-  });
-});
+import { toneOf } from '../tone';
 
 describe('lo que se recuerda', () => {
-  const mine: Settings = { mode: 'photo', boxed: false, box: { x: 0.1, y: 0.2, width: 0.9, height: 0.5 }, tone: { bright: 1.5, contrast: 2 }, exposure: -1.5 };
+  const mine: Settings = { mode: 'photo', boxed: false, box: { x: 0.1, y: 0.2, width: 0.9, height: 0.5 }, tone: toneOf({ bright: 1.5, contrast: 2 }), auto: false, exposure: -1.5 };
   it('vuelve igual', () => expect(settingsCodec.decode(JSON.parse(JSON.stringify(settingsCodec.encode(mine))))).toEqual(mine));
   it('lo dañado vuelve a su valor sin perder lo demás', () => {
     expect(settingsCodec.decode({ ...mine, box: { x: 0.9, y: 0, width: 0.9, height: 1 }, tone: { bright: 'x', contrast: 1 } })).toEqual({ ...mine, box: initialSettings.box, tone: initialSettings.tone });
+    // Quien había puesto su brillo no se lo encuentra cambiado por el ajuste automático.
+    expect([settingsCodec.decode({ tone: { bright: 1.5, contrast: 1 } })?.auto, settingsCodec.decode({ tone: { bright: 1, contrast: 1 } })?.auto]).toEqual([false, true]);
     expect(settingsCodec.decode('x')).toBeUndefined();
   });
 });

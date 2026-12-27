@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest';
 import { run } from '../network';
 import { rasterize } from '../raster';
+import { filtered } from '../filters';
 import { strokesOf } from '../photo';
+import { toneOf } from '../tone';
 import { createReader } from '../reader';
 import { outlineOf } from '../sketch';
 import { tidy } from '../tidy';
@@ -43,6 +45,14 @@ it('limpiar una foto grande no se hace esperar', () => {
   const start = performance.now();
   expect(strokesOf(photo)).toHaveLength(30);
   expect(performance.now() - start).toBeLessThan(700 * slow);
+});
+
+it('quitar la cuadrícula de una foto grande tampoco', () => {
+  const { width, height, light } = shot({ marks: Array.from({ length: 30 }, (_, i) => [100 + i * 45, 300, 130 + i * 45, 700, 4]), width: 1600, height: 1200, grid: 50 }), data = new Uint8ClampedArray(light.length * 4);
+  light.forEach((value, at) => data.fill(value, at * 4, at * 4 + 3));
+  const start = performance.now();
+  expect(filtered({ width, height, data }, toneOf({ grid: 1 }), 1).light).toHaveLength(light.length);
+  expect(performance.now() - start).toBeLessThan(2500 * slow);
 });
 
 it('el modelo pesa menos de 700 KB', () => expect(file.length).toBeLessThan(700 * 1024));

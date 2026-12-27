@@ -1,0 +1,36 @@
+import type { Dispose } from '@/core/contracts';
+import type { Order, Plate, Print } from './darkroom.worker';
+import type { Tone } from './tone';
+
+export interface Darkroom {
+  /** Lo escrito en la imagen con esos filtros o, sin ellos, con los que se elijan solos. Null si se cerró entretanto. */
+  strokes(plate: Plate, tone: Tone | undefined): Promise<Print | null>;
+  /** Cómo queda la imagen. */
+  light(plate: Plate, tone: Tone | undefined): Promise<Print | null>;
+  dispose: Dispose;
+}
+
+/** Habla con el worker de los filtros. Se abre la primera vez que hace falta: sin fotos no gasta nada. */
+export function createDarkroom(): Darkroom {
+  const waiting = new Map<number, (print: Print | null) => void>();
+  let worker: Worker | undefined, count = 0;
+  const send = (want: Order['want'], plate: Plate, tone: Tone | undefined): Promise<Print | null> => {
+    if (!worker) {
+      worker = new Worker(new URL('./darkroom.worker.ts', import.meta.url), { type: 'module' });
+      worker.onmessage = ({ data }: MessageEvent<Print>) => { waiting.get(data.id)?.(data); waiting.delete(data.id); };
+    }
+    const id = ++count;
+    worker.postMessage({ id, want, tone, ...plate } satisfies Order, [plate.image.data.buffer]);
+    return new Promise((resolve) => { waiting.set(id, resolve); });
+  };
+  return {
+    strokes: (plate, tone) => send('strokes', plate, tone),
+    light: (plate, tone) => send('light', plate, tone),
+    dispose() {
+      worker?.terminate();
+      worker = undefined;
+      for (const resolve of waiting.values()) resolve(null);
+      waiting.clear();
+    },
+  };
+}

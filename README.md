@@ -128,7 +128,8 @@ The page has no edges: zoom from 10% to 3000% and write as many formulas as you 
 It also reads paper:
 
 - **Photo.** Load one and circle the formula you want.
-- **Camera.** Read live or take a picture, with an optional focus box and brightness, contrast and, where the camera allows it, exposure. Your settings are remembered.
+- **Images.** Paste a screenshot with Ctrl + V, drop a file on the page, load a photo, or point the camera at paper with an optional focus box. Freeze the camera to adjust a still image.
+- **Filters in layers.** Remove squared paper, remove the paper color, edges, sharpness, blur, brightness, contrast and gamma. Reorder them, hide them, or let the app choose. What you see is what gets read.
 - **Correct it.** Pick another reading for a symbol, or press the keyboard button and type the LaTeX yourself.
 - **Keep it.** Save the formula to your sheets with the piece of image it came from, and export every sheet as a `.zip` with the text, the data and the images.
 

@@ -12,7 +12,9 @@
     <tr><td><code>snapshot.ts</code>, <code>photo.ts</code></td><td>Abre una foto, o una parte, y la convierte en trazos.</td></tr>
     <tr><td><code>lens.ts</code>, <code>camera.ts</code></td><td>Foto y cámara: qué se enseña, qué se lee y cuándo se apaga.</td></tr>
     <tr><td><code>eye.ts</code>, <code>focus.ts</code></td><td>Cuándo leer en vivo, y el recuadro de enfoque.</td></tr>
-    <tr><td><code>tone.ts</code>, <code>settings.ts</code></td><td>Brillo y contraste, y lo que se recuerda de la cámara.</td></tr>
+    <tr><td><code>tone.ts</code>, <code>settings.ts</code></td><td>La lista de filtros, con su orden y sus valores, y lo que se recuerda.</td></tr>
+    <tr><td><code>filters.ts</code>, <code>auto.ts</code></td><td>Lo que hace cada filtro con los píxeles, y elegirlos solos.</td></tr>
+    <tr><td><code>darkroom.ts</code></td><td>Aplica los filtros y busca los trazos en su propio worker, aparte del lector.</td></tr>
     <tr><td><code>likely.ts</code></td><td>En una foto, lo más corriente cuando el lector duda.</td></tr>
     <tr><td><code>chooser.ts</code></td><td>Rodear en la foto la fórmula que se quiere.</td></tr>
   </table>
@@ -27,10 +29,30 @@
     <li>«Cámara» y «Cargar foto» salen con la hoja vacía; después, con el botón de la cámara. La cámara se apaga al volver a la hoja, al ir a otra calculadora o al esconder la app.</li>
     <li>En vivo se lee cuando la imagen está quieta y ha cambiado; si no para de moverse, cada dos segundos. Una mano que tapa la fórmula no la borra. Nada pasa a la hoja hasta pulsarlo: allí se corrige.</li>
     <li>Con el recuadro solo se lee su interior. Se arrastra, y se agranda por la esquina; con el teclado, flechas y Mayúsculas.</li>
-    <li>Los ajustes se ven en pantalla con CSS y se aplican con la misma cuenta a lo que se lee. La exposición es de la propia cámara, y solo sale si la deja cambiar. No hay tono de color: se lee en gris, y no cambiaría nada.</li>
+    <li>«Congelar» deja la imagen quieta sin cerrar la cámara: se mueve el recuadro, se cambian filtros y se vuelve a leer sobre ella. «Seguir» la suelta. Si la cámara sabe, se le pide que siga ajustando sola enfoque, luz y blancos.</li>
     <li>Modo, recuadro y ajustes se guardan entre sesiones.</li>
     <li>«Guardar en las notas» lleva el LaTeX a las hojas de la app, donde se le añade texto. En vivo no cierra la cámara. Van también los trazos, para abrirla y corregirla después; si ocupan más de 50.000 caracteres, no van. Si salió de una imagen, va su recorte, salvo que se haya escrito algo más encima. Guardar otra vez lo mismo, ya corregido, cambia su nota en vez de añadir otra.</li>
   </ul>
+</section>
+<section id="handwriting-filters" data-kind="rules">
+  <h2>Filtros</h2>
+  <ul>
+    <li>Son una pila, como las capas: se aplican de arriba abajo, se cambian de orden con las flechas y se ocultan con el ojo sin perder su valor. El orden cambia el resultado.</li>
+    <li>Lo que se ve es lo que se lee: los dos salen de <code>filtered</code>. Solo brillo y contraste los pinta el navegador, con la misma cuenta, para ir a la vez que la cámara. Con los demás, en vivo se enseña ya filtrado el recuadro, unas seis veces por segundo en un portátil.</li>
+    <li>Quitar papel, quitar cuadrícula y bordes miden cuánto se aparta cada punto del color que más se repite en su zona, en el canal en que más: valen igual para papel de color y pizarra, y dejan tinta oscura sobre blanco.</li>
+    <li>La cuadrícula son rayas largas, rectas y más pálidas que el boli. Se prueban inclinaciones, y algo de más por la perspectiva. Cada dirección necesita al menos tres: si no, los palos de las letras parecían rayas. Donde el boli sigue al otro lado de la raya, no se corta. Si no hay cuadrícula, la imagen no se toca.</li>
+    <li>No hay tono de color: se lee en gris, y no cambiaría nada.</li>
+    <li>«Automático», puesto de inicio, quita la cuadrícula si es marcada y estira la luz; nada más. Mueve los mismos controles, y al tocar uno se apaga. Quien ya tenía sus ajustes los conserva.</li>
+  </ul>
+  <table>
+    <thead><tr><th>240 fotos simuladas, enteras</th><th>Sin filtros</th><th>Automático</th></tr></thead>
+    <tbody>
+      <tr><td>Cuadrícula marcada</td><td>16,7 %</td><td>54,2 %</td></tr>
+      <tr><td>Lisas, rayadas, cuadrícula tenue y pizarra</td><td>73,4 %</td><td>73,4 %</td></tr>
+      <tr><td>Símbolos mal, en total</td><td>17,5 %</td><td>7,0 %</td></tr>
+    </tbody>
+  </table>
+  <p>Probado y descartado para el automático: nitidez, desenfoque y quitar el papel. En fotos borrosas o con grano no leían mejor de forma clara, y aplanar una pizarra borrosa la leía peor. En las 28 capturas y en las siete líneas de cuaderno reales no cambia nada. Una foto entera tarda medio segundo en un portátil; falta medirlo en un móvil.</p>
 </section>
 <section id="handwriting-captures" data-kind="rules">
   <h2>Capturas y letra de imprenta</h2>
