@@ -12,7 +12,7 @@
   "app": {
     "windows": [{ "title": "Astra Calculator", "width": 400, "height": 720, "minWidth": 320, "minHeight": 360 }],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost"
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost"
     }
   },
   "bundle": {

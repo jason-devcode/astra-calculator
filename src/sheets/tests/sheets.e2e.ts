@@ -27,7 +27,7 @@ test('una cuenta de cualquier calculadora se guarda con su nota y sigue ahí al 
   await page.goto('/');
   await ready(page);
   const ids = await page.locator('#nav a').evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).hash.slice(1)));
-  let saved = 0;
+  let saved = 0, last = '';
   for (const id of ids) {
     await page.goto(`/#${id}`);
     await expect(page.locator(`[data-calculator="${id}"]`)).toHaveAttribute('data-mounted');
@@ -38,12 +38,14 @@ test('una cuenta de cualquier calculadora se guarda con su nota y sigue ahí al 
     await expect(notes(page).first()).toBeFocused();
     await page.keyboard.type(`baldosas, ${id}`);
     saved++;
+    last = id;
     await expect(page.locator('.sheets-entry')).toHaveCount(saved);
     const entry = page.locator('.sheets-entry').first();
     await expect(entry.locator('.sheets-calculation')).toHaveText('6 × 7 =42');
     await expect(entry.locator('footer')).toContainText(title!);
     await sheets(page).getByRole('button', { name: 'Cerrar' }).click();
   }
+  await page.goto(`/#${last}`); // la última del menú puede no hacer cuentas
   await page.reload();
   await ready(page);
   await openSheets(page);
@@ -140,4 +142,35 @@ test('cabe en el móvil más estrecho, en claro y en oscuro', async ({ page }) =
   expect(await sheets(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   const buttons = await sheets(page).locator('button:visible').evaluateAll((all) => all.map((el) => Math.min(el.clientWidth, el.clientHeight)));
   expect(Math.min(...buttons)).toBeGreaterThanOrEqual(44); // se aciertan con el dedo
+});
+
+test('en la app de Android el archivo llega entero, a trozos', async ({ page }) => {
+  // Hace de `Files.kt`: cada trozo se lee por separado, como allí.
+  await page.addInitScript(() => {
+    const parts: string[] = [], calls: string[] = [];
+    Object.assign(window, { parts, calls, AstraFiles: { begin: () => { parts.length = 0; }, append: (base64: string) => parts.push(atob(base64)), save: (...names: string[]) => calls.push(...names) } });
+  });
+  await page.goto('/');
+  await ready(page);
+  await openSheets(page);
+  await sheets(page).getByRole('button', { name: 'Escribir una nota' }).click();
+  await notes(page).first().fill('ñandú '.repeat(800));
+  // Con muchas notas pasa de un trozo.
+  await page.evaluate(() => {
+    const key = 'astra.shell.sheets', state = JSON.parse(localStorage.getItem(key)!), [sheet] = state.sheets;
+    sheet.entries = Array.from({ length: 60 }, (_, i) => ({ ...sheet.entries[0], id: i + 2 }));
+    localStorage.setItem(key, JSON.stringify(state));
+  });
+  await page.reload();
+  await ready(page);
+  await openSheets(page);
+  await sheets(page).getByRole('button', { name: 'Ver todas las hojas' }).click();
+  await sheets(page).getByRole('button', { name: 'Exportar todo en un .zip' }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).calls)).toEqual([expect.stringMatching(/^astra-.*\.zip$/), 'application/zip']);
+  const { count, start, declared, size } = await page.evaluate(() => {
+    const parts = (window as any).parts as string[], all = parts.join(''), end = all.length - 22, number = (at: number) => [0, 1, 2, 3].reduce((sum, i) => sum + all.charCodeAt(at + i) * 256 ** i, 0);
+    return { count: parts.length, start: all.slice(0, 2), declared: number(end + 12) + number(end + 16) + 22, size: all.length };
+  });
+  expect(count).toBeGreaterThan(1);
+  expect([start, declared]).toEqual(['PK', size]); // lo que el propio .zip dice que mide
 });

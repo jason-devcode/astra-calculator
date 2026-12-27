@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Astra Calculator · Escritura a mano</title>
+  <link rel="stylesheet" href="docs.css">
+</head>
+<body>
+<nav><a href="index.html">Inicio</a> · <a href="architecture.html">Arquitectura</a> · <a href="testing.html">Tests</a> · <a href="dependencies.html">Dependencias</a> · <a href="handwriting.html">Escritura a mano</a> · <a href="tasks.html">Tareas</a></nav>
+<main>
+<h1>Escritura a mano</h1>
+<p>Escribir fórmulas en un lienzo, o fotografiarlas, y obtener su LaTeX. El lienzo está en el módulo Escritura (detalle en su <code>module.html</code>), y también las fotos. Aparte: <a href="handwriting-models.html">datos y modelos</a>, <a href="handwriting-sources.html">fuentes</a> y <a href="tasks.html#task-handwriting">tareas</a>.</p>
+<section id="handwriting-design" data-kind="rules">
+  <h2>Cómo debe usarse</h2>
+  <p>Se escribe como en papel; el sistema solo interviene cuando ahorra trabajo.</p>
+  <ul>
+    <li>La letra del usuario no se cambia ni se mueve mientras escribe. La fórmula limpia sale debajo y se actualiza sola.</li>
+    <li>Sin modos ni menús. Cuatro botones: deshacer, borrar, guardar en las notas y copiar LaTeX. Tachar también borra. Los de foto y cámara salen solo con la hoja vacía.</li>
+    <li>Los huecos (límites, fracción, celdas) aparecen solo al dibujar una estructura que los tiene, y desaparecen si no se usan.</li>
+    <li>Nunca pregunta: elige lo más probable y subraya lo dudoso. Tocar un símbolo de la fórmula limpia ofrece tres opciones.</li>
+    <li>Las filas y columnas de una matriz se deducen de lo escrito.</li>
+    <li>Las correcciones enseñan la letra del usuario, sin salir del dispositivo.</li>
+    <li>La cámara lee en vivo lo que hay en su recuadro; pasarlo a la hoja lo decide el usuario.</li>
+    <li>Una foto acaba en la misma fórmula limpia y se corrige igual.</li>
+  </ul>
+  <p>Prueba de sencillez: quien no lo ha visto nunca escribe una fracción y una integral sin instrucciones.</p>
+</section>
+<section id="handwriting-approach" data-kind="guide">
+  <h2>Dos lectores</h2>
+  <table>
+    <thead><tr><th>Lector</th><th>Qué hace</th></tr></thead>
+    <tbody>
+      <tr><td>De imagen</td><td>Mira la fórmula entera y escribe su LaTeX. Es el que se usa. En cada símbolo dice qué más podría ser: eso se ofrece al tocarlo.</td></tr>
+      <tr><td>De trazos</td><td>Agrupa trazos, reconoce cada símbolo y los coloca con reglas. Pesa 391 KB y responde mientras el otro carga, o si no puede cargar.</td></tr>
+    </tbody>
+  </table>
+  <p>En las mismas 621 fórmulas de validación, el de imagen acierta enteras el 68 % y el de trazos el 26 % (<a href="handwriting-models.html">modelos</a>).</p>
+  <p>El de imagen corre en WebAssembly, y por eso la política de seguridad de la app instalada lleva <code>wasm-unsafe-eval</code>. No permite ejecutar JavaScript escrito como texto ni cargar código de fuera; un test impide abrirla más.</p>
+  <p>Una fracción junto a un sumatorio deja letras de 15 píxeles, y ahí el de imagen confunde <code>n</code> con <code>x</code>. Esas partes se leen también ampliadas. En 900 fórmulas con fracción queda igual (gana 1 y pierde 1, casi nunca hace falta), pero arregla las dos de letra real que lo motivaron. Hacerlo en todas las fracciones empeora: del 61 % al 57 %.</p>
+  <p>Probado y descartado, porque arreglaba casi tantas fórmulas como estropeaba: que voten los dos en cada símbolo (gana 5 y pierde 2 de 420) y dar ventaja a una letra que ya sale en la fórmula (gana 5 y pierde 5 de 830).</p>
+</section>
+<section id="handwriting-photos" data-kind="guide">
+  <h2>Fotos</h2>
+  <p>La foto se convierte en trazos finos, como los que el modelo aprendió, y sigue el mismo camino que lo escrito. Darle la foto encogida acierta mucho menos: 14 % frente a 60 % en la primera prueba, de 300 fotos.</p>
+  <p>Medido con fotos <strong>simuladas</strong> de fórmulas de validación escritas de verdad, con sombra, giro, perspectiva y grano: 70 % enteras en 240, frente al 72,5 % de las mismas escritas en la hoja. Limpiar una de 1600 × 1200 tarda unos 0,1 s en un portátil. </p>
+  <p>Con dos fotos <strong>reales</strong> de cuaderno cuadriculado, siete líneas: de 314 símbolos falla el 31 % (sin contar mayúsculas); las dos bien enfocadas salen enteras salvo un ∞. Falla sobre todo donde la foto está desenfocada, y confunde la <code>x</code> con χ y «sen» con «sec». Son pocas para dar un porcentaje fiable.</p>
+  <p>Leer por tramos las líneas largas es lo que más ayuda: enteras, la mitad de sus símbolos salían mal.</p>
+  <p>Probado y descartado: volver a leer ampliadas las fracciones, como en la hoja. Sin orden de escritura no cambió ninguna de 210, y encontrar las partes tardaba un segundo.</p>
+</section>
+</main>
+</body>
+</html>

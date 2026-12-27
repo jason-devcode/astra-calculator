@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="docs.css">
 </head>
 <body>
-<nav><a href="index.html">Inicio</a> · <a href="architecture.html">Arquitectura</a> · <a href="testing.html">Tests</a> · <a href="dependencies.html">Dependencias</a> · <a href="tasks.html">Tareas</a></nav>
+<nav><a href="index.html">Inicio</a> · <a href="architecture.html">Arquitectura</a> · <a href="testing.html">Tests</a> · <a href="dependencies.html">Dependencias</a> · <a href="handwriting.html">Escritura a mano</a> · <a href="tasks.html">Tareas</a></nav>
 <main>
 <h1>Tareas</h1>
 <p>Estados: <code>todo</code>, <code>doing</code>, <code>done</code>. Al terminar una tarea, cambia su <code>data-status</code> en el mismo commit.</p>
@@ -38,11 +38,25 @@
 </section>
 <section id="task-sheets" data-kind="task" data-status="done">
   <h2>Hojas de cálculos con notas</h2>
-  <p>Detalle en <a href="architecture.html#sheets">Hojas</a>.</p>
+  <p>Detalle en <a href="sheets.html#sheets">Hojas</a>.</p>
 </section>
 <section id="task-graphing" data-kind="task" data-status="done">
   <h2>Calculadora gráfica</h2>
   <p>Como la gráfica de GeoGebra en lo esencial. Detalle, y lo que no hace, en el <code>module.html</code> del módulo.</p>
+</section>
+<section id="task-handwriting" data-kind="task" data-status="doing">
+  <h2>Escritura a mano a LaTeX</h2>
+  <p>Diseño, datos y estado en <a href="handwriting.html">Escritura a mano</a>.</p>
+  <ol>
+    <li>Hecho: entrenar y medir el <a href="handwriting-models.html#handwriting-model">modelo de imagen</a> y el <a href="handwriting-models.html#handwriting-symbols">reconocedor de símbolos</a>.</li>
+    <li>Hecho: lienzo mínimo, con fórmula limpia, corrección con un toque y copiar LaTeX.</li>
+    <li>Hecho: el modelo de imagen lee el lienzo, también matrices y acentos.</li>
+    <li>Hecho: la app instalada admite WebAssembly, y el modelo de imagen arranca en ella. Probado en Linux.</li>
+    <li>Medirlo en un móvil. Aprender de las correcciones.</li>
+    <li>Hecho: sacar o cargar una foto y rodear la fórmula. Faltan más fotos reales.</li>
+    <li>Hecho: cámara en vivo, con recuadro y ajustes. Falta probarla en un móvil y en la app instalada.</li>
+    <li>Hecho: notas con la fórmula y su imagen, y exportarlas en un <code>.zip</code> (<a href="sheets.html#sheets-export">hojas</a>). Falta probarlo en la app de Android.</li>
+  </ol>
 </section>
 <section id="task-android" data-kind="task" data-status="done">
   <h2>APK de Android</h2>

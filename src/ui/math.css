@@ -1,0 +1,103 @@
+/* Fórmulas de math.ts. Con HTML corriente: MathML depende de que el sistema tenga una fuente matemática. */
+.math { white-space: nowrap; font: 21px/1.2 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', 'Noto Serif', serif; }
+.math-row { display: inline-flex; align-items: center; }
+.math-row > span { white-space: pre; }
+.math-operator { margin: 0 0.22em; }
+.math-variable { font-style: italic; }
+.math-fraction { display: inline-flex; flex-direction: column; align-items: center; margin: 0 2px; font-size: 0.85em; }
+.math-fraction > span { padding: 0 4px; }
+.math-fraction > span + span { align-self: stretch; border-top: 1.5px solid; text-align: center; }
+.math-power { display: inline-flex; align-items: flex-start; }
+.math-power > span + span { font-size: 0.7em; translate: 0 -0.25em; }
+.math-root, .math-cube-root { display: inline-flex; align-items: stretch; }
+.math-root::before, .math-cube-root::before { content: ''; width: 0.6em; margin-right: -1px; background: currentColor; clip-path: polygon(0 58%, 22% 48%, 48% 84%, 88% 0, 100% 0, 100% 4%, 54% 100%, 44% 100%, 18% 57%, 4% 63%); }
+.math-root > span, .math-cube-root > span { padding: 1px 2px 0; border-top: 1.5px solid; }
+.math-cube-root::after { content: '3'; order: -1; align-self: flex-start; margin-right: -0.45em; font-size: 0.55em; }
+.math-upright { font-style: normal; padding-left: 0.12em; }
+.math-hole { width: 0.7em; height: 0.9em; margin: 0 1px; border: 1px dashed var(--on-variant); }
+/*
+ * Fórmula grande, compuesta como en LaTeX: las letras se apoyan en la línea base, y el eje —la altura del signo =— cruza
+ * por el centro de fracciones y sumatorios. `vertical-align: middle` es ese eje. Los signos grandes se dibujan aquí
+ * porque su tamaño cambia mucho de una fuente a otra.
+ */
+.math-display .math-row { display: inline-block; }
+.math-display .math-row > span > * { vertical-align: baseline; }
+.math-display .math-operator { margin: 0 0.25em; }
+.math-display .math-upright { padding: 0; }
+
+.math-display .math-power, .math-display .math-index, .math-display .math-scripts { display: inline-block; }
+.math-display .math-power > span + span { display: inline-block; font-size: 0.7em; translate: none; vertical-align: 0.6em; }
+.math-index > span + span { display: inline-block; font-size: 0.7em; vertical-align: -0.35em; }
+.math-pair { display: inline-flex; flex-direction: column; font-size: 0.7em; vertical-align: 0.6em; line-height: 1.15; }
+
+.math-display .math-row > span > .math-fraction { vertical-align: middle; }
+.math-display .math-fraction { display: inline-grid; grid-template-rows: 1fr 1fr; justify-items: center; margin: 0 0.1em; font-size: 1em; vertical-align: middle; }
+/* Las dos mitades miden lo mismo: así la raya queda en el centro aunque una parte sea más alta. */
+.math-display .math-fraction > span { align-self: end; padding: 0 0.12em 0.06em; }
+.math-display .math-fraction > span + span { align-self: start; justify-self: stretch; padding: 0.06em 0.12em 0; border-top-width: max(1.25px, 0.05em); }
+.math-display :is(.math-fraction, .math-limits, .math-pair, .math-power > span + span, .math-index > span + span) .math-fraction { font-size: 0.75em; }
+
+.math-big { display: inline-block; overflow: hidden; margin: 0 0.08em; background: currentColor; vertical-align: middle; text-indent: 9em; white-space: nowrap; mask: var(--sign) center / 100% 100% no-repeat; -webkit-mask: var(--sign) center / 100% 100% no-repeat; }
+.math-big[data-sign='∑'] { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M4 2H92L95 27H90C87 14 80 9 64 9H25L58 47 20 89H66C82 89 89 83 93 70H98L92 98H3V94L44 51 4 7Z'/%3E%3C/svg%3E"); width: 1.35em; height: 1.4em; }
+.math-big[data-sign='∏'] { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M3 2H97V6C89 7 87 9 87 16V84C87 91 89 93 97 94V98H61V94C69 93 71 91 71 84V8H29V84C29 91 31 93 39 94V98H3V94C11 93 13 91 13 84V16C13 9 11 7 3 6Z'/%3E%3C/svg%3E"); width: 1.25em; height: 1.4em; }
+.math-big[data-sign='∫'] { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 88 220' preserveAspectRatio='none'%3E%3Cpath d='M6 206C10 214 22 214 28 202 36 184 40 120 48 60 53 24 62 6 74 5 80 5 84 9 82 14' fill='none' stroke='%23000' stroke-width='6.5' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='203' r='5.5'/%3E%3Ccircle cx='80' cy='15' r='5.5'/%3E%3C/svg%3E"); width: 0.85em; height: 2.2em; }
+.math-big[data-sign='∬'] { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 134 220' preserveAspectRatio='none'%3E%3Cg transform='translate(0 0)'%3E%3Cpath d='M6 206C10 214 22 214 28 202 36 184 40 120 48 60 53 24 62 6 74 5 80 5 84 9 82 14' fill='none' stroke='%23000' stroke-width='6.5' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='203' r='5.5'/%3E%3Ccircle cx='80' cy='15' r='5.5'/%3E%3C/g%3E%3Cg transform='translate(46 0)'%3E%3Cpath d='M6 206C10 214 22 214 28 202 36 184 40 120 48 60 53 24 62 6 74 5 80 5 84 9 82 14' fill='none' stroke='%23000' stroke-width='6.5' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='203' r='5.5'/%3E%3Ccircle cx='80' cy='15' r='5.5'/%3E%3C/g%3E%3C/svg%3E"); width: 1.29em; height: 2.2em; }
+.math-big[data-sign='∭'] { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 220' preserveAspectRatio='none'%3E%3Cg transform='translate(0 0)'%3E%3Cpath d='M6 206C10 214 22 214 28 202 36 184 40 120 48 60 53 24 62 6 74 5 80 5 84 9 82 14' fill='none' stroke='%23000' stroke-width='6.5' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='203' r='5.5'/%3E%3Ccircle cx='80' cy='15' r='5.5'/%3E%3C/g%3E%3Cg transform='translate(46 0)'%3E%3Cpath d='M6 206C10 214 22 214 28 202 36 184 40 120 48 60 53 24 62 6 74 5 80 5 84 9 82 14' fill='none' stroke='%23000' stroke-width='6.5' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='203' r='5.5'/%3E%3Ccircle cx='80' cy='15' r='5.5'/%3E%3C/g%3E%3Cg transform='translate(92 0)'%3E%3Cpath d='M6 206C10 214 22 214 28 202 36 184 40 120 48 60 53 24 62 6 74 5 80 5 84 9 82 14' fill='none' stroke='%23000' stroke-width='6.5' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='203' r='5.5'/%3E%3Ccircle cx='80' cy='15' r='5.5'/%3E%3C/g%3E%3C/svg%3E"); width: 1.74em; height: 2.2em; }
+.math-big[data-sign='∮'] { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 88 220' preserveAspectRatio='none'%3E%3Cpath d='M6 206C10 214 22 214 28 202 36 184 40 120 48 60 53 24 62 6 74 5 80 5 84 9 82 14' fill='none' stroke='%23000' stroke-width='6.5' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='203' r='5.5'/%3E%3Ccircle cx='80' cy='15' r='5.5'/%3E%3Cellipse cx='44' cy='110' rx='31' ry='31' fill='none' stroke='%23000' stroke-width='5'/%3E%3C/svg%3E"); width: 0.85em; height: 2.2em; }
+.math-big[data-sign='⋃'] { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 116' preserveAspectRatio='none'%3E%3Cpath d='M10 6V70C10 98 28 110 50 110S90 98 90 70V6' fill='none' stroke='%23000' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); width: 1.2em; height: 1.4em; }
+.math-big[data-sign='⋂'] { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 116' preserveAspectRatio='none'%3E%3Cpath d='M10 110V46C10 18 28 6 50 6S90 18 90 46V110' fill='none' stroke='%23000' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); width: 1.2em; height: 1.4em; }
+.math-big[data-sign='⋀'] { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 116' preserveAspectRatio='none'%3E%3Cpath d='M8 110 50 8 92 110' fill='none' stroke='%23000' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); width: 1.2em; height: 1.4em; }
+.math-big[data-sign='⋁'] { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 116' preserveAspectRatio='none'%3E%3Cpath d='M8 6 50 108 92 6' fill='none' stroke='%23000' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); width: 1.2em; height: 1.4em; }
+.math-big[data-sign='⨁'] { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 116' preserveAspectRatio='none'%3E%3Cellipse cx='50' cy='58' rx='45' ry='45' fill='none' stroke='%23000' stroke-width='7'/%3E%3Cpath d='M50 13V103M5 58H95' fill='none' stroke='%23000' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); width: 1.2em; height: 1.4em; }
+.math-big[data-sign='⨂'] { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 116' preserveAspectRatio='none'%3E%3Cellipse cx='50' cy='58' rx='45' ry='45' fill='none' stroke='%23000' stroke-width='7'/%3E%3Cpath d='M18 26 82 90M82 26 18 90' fill='none' stroke='%23000' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); width: 1.2em; height: 1.4em; }
+.math-display .math-row > span > :is(.math-big, .math-limits) { vertical-align: middle; }
+.math-limits { display: inline-grid; grid-template-rows: 1fr auto 1fr; justify-items: center; row-gap: 0.14em; margin: 0 0.17em 0 0.05em; vertical-align: middle; }
+.math-limits > span { order: 2; line-height: 0; }
+.math-limits > span + span { font-size: 0.7em; line-height: 1; }
+.math-limits > span:nth-child(2) { order: 1; align-self: end; }
+.math-limits > span:nth-child(3) { order: 3; align-self: start; }
+/* Los límites de una integral van a su lado, en sus dos extremos. */
+:is(.math-scripts, .math-power, .math-index):has(> span > .math-big) { margin-right: 0.17em; }
+.math-scripts:has(> span > .math-big) > .math-pair { justify-content: space-between; height: 3.3em; vertical-align: middle; }
+.math-display .math-power:has(> span > .math-big) > span + span { vertical-align: 1.35em; }
+.math-display .math-index:has(> span > .math-big) > span + span { vertical-align: -1.1em; }
+/* El signo está inclinado: su pie queda a la izquierda del gancho, y el límite de abajo lo sigue. */
+.math-scripts:has(> span > .math-big) > .math-pair > span + span, .math-display .math-index:has(> span > .math-big) > span + span { margin-left: -0.57em; }
+
+.math-display .math-root { position: relative; display: inline-block; padding: 0.12em 0 0 0.72em; }
+.math-display .math-root::before { position: absolute; inset: 0 auto 0 0; width: 0.74em; margin: 0; }
+.math-display .math-root > span { display: inline-block; padding: 0.02em 0.1em 0 0.05em; border-top: 0; }
+.math-display .math-root::after { content: ''; position: absolute; top: 0; right: 0; left: 0.7em; border-top: max(1.25px, 0.05em) solid; }
+.math-over { display: inline-block; border-top: max(1.25px, 0.05em) solid; line-height: 1.05; }
+.math-under { display: inline-block; border-bottom: max(1.25px, 0.05em) solid; line-height: 1.1; }
+.math-accent { position: relative; display: inline-block; }
+.math-accent > span + span { position: absolute; inset: -0.32em 0 auto; line-height: 1; text-align: center; }
+.math-table { display: inline-table; margin: 0 0.1em; }
+.math-display .math-row > span > .math-table { vertical-align: middle; }
+.math-table > span { display: table-row; }
+.math-cells { display: contents; }
+.math-cells > span { display: table-cell; padding: 0.08em 0.45em; text-align: center; vertical-align: baseline; }
+.math-cells > span:first-child { padding-left: 0; }
+.math-cells > span:last-child { padding-right: 0; }
+.math-accent[data-sign='→'] > span + span { inset: -0.75em -0.2em auto; font-size: 0.8em; }
+.math-display .math-greek { font-style: italic; }
+/* En pequeño, los signos van casi pegados. */
+.math-display :is(.math-pair, .math-power > span + span, .math-index > span + span, .math-limits > span + span, .math-named > span + span) .math-operator { margin: 0 0.08em; }
+/* El índice de una raíz, metido en su hueco. */
+.math-display .math-power:has(> span > .math-row:empty) { margin-right: -0.42em; }
+.math-display .math-power:has(> span > .math-row:empty) > span + span { font-size: 0.6em; vertical-align: 0.75em; }
+/* Nombres de función. Lo que un límite lleva debajo se centra bajo su nombre, que sigue apoyado en la línea. */
+.math-name { display: inline-block; }
+.math-named { display: inline-grid; justify-items: center; }
+.math-named > span + span { margin-top: -0.28em; font-size: 0.7em; line-height: 1.1; }
+.math-display .math-apart { margin-left: 0.17em; }
+/* Un poco de aire tras exponentes y subíndices, como en LaTeX. */
+.math-display :is(.math-power, .math-index, .math-scripts) { margin-right: 0.05em; }
+.math-display .math-index > span + span { margin-left: 0.03em; }
+.math-display .math-comma { margin-right: 0.17em; }
+/* La comilla de derivada, algo mayor que un exponente: a ese tamaño apenas se ve. */
+.math-display .math-power > .math-prime { margin-left: 0.02em; font-size: 1.15em; line-height: 0; vertical-align: 0.05em; }
+/* Integrales seguidas: juntas, como una doble o una triple. Con límites propios, cada una por su lado. */
+.math-display .math-row > span:has(> .math-big[data-sign='∫']) + span:has(> [data-sign='∫'], > :is(.math-index, .math-scripts, .math-power) > span:first-child > [data-sign='∫']) { margin-left: -0.55em; }
+.math-struck { position: relative; display: inline-block; }
+.math-struck::after { content: ''; position: absolute; top: 50%; left: 50%; width: max(1.25px, 0.05em); height: 0.85em; background: currentColor; translate: -50% calc(-50% + 0.04em); rotate: 24deg; }

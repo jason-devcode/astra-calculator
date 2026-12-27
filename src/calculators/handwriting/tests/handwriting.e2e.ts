@@ -1,0 +1,546 @@
+import { readFileSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/#handwriting');
+  await expect(page.locator('.ink-canvas canvas')).toBeVisible();
+  await expect(page.locator('.ink')).toHaveAttribute('data-reader', 'image', { timeout: 20_000 }); // el modelo grande ya está cargado
+});
+
+/** Escribe con el ratón. Cada trazo, sus puntos desde la esquina de la hoja. */
+async function write(page: Page, ...strokes: [number, number][][]): Promise<void> {
+  const box = (await page.locator('.ink-canvas').boundingBox())!;
+  for (const stroke of strokes) {
+    const [first, ...rest] = stroke.map(([x, y]) => [box.x + x, box.y + y] as const);
+    await page.mouse.move(...first!);
+    await page.mouse.down();
+    for (const point of rest) await page.mouse.move(...point, { steps: 4 });
+    await page.mouse.up();
+  }
+}
+const seven = (x: number, y: number): [number, number][] => [[x, y], [x + 30, y], [x + 12, y + 48]];
+const plus = (x: number, y: number): [number, number][][] => [[[x, y + 20], [x + 40, y + 20]], [[x + 20, y], [x + 20, y + 40]]];
+const formula = (page: Page) => page.locator('.ink-formula');
+
+test('lo escrito se lee debajo y se copia como LaTeX', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await expect(page.getByText('Escribe una fórmula aquí')).toBeVisible();
+  await write(page, seven(30, 40), ...plus(85, 44), seven(150, 40));
+  await expect(formula(page)).toHaveText('7+7');
+  await expect(page.getByText('Escribe una fórmula aquí')).toBeHidden();
+  await page.getByRole('button', { name: 'Copiar LaTeX' }).click();
+  await expect(page.locator('.ink-status')).toHaveText('LaTeX copiado');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('7+7');
+});
+
+/** Un PNG de papel con sombra y un 7 + 7 a boli, o vacío. */
+const paper = async (page: Page, written = true): Promise<Buffer> => Buffer.from(await page.evaluate((ink) => {
+  const canvas = Object.assign(document.createElement('canvas'), { width: 2400, height: 1600 }), pen = canvas.getContext('2d')!;
+  const light = pen.createLinearGradient(0, 0, 2400, 1600);
+  light.addColorStop(0, '#f4f1e8');
+  light.addColorStop(1, '#8d8a84');
+  pen.fillStyle = light;
+  pen.fillRect(0, 0, 2400, 1600);
+  Object.assign(pen, { strokeStyle: '#26315f', lineWidth: 14, lineCap: 'round', lineJoin: 'round' });
+  if (ink) pen.stroke(new Path2D('M500 500h300l-190 480M1000 740h300M1150 590v300M1500 500h300l-190 480'));
+  return canvas.toDataURL('image/png').split(',')[1]!;
+}, written), 'base64');
+
+async function load(page: Page, button: string, buffer: Buffer): Promise<void> {
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: button }).click();
+  await (await chooser).setFiles({ name: 'foto.png', mimeType: 'image/png', buffer });
+}
+
+test('una foto pasa a la hoja, se lee y se puede completar a mano', async ({ page }) => {
+  await load(page, 'Cargar foto', await paper(page));
+  await page.getByRole('button', { name: 'Leer entera' }).click();
+  await expect(formula(page)).toHaveText('7+7');
+  await expect(page.locator('.ink-status')).toHaveText('');
+  await expect(page.getByRole('button', { name: 'Cargar foto' })).toBeHidden();
+  await page.reload();
+  await expect(formula(page)).toHaveText('7+7', { timeout: 20_000 });
+  await page.getByRole('button', { name: 'Borrar todo' }).click();
+  await expect(page.getByRole('button', { name: 'Cargar foto' })).toBeVisible();
+});
+
+test('de una foto con varias cosas se lee lo que se rodea, y luego otra', async ({ page }) => {
+  await load(page, 'Cargar foto', await paper(page));
+  const shot = page.locator('.ink-shot');
+  await expect(shot).toBeVisible();
+  const box = (await shot.boundingBox())!, scale = Math.min(box.width / 2400, box.height / 1600);
+  const at = (x: number, y: number): [number, number] => [box.x + (box.width - 2400 * scale) / 2 + x * scale, box.y + (box.height - 1600 * scale) / 2 + y * scale];
+  const circle = async (left: number, right: number): Promise<void> => {
+    await page.mouse.move(...at(left, 350));
+    await page.mouse.down();
+    for (const [x, y] of [[right, 350], [right, 1100], [left, 1100], [left, 360]] as const) await page.mouse.move(...at(x, y), { steps: 5 });
+    await page.mouse.up();
+  };
+  await circle(400, 900);
+  await expect(formula(page)).toHaveText('7');
+  await page.getByRole('button', { name: 'Borrar todo' }).click();
+  await page.getByRole('button', { name: 'Misma foto' }).click();
+  await circle(400, 1400);
+  await expect(formula(page)).toHaveText('7+');
+});
+
+/** Una cámara de mentira que enseña un papel con «7 + 7» arriba y «7» abajo. */
+async function fakeCamera(page: Page, works = true): Promise<void> {
+  await page.evaluate((ok) => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1280, height: 960 }), pen = canvas.getContext('2d')!;
+    const paint = (): void => {
+      pen.fillStyle = '#d8d4c8';
+      pen.fillRect(0, 0, 1280, 960);
+      Object.assign(pen, { strokeStyle: '#26315f', lineWidth: 9, lineCap: 'round', lineJoin: 'round' });
+      pen.stroke(new Path2D('M250 380h160l-100 230M520 490h150M595 415v150M790 380h160l-100 230M500 720h110l-70 160'));
+    };
+    setInterval(paint, 40);
+    paint();
+    const stream = canvas.captureStream(25);
+    Object.assign(window, { filming: () => stream.getTracks().some((track) => track.readyState === 'live') });
+    navigator.mediaDevices.getUserMedia = () => (ok ? Promise.resolve(stream) : Promise.reject(new Error('no')));
+  }, works);
+}
+const filming = (page: Page) => page.evaluate(() => (window as unknown as { filming(): boolean }).filming());
+
+test('la cámara lee en vivo lo que hay en el recuadro, y se pasa a la hoja', async ({ page }) => {
+  await fakeCamera(page);
+  await page.getByRole('button', { name: 'Cámara' }).click();
+  await expect(formula(page)).toHaveText('7+7', { timeout: 15_000 });
+  // Con el teclado se baja el recuadro hasta la otra línea.
+  const focus = page.getByRole('group', { name: 'Recuadro de enfoque' });
+  await focus.focus();
+  for (let i = 0; i < 17; i++) await page.keyboard.press('ArrowDown');
+  await expect(formula(page)).toHaveText('7', { timeout: 15_000 });
+  await page.getByRole('button', { name: 'Pasar a la hoja' }).click();
+  await expect(page.locator('.ink-film')).toBeHidden();
+  await expect(formula(page)).toHaveText('7');
+  expect(await filming(page)).toBe(false);
+});
+
+test('lo leído en vivo se guarda en las notas sin cerrar la cámara, y se vuelve a abrir', async ({ page }) => {
+  await fakeCamera(page);
+  await page.getByRole('button', { name: 'Cámara' }).click();
+  await expect(formula(page)).toHaveText('7+7', { timeout: 15_000 });
+  await page.getByRole('button', { name: 'Guardar en las notas' }).click();
+  await expect(page.locator('.ink-film')).toBeVisible();
+  await page.locator('.toast').getByRole('button', { name: 'Añadir nota' }).click();
+  await page.keyboard.type('de la pizarra');
+  const entry = page.locator('.sheets-entry');
+  await expect(entry).toHaveCount(1);
+  await expect(entry.locator('.sheets-calculation')).toHaveText('7+7');
+  await expect(entry.locator('.sheets-formula')).toHaveText('7+7');
+  // La imagen es el recorte del recuadro, no la foto entera.
+  await expect.poll(() => entry.locator('canvas').evaluate((canvas: HTMLCanvasElement) => [canvas.width, canvas.height])).toEqual([1152, 288]);
+  await entry.getByRole('button', { name: 'Abrir' }).click();
+  await expect(page.locator('.ink-film')).toBeHidden();
+  await expect(formula(page)).toHaveText('7+7');
+  await expect(page.getByRole('button', { name: 'Borrar todo' })).toBeEnabled();
+  await page.reload();
+  await page.locator('[data-open-sheets]').first().evaluate((button: HTMLElement) => button.click());
+  await expect(entry.getByRole('textbox')).toHaveValue('de la pizarra');
+});
+
+test('corregir una guardada cambia su nota, y todo se exporta con su imagen', async ({ page }) => {
+  await load(page, 'Cargar foto', await paper(page));
+  await page.getByRole('button', { name: 'Leer entera' }).click();
+  await expect(formula(page)).toHaveText('7+7');
+  await page.getByRole('button', { name: 'Guardar en las notas' }).click();
+  await formula(page).getByRole('button', { name: '7' }).first().click();
+  const other = page.getByRole('group', { name: 'Otras lecturas de este símbolo' }).locator('.key').nth(1), fixed = `${(await other.textContent())!}+7`;
+  await other.click();
+  await expect(formula(page)).toHaveText(fixed);
+  await page.getByRole('button', { name: 'Guardar en las notas' }).click();
+  await page.locator('.toast').getByRole('button', { name: 'Añadir nota' }).click();
+  await expect(page.locator('.sheets-entry')).toHaveCount(1);
+  await expect(page.locator('.sheets-formula')).toHaveText(fixed);
+  await expect(page.getByRole('button', { name: 'Revisada' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Ver todas las hojas' }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exportar todo en un .zip' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^astra-\d{4}-\d\d-\d\d\.zip$/);
+  const bytes = readFileSync(await file.path());
+  expect([bytes.subarray(0, 4).toString('hex'), bytes.includes('images/00002.jpg'), bytes.includes('"reviewed": true'), bytes.includes(Buffer.from('ffd8ff', 'hex'))]).toEqual(['504b0304', true, true, true]);
+});
+
+test('una mala lectura se arregla escribiendo el LaTeX, y su nota queda revisada', async ({ page }) => {
+  await write(page, seven(60, 40));
+  await expect(formula(page)).toHaveText('7');
+  await page.getByRole('button', { name: 'Guardar en las notas' }).click();
+  await page.getByRole('button', { name: 'Escribir el LaTeX' }).click();
+  const field = page.getByRole('textbox', { name: 'LaTeX de la fórmula' });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('7');
+  await field.fill('');
+  await page.keyboard.type('\\frac{7}{x\\sin y}');
+  await expect(formula(page).locator('.math-fraction')).toHaveText('7xsiny');
+  await expect(field).toHaveValue('\\frac{7}{x\\sin y}'); // lo tecleado no se toca
+  await page.getByRole('button', { name: 'Guardar en las notas' }).click();
+  await page.locator('.toast').getByRole('button', { name: 'Añadir nota' }).click();
+  await expect(page.locator('.sheets-entry')).toHaveCount(1);
+  await expect(page.locator('.sheets-calculation')).toHaveText('\\frac{7}{x\\sin y}');
+  await expect(page.getByRole('button', { name: 'Revisada' })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect(formula(page)).toHaveText('7');
+});
+
+test('en modo foto se saca y se lee, y la app recuerda modo y ajustes', async ({ page }) => {
+  await fakeCamera(page);
+  await page.getByRole('button', { name: 'Cámara' }).click();
+  await page.getByRole('button', { name: 'Foto', exact: true }).click();
+  await page.getByRole('button', { name: 'Ajustes de imagen' }).click();
+  await page.getByLabel('Contraste').fill('1.5');
+  await expect(page.locator('.ink-film video')).toHaveCSS('filter', 'brightness(1) contrast(1.5)');
+  await page.getByRole('button', { name: 'Sacar foto' }).click();
+  await expect(formula(page)).toHaveText('7+7', { timeout: 15_000 });
+  await page.getByRole('button', { name: 'Borrar todo' }).click();
+  await page.reload();
+  await fakeCamera(page);
+  await page.getByRole('button', { name: 'Cámara' }).click();
+  await expect(page.getByRole('button', { name: 'Sacar foto' })).toBeVisible();
+  await expect(page.locator('.ink-film video')).toHaveCSS('filter', 'brightness(1) contrast(1.5)');
+});
+
+test('al ir a otra calculadora la cámara se apaga, y sin permiso lo dice', async ({ page }) => {
+  await fakeCamera(page);
+  await page.getByRole('button', { name: 'Cámara' }).click();
+  await expect(page.locator('.ink-film video')).toBeVisible();
+  await page.evaluate(() => { location.hash = 'standard'; });
+  await expect.poll(() => filming(page)).toBe(false);
+  await page.evaluate(() => { location.hash = 'handwriting'; });
+  await fakeCamera(page, false);
+  await page.getByRole('button', { name: 'Cámara' }).click();
+  await expect(page.locator('.ink-status')).toHaveText('No se pudo abrir la cámara');
+  await expect(page.getByRole('button', { name: 'Cargar foto' })).toBeVisible();
+});
+
+test('una foto sin nada escrito o un archivo que no es una imagen lo dicen', async ({ page }) => {
+  await load(page, 'Cargar foto', await paper(page, false));
+  await page.getByRole('button', { name: 'Leer entera' }).click();
+  await expect(page.locator('.ink-status')).toHaveText('No se ve nada escrito en la foto');
+  await page.getByRole('button', { name: 'Volver a la hoja' }).click();
+  await load(page, 'Cargar foto', Buffer.from('hola'));
+  await expect(page.locator('.ink-status')).toHaveText('No se pudo abrir la imagen');
+});
+
+test('una raya entre dos números puestos en vertical es una fracción', async ({ page }) => {
+  await write(page, seven(60, 20), [[40, 85], [115, 86]], seven(60, 105));
+  await expect(formula(page).locator('.math-fraction')).toHaveText('77');
+});
+
+test('un símbolo se corrige tocándolo y eligiendo otro', async ({ page }) => {
+  await write(page, seven(60, 40));
+  await formula(page).getByRole('button', { name: '7' }).click();
+  const others = page.getByRole('group', { name: 'Otras lecturas de este símbolo' }).locator('.key');
+  await expect(others).toHaveCount(4);
+  const other = (await others.nth(1).textContent())!;
+  await others.nth(1).click();
+  await expect(formula(page)).toHaveText(other);
+  await expect(others).toHaveCount(0);
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect(formula(page)).toHaveText('7');
+});
+
+test('una corrección sigue puesta al escribir más', async ({ page }) => {
+  await write(page, seven(30, 40));
+  await formula(page).getByRole('button', { name: '7' }).click();
+  const others = page.getByRole('group', { name: 'Otras lecturas de este símbolo' }).locator('.key');
+  const other = (await others.nth(1).textContent())!;
+  await others.nth(1).click();
+  await expect(formula(page)).toHaveText(other);
+  await write(page, ...plus(85, 44), seven(150, 40));
+  await expect(formula(page)).toHaveText(`${other}+7`);
+});
+
+test('tocar al lado de un símbolo elige el más cercano', async ({ page }) => {
+  await write(page, seven(60, 40));
+  const box = (await formula(page).getByRole('button', { name: '7' }).boundingBox())!;
+  await page.mouse.click(box.x + box.width + 12, box.y + box.height / 2);
+  await expect(page.getByRole('group', { name: 'Otras lecturas de este símbolo' })).toBeVisible();
+});
+
+/** Dibuja ese LaTeX en la pantalla y mide, en tamaños de letra, dónde queda cada cosa. El eje es el centro del «=». */
+const measure = (page: Page, latex: string) => page.evaluate(async (text) => {
+  const { draw, settle } = await import(/* @vite-ignore */ '/src/ui/math.ts' as string);
+  const { boxOf } = await import(/* @vite-ignore */ '/src/calculators/handwriting/tex.ts' as string);
+  const root = document.querySelector<HTMLElement>('.ink-formula')!;
+  root.replaceChildren(draw(boxOf(text.split(' '))));
+  settle(root);
+  const size = parseFloat(getComputedStyle(root).fontSize);
+  const rect = (selector: string, n = 0) => {
+    const { top, bottom, left, right, height } = root.querySelectorAll(selector)[n]!.getBoundingClientRect();
+    return { top: top / size, bottom: bottom / size, left: left / size, right: right / size, height: height / size, middle: (top + bottom) / 2 / size };
+  };
+  const line = document.createElement('span'); // apoyado en la línea base, con el alto de media x: su borde de arriba es el eje
+  line.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:middle';
+  root.querySelector('.math-row')!.append(line);
+  const axis = line.getBoundingClientRect().top / size;
+  const has = (selector: string) => root.querySelector(selector) !== null;
+  return {
+    axis,
+    sign: has('.math-big') ? rect('.math-big') : null, limits: has('.math-limits') ? [rect('.math-limits > span', 1), rect('.math-limits > span', 2)] : [],
+    bar: has('.math-fraction') ? root.querySelector('.math-fraction')!.lastElementChild!.getBoundingClientRect().top / size : null, // la de fuera
+    fonts: [...root.querySelectorAll('.math-text')].map((element) => parseFloat(getComputedStyle(element).fontSize) / size), texts: [...root.querySelectorAll('.math-text')].map((_, n) => rect('.math-text', n)),
+  };
+}, latex);
+
+test.describe('la fórmula limpia se compone como en LaTeX', () => {
+  test('el sumatorio y la raya de la fracción quedan centrados en el eje', async ({ page }) => {
+    const { axis, sign, bar } = await measure(page, '\\sum _ { k = 1 } ^ { n } k = \\frac { n ( n + 1 ) } { 2 }');
+    expect(Math.abs(sign!.middle - axis)).toBeLessThan(0.03);
+    expect(Math.abs(bar! - axis)).toBeLessThan(0.05);
+  });
+  test('los dos límites quedan a la misma distancia, cerca y sin tocarse', async ({ page }) => {
+    const { sign, limits: [above, below] } = await measure(page, '\\sum _ { k = 1 } ^ { n } k');
+    const gaps = [sign!.top - above!.bottom, below!.top - sign!.bottom];
+    for (const gap of gaps) { expect(gap).toBeGreaterThan(0.05); expect(gap).toBeLessThan(0.25); }
+    expect(Math.abs(gaps[0]! - gaps[1]!)).toBeLessThan(0.02);
+  });
+  test('el eje no se mueve aunque una parte de la fracción sea más alta', async ({ page }) => {
+    const { axis, bar } = await measure(page, 'x + \\frac { \\frac { a } { b } } { 2 }');
+    expect(Math.abs(bar! - axis)).toBeLessThan(0.05);
+  });
+  test('proporciones: letra entera en la fracción, 0,7 en límites y exponentes, y un sumatorio de 1,4', async ({ page }) => {
+    const { fonts, sign } = await measure(page, '\\sum ^ { n } x ^ { 2 } + \\frac { a } { b }');
+    expect(fonts.map((value) => Number(value.toFixed(2)))).toEqual([0.7, 1, 0.7, 1, 1, 1]); // n x 2 + a b
+    expect(sign!.height).toBeCloseTo(1.4, 1);
+  });
+  test('las letras de una línea se apoyan en la misma base, también junto a exponentes y raíces', async ({ page }) => {
+    const { texts } = await measure(page, 'a + x _ { i } ^ { 2 } + \\sqrt { a } + a ^ { 2 }');
+    const [a, , x, , , , inRoot, , last] = texts.map(({ bottom }) => bottom);
+    for (const other of [x, inRoot, last]) expect(Math.abs(other! - a!)).toBeLessThan(0.02);
+  });
+  test('un acento queda igual de cerca de una letra baja que de una alta', async ({ page }) => {
+    for (const accent of ['\\hat', '\\vec', '\\dot', '\\tilde']) {
+      for (const letter of ['x', 'b', 'A', 'y']) {
+        await measure(page, `${accent} { ${letter} } + 1`);
+        // De la tinta de la letra a la del acento.
+        const gap = await page.evaluate(() => {
+          const pen = document.createElement('canvas').getContext('2d')!;
+          const [base, mark] = [...document.querySelectorAll<HTMLElement>('.ink-formula .math-accent .math-text')].map((element) => {
+            const { fontStyle, fontSize, fontFamily } = getComputedStyle(element);
+            pen.font = `${fontStyle} 200px ${fontFamily}`;
+            const { actualBoundingBoxAscent, actualBoundingBoxDescent } = pen.measureText(element.textContent!);
+            const range = document.createElement('span');
+            range.style.cssText = 'display:inline-block;width:0;height:0';
+            element.append(range);
+            const baseline = range.getBoundingClientRect().bottom, size = parseFloat(fontSize) / 200;
+            return { top: baseline - actualBoundingBoxAscent * size, bottom: baseline + actualBoundingBoxDescent * size };
+          });
+          return (base!.top - mark!.bottom) / parseFloat(getComputedStyle(document.querySelector('.ink-formula')!).fontSize);
+        });
+        expect(gap, `${accent} ${letter}`).toBeGreaterThan(0.04);
+        expect(gap, `${accent} ${letter}`).toBeLessThan(0.12);
+      }
+    }
+  });
+  test('los límites de una integral siguen su inclinación, igual de cerca de cada extremo', async ({ page }) => {
+    for (const sign of ['\\int', '\\iint', '\\oint']) {
+      const { sign: at, texts: [below, above] } = await measure(page, `${sign} _ { 0 } ^ { 1 } x`).then((all) => ({ ...all, texts: [...all.texts].slice(0, 2).sort((a, b) => b.top - a.top) }));
+      const lean = above!.left - below!.left;
+      expect(lean, sign).toBeGreaterThan(0.3);
+      expect(lean, sign).toBeLessThan(0.5);
+      expect(Math.abs((above!.middle - at!.top) - (at!.bottom - below!.middle)), sign).toBeLessThan(0.12);
+      // El de abajo se mete bajo el gancho, sin llegar al pie.
+      expect(below!.left - at!.left, sign).toBeGreaterThan(0.4);
+    }
+    const { texts: [alone], sign } = await measure(page, '\\int _ { C } x');
+    expect(alone!.left).toBeLessThan(sign!.right - 0.2);
+  });
+  test('una integral doble es un signo grande, y dos seguidas se juntan', async ({ page }) => {
+    const { sign: single } = await measure(page, '\\int x');
+    const { sign: double } = await measure(page, '\\iint x');
+    expect(double!.height).toBeCloseTo(single!.height, 1);
+    expect(double!.right - double!.left).toBeGreaterThan((single!.right - single!.left) * 1.3);
+    await measure(page, '\\int \\int _ { S } x');
+    const [first, second] = await page.locator('.ink-formula .math-big').evaluateAll((signs) => signs.map((element) => element.getBoundingClientRect().left / parseFloat(getComputedStyle(element).fontSize)));
+    expect(second! - first!).toBeGreaterThan(0.35);
+    expect(second! - first!).toBeLessThan(0.55);
+  });
+  test('la barra de «evaluado en» mide lo que tiene delante', async ({ page }) => {
+    await measure(page, '\\frac { d y } { d x } | _ { x = 0 }');
+    const [fraction, bar] = await page.evaluate(() => ['.math-fraction', '.math-index .math-text'].map((selector) => document.querySelector(`.ink-formula ${selector}`)!.getBoundingClientRect().height));
+    expect(bar! / fraction!).toBeGreaterThan(0.9);
+    expect(bar! / fraction!).toBeLessThan(1.4);
+  });
+  test('la comilla de derivada se nota y no toca ni la letra ni el paréntesis', async ({ page }) => {
+    for (const primes of ['\\prime', '\\prime \\prime']) {
+      await measure(page, `f ^ { ${primes} } ( x )`);
+      const [letter, ...rest] = await page.evaluate(() => {
+        const pen = document.createElement('canvas').getContext('2d')!, unit = parseFloat(getComputedStyle(document.querySelector('.ink-formula')!).fontSize);
+        return [...document.querySelectorAll<HTMLElement>('.ink-formula .math-text')].map((element) => {
+          const { fontStyle, fontWeight, fontSize, fontFamily } = getComputedStyle(element), size = parseFloat(fontSize) / 200 / unit;
+          pen.font = `${fontStyle} ${fontWeight} 200px ${fontFamily}`;
+          const { actualBoundingBoxAscent, actualBoundingBoxDescent, actualBoundingBoxLeft, actualBoundingBoxRight } = pen.measureText(element.textContent!);
+          const left = element.getBoundingClientRect().left / unit;
+          return { text: element.textContent, height: (actualBoundingBoxAscent + actualBoundingBoxDescent) * size, left: left - actualBoundingBoxLeft * size, right: left + actualBoundingBoxRight * size };
+        });
+      });
+      const marks = rest.filter(({ text }) => text === '′'), open = rest.find(({ text }) => text === '(')!;
+      // Ni como un exponente, que apenas se ve (0,17), ni tanto que pese más que la letra (0,38).
+      for (const { height } of marks) { expect(height).toBeGreaterThan(0.23); expect(height).toBeLessThan(0.32); }
+      expect(marks[0]!.left - letter!.right).toBeGreaterThan(0);
+      expect(open.left - marks.at(-1)!.right).toBeGreaterThan(0.02);
+    }
+  });
+  test('las barras de un determinante cubren la matriz, y las de un valor absoluto no crecen', async ({ page }) => {
+    const { texts: [bar, ...inside] } = await measure(page, '| \\begin { m a t r i x } a & b \\\\ c & d \\end { m a t r i x } |');
+    expect(bar!.height).toBeGreaterThan(inside[2]!.bottom - inside[0]!.top - 0.6);
+    expect(inside.at(-1)!.height).toBeCloseTo(bar!.height, 1);
+    const { texts: [plain] } = await measure(page, '| x |');
+    expect(plain!.height).toBeLessThan(1.6);
+  });
+  test('un signo tachado lleva la raya en su centro', async ({ page }) => {
+    for (const sign of ['\\ne', '\\not <']) {
+      await measure(page, `a ${sign} b`);
+      // Se fotografía el signo: la raya cruza por el medio, así que las dos mitades tienen casi la misma tinta.
+      const shot = await page.locator('.ink-formula .math-struck').screenshot();
+      const [left, right] = await page.evaluate(async (data) => {
+        const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob()), pen = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+        pen.drawImage(image, 0, 0);
+        const { data: dots } = pen.getImageData(0, 0, image.width, image.height), dark = dots[0]!;
+        const ink = [0, 0];
+        for (let i = 0; i < dots.length; i += 4) if (Math.abs(dots[i]! - dark) > 90) ink[((i / 4) % image.width) < image.width / 2 ? 0 : 1]!++;
+        return ink as [number, number];
+      }, shot.toString('base64'));
+      expect(left / right, sign).toBeGreaterThan(0.55);
+      expect(left / right, sign).toBeLessThan(1.8);
+    }
+  });
+  test('la flecha de un vector cubre sus dos letras', async ({ page }) => {
+    const { texts: [a, b, arrow] } = await measure(page, '\\vec { A B }');
+    expect(arrow!.right - arrow!.left).toBeGreaterThan((b!.right - a!.left) * 0.8);
+    expect(Math.abs((arrow!.left + arrow!.right) / 2 - (a!.left + b!.right) / 2)).toBeLessThan(0.15);
+  });
+  test('una coma deja hueco detrás, salvo la decimal', async ({ page }) => {
+    const gap = async (latex: string): Promise<number> => { const { texts } = await measure(page, latex); return texts[2]!.left - texts[1]!.right; };
+    expect(await gap('3 , 1 4')).toBeLessThan(0.05);
+    expect(await gap('x , y')).toBeGreaterThan(0.15);
+  });
+  test('lo que lleva un límite va debajo y centrado, sin mover la línea', async ({ page }) => {
+    await measure(page, 'x + l i m _ { n } x');
+    const at = await page.evaluate(() => {
+      const size = parseFloat(getComputedStyle(document.querySelector('.ink-formula')!).fontSize);
+      const box = (selector: string, n = 0) => { const { left, right, top, bottom } = document.querySelectorAll(`.ink-formula ${selector}`)[n]!.getBoundingClientRect(); return { left: left / size, right: right / size, top: top / size, bottom: bottom / size, middle: (left + right) / 2 / size }; };
+      const base = (selector: string) => { const mark = document.createElement('span'); mark.style.cssText = 'display:inline-block;width:0;height:0'; document.querySelector(`.ink-formula ${selector}`)!.append(mark); const { bottom } = mark.getBoundingClientRect(); mark.remove(); return bottom / size; };
+      return { drop: base('.math-named > span + span .math-text') - base('.math-name .math-upright'), name: box('.math-name'), below: box('.math-named > span + span'), letter: box('.math-named > span + span .math-text'), first: box('> .math-row > span:first-child > .math-text'), next: box('> .math-row > span:nth-last-child(2) > .math-text') }; // la última es la marca del eje
+    });
+    // De línea base a línea base. TeX pone 0,6 (su parámetro ξ12) o algo más si lo de debajo es alto.
+    expect(at.drop).toBeGreaterThan(0.6);
+    expect(at.drop).toBeLessThan(0.72);
+    expect(Math.abs(at.letter.middle - at.name.middle)).toBeLessThan(0.03);
+    expect(at.next.left - at.name.right).toBeGreaterThan(0.12);
+    expect(Math.abs(at.next.bottom - at.first.bottom)).toBeLessThan(0.02);
+  });
+  test('un acento va centrado sobre lo alto de la letra', async ({ page }) => {
+    for (const letter of ['x', 'v', 'A', 'y']) {
+      await measure(page, `\\hat { ${letter} }`);
+      const off = await page.evaluate(() => {
+        const [base, mark] = [...document.querySelectorAll<HTMLElement>('.ink-formula .math-accent .math-text')];
+        // Se pinta la letra en grande y se mira dónde está la tinta de su parte de arriba.
+        const { fontFamily, fontSize } = getComputedStyle(base!), canvas = document.createElement('canvas'), pen = canvas.getContext('2d')!, size = parseFloat(fontSize);
+        canvas.width = canvas.height = 400;
+        pen.font = `italic 200px ${fontFamily}`;
+        pen.fillText(base!.textContent!, 100, 250);
+        const { data } = pen.getImageData(0, 0, 400, 400), inked = (x: number, y: number): boolean => data[(y * 400 + x) * 4 + 3]! > 128;
+        const rows = Array.from({ length: 400 }, (_, y) => Array.from({ length: 400 }, (_, x) => x).filter((x) => inked(x, y)));
+        const top = rows.findIndex((row) => row.length > 0), high = rows.slice(top, top + 12).flat();
+        const peak = base!.getBoundingClientRect().left / size + ((Math.min(...high) + Math.max(...high)) / 2 - 100) / 200;
+        const { left, right } = mark!.getBoundingClientRect();
+        return (left + right) / 2 / size - peak;
+      });
+      expect(Math.abs(off), letter).toBeLessThan(0.08);
+    }
+  });
+  test('las cursivas no se meten en los paréntesis', async ({ page }) => {
+    for (const letter of ['f', 'x', 'V', 'd', 'g', 'y', 'j']) {
+      await measure(page, `( ${letter} ) ( x )`);
+      // El hueco entre la tinta de una y otra, no entre sus cajas.
+      const gaps = await page.evaluate(() => {
+        const pen = document.createElement('canvas').getContext('2d')!;
+        const [open, inside, close] = [...document.querySelectorAll<HTMLElement>('.ink-formula .math-text')].map((element) => {
+          const { fontStyle, fontSize, fontFamily } = getComputedStyle(element);
+          pen.font = `${fontStyle} 200px ${fontFamily}`;
+          const size = parseFloat(fontSize);
+          const { actualBoundingBoxLeft, actualBoundingBoxRight } = pen.measureText(element.textContent!);
+          const { left } = element.getBoundingClientRect();
+          return { left: left / size - actualBoundingBoxLeft / 200, right: left / size + actualBoundingBoxRight / 200 };
+        });
+        return [inside!.left - open!.right, close!.left - inside!.right];
+      });
+      for (const gap of gaps) { expect(gap, letter).toBeGreaterThan(0.045); expect(gap, letter).toBeLessThan(0.3); }
+    }
+  });
+  test('los paréntesis crecen con lo que encierran', async ({ page }) => {
+    const { texts: small } = await measure(page, '( x )');
+    const { texts: large } = await measure(page, '( \\frac { a } { b } )');
+    expect(large[0]!.height).toBeGreaterThan(small[0]!.height * 1.5);
+    expect(large.at(-1)!.height).toBeCloseTo(large[0]!.height, 1);
+    const { texts: raised } = await measure(page, '( \\frac { a } { b } ) ^ { 2 }'); // ( a b ) 2
+    expect(raised[3]!.height).toBeCloseTo(raised[0]!.height, 1);
+    expect(raised[4]!.middle).toBeLessThan(raised[1]!.bottom); // el 2, a la altura del numerador
+  });
+});
+
+test('se deshace, se tacha y se borra', async ({ page }) => {
+  await write(page, seven(30, 40), seven(75, 40));
+  await expect(formula(page)).toHaveText('77');
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect(formula(page)).toHaveText('7');
+  await write(page, seven(75, 40));
+  await write(page, Array.from({ length: 9 }, (_, i): [number, number] => [i % 2 ? 120 : 65, 40 + i * 6]));
+  await expect(formula(page)).toHaveText('7');
+  await page.getByRole('button', { name: 'Borrar todo' }).click();
+  await expect(formula(page)).toBeEmpty();
+  await expect(page.getByRole('button', { name: 'Copiar LaTeX' })).toBeDisabled();
+});
+
+test('lo escrito sigue ahí al volver a abrir', async ({ page }) => {
+  await write(page, seven(30, 40));
+  await expect(formula(page)).toHaveText('7');
+  await page.reload();
+  await expect(formula(page)).toHaveText('7');
+});
+
+test('si el modelo grande no carga, lee el pequeño', async ({ page }) => {
+  await page.route('**/*.onnx*', (route) => route.abort());
+  await page.reload();
+  await expect(page.locator('[data-calculator=handwriting][data-mounted] .ink-canvas canvas')).toBeVisible();
+  await expect(page.locator('.ink-status')).toBeEmpty();
+  await write(page, seven(30, 40), ...plus(85, 44), seven(150, 40));
+  await expect(formula(page)).toHaveText('7+7');
+  await expect(page.locator('.ink')).toHaveAttribute('data-reader', 'strokes');
+});
+
+test('cambia de idioma sin perder lo escrito', async ({ page }) => {
+  await write(page, seven(30, 40));
+  await page.locator('[data-calculator=handwriting] [data-lang-toggle]').click();
+  await expect(page.getByRole('button', { name: 'Copy LaTeX' })).toBeVisible();
+  await expect(formula(page)).toHaveText('7');
+});
+
+for (const [width, height] of [[320, 568], [390, 780], [780, 360], [1280, 800]] as const) {
+  test(`cabe en ${width}×${height}, con sitio para escribir`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const canvas = (await page.locator('.ink-canvas').boundingBox())!;
+    expect(canvas.height).toBeGreaterThan(height * 0.4);
+    const copy = (await page.getByRole('button', { name: 'Copiar LaTeX' }).boundingBox())!;
+    expect(copy.y + copy.height).toBeLessThanOrEqual(height);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  });
+}
+
+test('escribir y borrar muchas veces no acumula nodos', async ({ page }) => {
+  const count = () => page.locator('[data-calculator=handwriting] *').count();
+  await write(page, seven(30, 40));
+  await expect(formula(page)).toHaveText('7');
+  const before = await count();
+  for (let i = 0; i < 10; i++) {
+    await page.getByRole('button', { name: 'Borrar todo' }).click();
+    await write(page, seven(30, 40));
+  }
+  await expect(formula(page)).toHaveText('7');
+  expect(await count()).toBe(before);
+});

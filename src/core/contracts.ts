@@ -35,13 +35,23 @@ export interface Calculation {
   readonly detail?: string;
   /** Para volver a abrirla tal como estaba. JSON que solo entiende la calculadora que la guardó, y que debe validar al recibirlo. */
   readonly data?: unknown;
+  /** Si `expression` es LaTeX, la fórmula para dibujarla, de `packBox` en ui/math-pack. */
+  readonly formula?: unknown;
+  /** El usuario la escribió o la comprobó: es exactamente lo que pone la imagen. */
+  readonly exact?: true;
+  /** La imagen de la que salió. */
+  readonly image?: Blob;
 }
+
+/** Cambia una cuenta ya guardada por otra. Falso si ya no está. */
+export type Replace = (calculation: Calculation) => boolean;
 
 /** Hojas donde el usuario guarda cuentas con sus notas. */
 export interface Sheets {
-  add(calculation: Calculation): void;
-  /** Recibe el `data` de una cuenta cuando el usuario la abre desde su hoja, también si eso acaba de abrir la calculadora. */
-  onOpen(handler: (data: unknown) => void): Dispose;
+  /** Devuelve cómo corregirla después; undefined si no cabía. */
+  add(calculation: Calculation): Replace | undefined;
+  /** Recibe el `data` de una cuenta cuando el usuario la abre desde su hoja, también si eso acaba de abrir la calculadora. Con `replace` la cambia en su sitio. */
+  onOpen(handler: (data: unknown, replace: Replace) => void): Dispose;
 }
 
 /** Textos de la propia calculadora y comunes, ya cargados al montar. Los del HTML los traduce el shell. */

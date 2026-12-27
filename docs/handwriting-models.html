@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Astra Calculator · Escritura a mano: datos y modelos</title>
+  <link rel="stylesheet" href="docs.css">
+</head>
+<body>
+<nav><a href="index.html">Inicio</a> · <a href="architecture.html">Arquitectura</a> · <a href="testing.html">Tests</a> · <a href="dependencies.html">Dependencias</a> · <a href="handwriting.html">Escritura a mano</a> · <a href="tasks.html">Tareas</a></nav>
+<main>
+<h1>Escritura a mano: datos y modelos</h1>
+<p>Con qué se entrena, qué modelos hay y cuánto aciertan. El uso está en <a href="handwriting.html">Escritura a mano</a>.</p>
+<section id="handwriting-data" data-kind="guide">
+  <h2>Datos y licencia</h2>
+  <p><a href="https://arxiv.org/abs/2404.10690">MathWriting</a> (Google, 2024): 229.864 fórmulas a mano y 396.014 sintéticas para entrenar, 15.674 de validación, 7.644 de examen y 6.423 símbolos sueltos de 229 clases, con entre 1 y 60 ejemplos cada una.</p>
+  <p>Licencia CC BY-NC-SA 4.0: sin uso comercial y citando la fuente. El código de la app es MIT, así que un modelo entrenado con estos datos va en su propio archivo con la licencia de los datos al lado (<code>model/LICENSE.md</code>). Quien use la app con fines comerciales debe quitarlo.</p>
+</section>
+<section id="handwriting-model" data-kind="guide">
+  <h2>Modelo de imagen</h2>
+  <p>16,5 millones de parámetros: convoluciones y un transformador que lee una imagen de 512×128 y escribe el LaTeX símbolo a símbolo. Se entrena desde cero con MathWriting, con parte de las imágenes alteradas como si fueran fotos. En 8 bits ocupa 17,3 MB.</p>
+  <p>Se eligen 8 bits: pierden poca precisión y los procesadores de móvil los calculan de forma directa. Con 4 bits se ahorrarían unos 9 MB con más riesgo, y los pesos -1, 0 y 1 exigen reentrenar.</p>
+  <p>Entrenado con 60.000 pasos (unas 8 vueltas a los datos, 3 h 45 min en una RTX 3060 de portátil). Los pesos originales se conservan sin tocar, fuera del repositorio, junto al código de entrenamiento.</p>
+  <table>
+    <thead><tr><th>Examen de MathWriting</th><th>Perfectas</th><th>Con un fallo como mucho</th></tr></thead>
+    <tbody>
+      <tr><td>Las 7.644 fórmulas</td><td>61,2 %</td><td>76,6 %</td></tr>
+      <tr><td>Las 195 con matrices</td><td>44,1 %</td><td>57,4 %</td></tr>
+      <tr><td>Hasta 20 símbolos</td><td>64,4 %</td><td>79,9 %</td></tr>
+      <tr><td>Más de 35 símbolos</td><td>39,1 %</td><td>51,7 %</td></tr>
+    </tbody>
+  </table>
+  <p>En 8 bits acierta el 60,8 %, frente al 61,3 % en precisión completa, en las mismas 1.529 fórmulas del examen. En un procesador de portátil tarda 34 ms por fórmula con un hilo, frente a 83 ms. Sin medir en un móvil.</p>
+  <p>Dentro de la app, con el motor de WebAssembly y un hilo: 68,0 % de 621 fórmulas de validación sin acentos ni matrices, 81,6 % con un fallo como mucho, y 254 ms por fórmula de mediana. Si falla un solo símbolo, el correcto está entre los cuatro que se ofrecen 73 veces de 77. Con dos símbolos iguales muy separados puede leer solo uno.</p>
+  <p>De los fallos, el 53 % son solo símbolos cambiados por otros parecidos (sobre todo mayúscula por minúscula, <code>ω</code> por <code>w</code> y <code>ρ</code> por <code>p</code>), el 8 % son solo de estructura y el resto, mezcla. El LaTeX sale casi siempre con las llaves bien cerradas.</p>
+</section>
+<section id="handwriting-symbols" data-kind="guide">
+  <h2>Lector de símbolos</h2>
+  <p>Un solo archivo de 391 KB en 8 bits, <code>src/calculators/handwriting/model/symbols.bin</code>, con tres partes:</p>
+  <ul>
+    <li><strong>Símbolos:</strong> red convolucional que mira un grupo de trazos en 32×32, separados por dirección, y dice cuál de 238 símbolos es, o que no es ninguno.</li>
+    <li><strong>Posiciones:</strong> red de una capa que decide si un símbolo sigue la línea, sube o baja. Acierta el 96,4 %.</li>
+    <li><strong>Parejas:</strong> qué símbolo suele seguir a cuál, contado en las fórmulas de entrenamiento.</li>
+  </ul>
+  <p>MathWriting trae solo 6.423 símbolos sueltos. Los demás ejemplos salen de fórmulas completas: se alinean los trazos, en orden de escritura, con los símbolos de su LaTeX. Así se obtienen 725.128, y también ejemplos de grupos mal hechos, sin los que la red se inventa símbolos al agrupar.</p>
+  <table>
+    <thead><tr><th>Prueba, con fórmulas de validación</th><th>Resultado</th></tr></thead>
+    <tbody>
+      <tr><td>Símbolos sueltos: a la primera, y entre tres</td><td>76,8 % y 94,8 %</td></tr>
+      <tr><td>Fórmulas enteras, sin acentos ni matrices: perfectas</td><td>26,1 %</td></tr>
+      <tr><td>Las mismas, con un fallo como mucho</td><td>38,5 %</td></tr>
+    </tbody>
+  </table>
+  <p>Con 621 fórmulas, el margen es de unos 3 puntos, y los pesos se eligieron con parte de ellas. En fórmulas enteras queda lejos del <a href="#handwriting-model">modelo de imagen</a>: por eso solo responde mientras el otro carga.</p>
+</section>
+<section id="handwriting-reference" data-kind="guide">
+  <h2>Con qué se compara</h2>
+  <p>Fórmulas perfectas en MathWriting, según <a href="https://arxiv.org/abs/2404.10690">sus autores</a>:</p>
+  <table>
+    <thead><tr><th>Modelo</th><th>Validación</th><th>Examen</th></tr></thead>
+    <tbody>
+      <tr><td>PaLIGemma, 3.000 millones de parámetros</td><td>80 %</td><td>69 %</td></tr>
+      <tr><td>CTC Transformer, 35 millones, con trazos</td><td>71 %</td><td>60 %</td></tr>
+      <tr><td>OCR de Google, con imagen</td><td>64 %</td><td>53 %</td></tr>
+    </tbody>
+  </table>
+  <p>Ninguno llega al 90 %. Por eso la corrección con un toque es parte del diseño.</p>
+</section>
+</main>
+</body>
+</html>

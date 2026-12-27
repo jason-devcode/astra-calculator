@@ -1,7 +1,8 @@
-import type { Calculation, Dispose, I18n, KeyValueStore } from '@/core/contracts';
+import type { Calculation, Dispose, I18n, KeyValueStore, Replace } from '@/core/contracts';
 import { createStore } from '@/core/store';
 import { bindActions, bindView } from '@/ui/hyper';
-import { codec, initialState, opened, reduce, type Action, type State } from './model';
+import { createImages } from './images';
+import { codec, ENTRY_LIMIT, initialState, nextId, opened, reduce, type Action, type Saved, type State } from './model';
 import { createPresenter } from './presenter';
 
 interface Options {
@@ -9,26 +10,91 @@ interface Options {
   readonly i18n: I18n;
   titleOf(calculator: string): string;
   /** Vuelve a la calculadora con lo que guardó. */
-  open(calculator: string, data: unknown): void;
+  open(calculator: string, data: unknown, replace: Replace): void;
 }
 
 const TOAST_MS = 4000;
 
 /** Conecta el panel de hojas. `add` guarda una cuenta en la hoja abierta sin interrumpir a quien calcula. */
-export function mountSheets(root: HTMLElement, { storage, i18n, titleOf, open: reopen }: Options): { add(calculator: string, calculation: Calculation): void; dispose: Dispose } {
+export function mountSheets(root: HTMLElement, { storage, i18n, titleOf, open: reopen }: Options): { add(calculator: string, calculation: Calculation): Replace | undefined; dispose: Dispose } {
   const panel = root.querySelector<HTMLElement>('#sheets')!;
   const toast = root.querySelector<HTMLElement>('.toast')!;
   const store = createStore<State, Action>(codec.decode(storage.get('sheets')) ?? initialState, reduce);
   const present = createPresenter(i18n, titleOf);
   const patch = bindView(root);
+  const images = createImages();
   let list = false;
+  let exporting: '' | 'busy' | 'failed' = '';
   let unsaved = false;
   let timer = 0;
 
   const render = (): void => {
     const view = present(store.state, list);
-    patch({ ...view, unsaved, toast: i18n.t(unsaved ? 'unsaved' : store.state.full ? 'full' : 'added', { title: String(view['name']) }) });
+    patch({ ...view, unsaved, exportFailed: exporting === 'failed', toast: i18n.t(unsaved ? 'unsaved' : store.state.full ? 'full' : 'added', { title: String(view['name']) }) });
+    watchEntries();
   };
+  /** Al asomar en la pantalla, una nota pone su imagen y su fórmula: una hoja puede tener cientos. */
+  async function fill(article: HTMLElement): Promise<void> {
+    const entry = entryOf(Number(article.dataset['entry']));
+    if (!entry?.calculation) return;
+    const { pictured, formula } = entry.calculation;
+    if (formula !== undefined) {
+      const [{ draw, settle }, { unpackBox }] = await Promise.all([import('@/ui/math'), import('@/ui/math-pack')]);
+      const box = unpackBox(formula), place = article.querySelector<HTMLElement>('.sheets-formula')!;
+      if (box) { place.replaceChildren(draw(box)); settle(place); }
+    }
+    const image = pictured && await images.get(entry.id).catch(() => undefined);
+    if (!image) return;
+    const bitmap = await createImageBitmap(image), canvas = article.querySelector('canvas')!;
+    Object.assign(canvas, { width: bitmap.width, height: bitmap.height });
+    canvas.getContext('2d')!.drawImage(bitmap, 0, 0);
+    bitmap.close();
+  }
+  const entryOf = (id: number) => store.state.sheets.flatMap(({ entries }) => entries).find((entry) => entry.id === id);
+  const seen = new IntersectionObserver((changes) => {
+    for (const { target, isIntersecting } of changes) {
+      if (!isIntersecting) continue;
+      seen.unobserve(target);
+      void fill(target as HTMLElement);
+    }
+  }, { rootMargin: '200px' });
+  /** Las notas recién dibujadas, para llenarlas cuando se vean. */
+  const watched = new WeakSet<Element>();
+  function watchEntries(): void {
+    for (const article of panel.querySelectorAll('article')) if (!watched.has(article)) { watched.add(article); seen.observe(article); }
+  }
+
+  const replaceOf = (id: number, calculator: string): Replace => ({ image, exact: _, ...calculation }) => {
+    if (!entryOf(id)) return false;
+    if (image) void images.put(id, image).catch(() => undefined);
+    store.dispatch({ type: 'replace', id, calculation: { calculator, ...calculation } });
+    say();
+    return true;
+  };
+
+  function say(): void {
+    hideToast();
+    toast.showPopover();
+    timer = window.setTimeout(hideToast, TOAST_MS);
+  }
+
+  /** Todas las hojas, con sus imágenes, en un archivo. */
+  async function save(): Promise<void> {
+    if (exporting === 'busy') return;
+    exporting = 'busy';
+    try {
+      const [{ filesOf }, { zip }, { saveFile }] = await Promise.all([import('./export'), import('@/core/zip'), import('./save')]);
+      const date = new Intl.DateTimeFormat(i18n.lang, { dateStyle: 'medium', timeStyle: 'short' });
+      const file = zip(await filesOf(store.state.sheets, ({ title }) => title || i18n.t('untitled'), (at) => date.format(at), (id) => images.get(id)));
+      // En sueco la fecha va como en ISO, con el día de aquí.
+      await saveFile(file, `astra-${new Intl.DateTimeFormat('sv').format()}.zip`);
+      exporting = '';
+    } catch {
+      exporting = 'failed';
+    }
+    render();
+  }
+
   const show = (next: boolean): void => {
     list = next;
     render();
@@ -57,10 +123,12 @@ export function mountSheets(root: HTMLElement, { storage, i18n, titleOf, open: r
     title: (_, text) => store.dispatch({ type: 'title', text }),
     note: (id, text) => store.dispatch({ type: 'note', id: Number(id), text }),
     reopen(id) {
-      const calculation = opened(store.state).entries.find((entry) => entry.id === Number(id))?.calculation;
+      const calculation = entryOf(Number(id))?.calculation;
       panel.hidePopover();
-      if (calculation) reopen(calculation.calculator, calculation.data);
+      if (calculation) reopen(calculation.calculator, calculation.data, replaceOf(Number(id), calculation.calculator));
     },
+    export: () => void save(),
+    review: (id) => store.dispatch({ type: 'review', id: Number(id) }),
     remove: (id) => store.dispatch({ type: 'remove', id: Number(id) }),
     removeSheet: () => store.dispatch({ type: 'removeSheet' }),
     undo: () => store.dispatch({ type: 'undo' }),
@@ -90,18 +158,22 @@ export function mountSheets(root: HTMLElement, { storage, i18n, titleOf, open: r
     i18n.subscribe(render),
   ];
   render();
+  // Lo borrado en otra sesión ya no se puede deshacer: su imagen sobra.
+  void images.keep(new Set(store.state.sheets.flatMap(({ entries }) => entries.map(({ id }) => id)))).catch(() => undefined);
 
   return {
-    add(calculator, calculation) {
-      const { expression, result, detail, data } = calculation;
-      store.dispatch({ type: 'add', at: Date.now(), calculation: { calculator, expression, result, ...(detail && { detail }), ...(data !== undefined && { data }) } });
-      hideToast();
-      toast.showPopover();
-      timer = window.setTimeout(hideToast, TOAST_MS);
+    add(calculator, { expression, result, detail, data, formula, image, exact }) {
+      const id = nextId(store.state.sheets), fits = opened(store.state).entries.length < ENTRY_LIMIT;
+      const calculation: Saved = { calculator, expression, result, ...(detail && { detail }), ...(data !== undefined && { data }), ...(formula !== undefined && { formula }), ...(image && { pictured: true }) };
+      if (image && fits) void images.put(id, image).catch(() => { unsaved = true; render(); });
+      store.dispatch({ type: 'add', at: Date.now(), calculation, ...(exact && { reviewed: true }) });
+      say();
+      return fits ? replaceOf(id, calculator) : undefined;
     },
     dispose() {
       for (const unsubscribe of subscriptions) unsubscribe();
       stopActions();
+      seen.disconnect();
       openers.abort();
       hideToast();
     },

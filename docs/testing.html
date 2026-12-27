@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="docs.css">
 </head>
 <body>
-<nav><a href="index.html">Inicio</a> · <a href="architecture.html">Arquitectura</a> · <a href="testing.html">Tests</a> · <a href="dependencies.html">Dependencias</a> · <a href="tasks.html">Tareas</a></nav>
+<nav><a href="index.html">Inicio</a> · <a href="architecture.html">Arquitectura</a> · <a href="testing.html">Tests</a> · <a href="dependencies.html">Dependencias</a> · <a href="handwriting.html">Escritura a mano</a> · <a href="tasks.html">Tareas</a></nav>
 <main>
 <h1>Tests</h1>
 <section id="test-types" data-kind="guide">
@@ -32,6 +32,7 @@
     <li>Antes de teclear, un test de navegador espera a que la calculadora tenga <code>data-mounted</code>: el HTML se ve antes de que responda.</li>
     <li>GitHub ejecuta todo en cada subida y en cada pull request (<code>.github/workflows/tests.yml</code>). Allí los límites de tiempo son el triple, porque las máquinas son compartidas. Un test de navegador que falla y pasa al repetirlo sale anotado como «flaky» en la página de la ejecución: es un aviso para arreglarlo, no para ignorarlo.</li>
     <li>Los tests de navegador usan el Chrome del sistema (<code>channel: 'chrome'</code>).</li>
+    <li>Abren la app en el puerto 4321. Si lo ocupa otro programa, abrirían su web: se cambia con <code>PORT=4322 pnpm test:module programmer</code>.</li>
     <li>Los de rendimiento pueden fallar si la máquina está saturada: repítelos solos con <code>pnpm test resources</code> o <code>pnpm test:e2e -g "muy por debajo" --workers=1</code> antes de tocar el límite.</li>
     <li><code>fc.assert</code> es asíncrono en fast-check 5: siempre <code>return fc.assert(…)</code> o <code>await</code>.</li>
   </ul>

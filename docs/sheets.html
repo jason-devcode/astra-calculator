@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Astra Calculator · Hojas</title>
+  <link rel="stylesheet" href="docs.css">
+</head>
+<body>
+<nav><a href="index.html">Inicio</a> · <a href="architecture.html">Arquitectura</a> · <a href="testing.html">Tests</a> · <a href="dependencies.html">Dependencias</a> · <a href="handwriting.html">Escritura a mano</a> · <a href="tasks.html">Tareas</a></nav>
+<main>
+<h1>Hojas</h1>
+<p>Dónde se guarda lo que el usuario quiere conservar. Cómo encajan las partes de la app, en <a href="architecture.html">arquitectura</a>.</p>
+<section id="sheets" data-kind="module" data-source="src/sheets/">
+  <h2>Hojas</h2>
+  <p>Cuentas guardadas con sus notas, de todas las calculadoras juntas. Se guardan desde el historial y se abren desde ahí o desde el menú, así que la pantalla de calcular no cambia.</p>
+  <ul>
+    <li>La cuenta se guarda como texto, tal como se leía: la hoja sigue sirviendo aunque se borre la calculadora.</li>
+    <li>Cada cambio se guarda al momento. Si no queda espacio, se avisa. Al llegar al máximo (500 por hoja, 100 hojas) no se tira nada antiguo.</li>
+    <li>Borrar no pide confirmación: se puede deshacer hasta el siguiente cambio.</li>
+    <li>Escribir una nota no rehace la lista, porque el campo perdería el foco (<code>presenter.ts</code>).</li>
+    <li>Una nota puede llevar una fórmula dibujada y la imagen de la que salió. Se ponen al asomar en la pantalla, porque una hoja puede tener cientos.</li>
+    <li>Las imágenes van en IndexedDB (<code>images.ts</code>): en localStorage caben unos 5 MB para toda la app. La de una nota borrada se quita al volver a abrir la app, cuando ya no se puede deshacer.</li>
+    <li>«Revisada» dice que lo leído es exacto. Se marca sola al corregir una nota desde su calculadora.</li>
+  </ul>
+</section>
+<section id="sheets-contract" data-kind="api" data-source="src/core/contracts.ts">
+  <h2>Guardar desde una calculadora</h2>
+  <ul>
+    <li><code>sheets.add({ expression, result, detail?, data?, formula?, exact?, image? })</code> guarda en la hoja abierta y devuelve <code>replace(cuenta)</code>, que la cambia en su sitio conservando nota e imagen.</li>
+    <li>Con <code>data</code>, la hoja ofrece «Abrir» y se lo pasa a <code>sheets.onOpen(handler)</code> junto a <code>replace</code>, abriendo antes la calculadora si hace falta. Es JSON que solo entiende quien lo guardó, y debe validarlo.</li>
+    <li>Con <code>formula</code> (de <code>packBox</code>, en <code>src/ui/math-pack.ts</code>), <code>expression</code> es LaTeX. Con <code>exact</code>, la nota nace revisada: la escribió el usuario.</li>
+  </ul>
+</section>
+<section id="sheets-export" data-kind="guide" data-source="src/sheets/export.ts">
+  <h2>Exportar</h2>
+  <p>Todas las hojas en un <code>.zip</code>, sin compresión ni librerías (<code>src/core/zip.ts</code>):</p>
+  <table>
+    <tr><td><code>notes.md</code></td><td>Para leerlo: fecha, imagen, fórmula en LaTeX y nota.</td></tr>
+    <tr><td><code>notes.json</code></td><td>Lo mismo para un programa, con los trazos en <code>data</code> y <code>reviewed</code>. Para entrenar un lector valen solo las revisadas: en las demás el LaTeX puede estar mal.</td></tr>
+    <tr><td><code>images/</code></td><td>El recorte original de cada nota, sin los ajustes de la cámara ni los datos de la foto.</td></tr>
+  </table>
+  <p>La app instalada de Android no descarga lo que crea la propia página: el archivo pasa a trozos a <code>src-tauri/android/Files.kt</code>, que pregunta dónde guardarlo. Es la única función propia que se da a la página, y solo escribe donde elige el usuario.</p>
+</section>
+</main>
+</body>
+</html>

@@ -70,6 +70,18 @@ it('boot.js conoce los mismos idiomas que el contrato', () => {
   expect(listed).toEqual([...LANGS]);
 });
 
+it('la app instalada solo carga lo suyo, y de lo demás solo admite WebAssembly', () => {
+  const { csp } = JSON.parse(read('src-tauri/tauri.conf.json')).app.security as { csp: string };
+  const rules = Object.fromEntries(csp.split(';').map((rule) => { const [name, ...sources] = rule.trim().split(' '); return [name, sources]; }));
+  // `wasm-unsafe-eval` compila WebAssembly; `unsafe-eval` y `unsafe-inline` ejecutarían texto como código.
+  expect(rules).toEqual({
+    'default-src': ["'self'"],
+    'script-src': ["'self'", "'wasm-unsafe-eval'"],
+    'img-src': ["'self'", 'data:'],
+    'connect-src': ["'self'", 'ipc:', 'http://ipc.localhost'],
+  });
+});
+
 it('los tests esperan a fc.assert, que es asíncrono: sin ello un fallo no cuenta', () => {
   const loose = globSync('src/**/*.test.ts').filter((path) => /^\s*fc\.assert\(/m.test(read(path)));
   expect(loose).toEqual([]);
@@ -130,13 +142,24 @@ describe('documentación', () => {
     }
   });
 
+  it('las páginas y secciones son pequeñas, para no leer de más', () => {
+    const size = (text: string) => new TextEncoder().encode(text).length;
+    const large = [...pages].flatMap(([path, page]) => [
+      ...(size(read(path)) > 12_000 ? [path] : []),
+      ...[...page.querySelectorAll('section:not(#rules)')].filter((node) => size(node.outerHTML) > 3_500).map((node) => `${path}#${node.id}`),
+    ]);
+    expect(large).toEqual([]);
+  });
+
   it('los ids son únicos en todo el proyecto y los enlaces existen', () => {
     const ids = [...pages.values()].flatMap((page) => [...page.querySelectorAll('[id]')].map((node) => node.id));
     expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
     const broken: string[] = [];
     for (const [path, page] of pages) {
       for (const link of page.querySelectorAll('a[href]')) {
-        const [file, id] = link.getAttribute('href')!.split('#') as [string, string?];
+        const href = link.getAttribute('href')!;
+        if (href.startsWith('https://')) continue; // fuentes externas: los tests no usan la red
+        const [file, id] = href.split('#') as [string, string?];
         const target = pages.get(file ? resolve(dirname(path), file) : path);
         if (!target || (id && !target.getElementById(id))) broken.push(`${path} → ${file}#${id}`);
       }

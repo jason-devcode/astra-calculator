@@ -1,0 +1,3 @@
+# protobufjs trae un script de instalación que no hace falta: no se ejecuta.
+allowBuilds:
+  protobufjs: false

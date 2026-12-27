@@ -46,27 +46,12 @@
 .graph-field { position: relative; flex: 1; min-width: 0; margin-block: 4px; border-radius: var(--corner); background: var(--digit); }
 .graph-field:focus-within { outline: 2px solid var(--primary); outline-offset: -2px; }
 /* Se edita sobre la fórmula. El campo sigue debajo, invisible, con el texto, el foco y el portapapeles. */
-.graph-math { position: relative; display: flex; align-items: center; min-height: 44px; padding: 4px 8px; overflow: auto hidden; scrollbar-width: none; cursor: text; touch-action: pan-y; white-space: nowrap; font: 21px/1.2 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', 'Noto Serif', serif; user-select: none; }
+.graph-math { position: relative; display: flex; align-items: center; min-height: 44px; padding: 4px 8px; overflow: auto hidden; scrollbar-width: none; cursor: text; touch-action: pan-y; user-select: none; }
 .graph-math:empty { display: none; }
 .graph-math:not(:empty) + .graph-text { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 .math-selected { background: var(--container-high); }
 .math-caret { position: absolute; width: 2px; margin-left: -1px; background: var(--primary); }
 .graph-math:not(:empty) + .graph-text:focus { grid-row: 2; }
-.math-row { display: inline-flex; align-items: center; }
-.math-row > span { white-space: pre; }
-.math-operator { margin: 0 0.22em; }
-.math-variable { font-style: italic; }
-.math-fraction { display: inline-flex; flex-direction: column; align-items: center; margin: 0 2px; font-size: 0.85em; }
-.math-fraction > span { padding: 0 4px; }
-.math-fraction > span + span { align-self: stretch; border-top: 1.5px solid; text-align: center; }
-.math-power { display: inline-flex; align-items: flex-start; }
-.math-power > span + span { font-size: 0.7em; translate: 0 -0.25em; }
-.math-root, .math-cube-root { display: inline-flex; align-items: stretch; }
-.math-root::before, .math-cube-root::before { content: ''; width: 0.6em; margin-right: -1px; background: currentColor; clip-path: polygon(0 58%, 22% 48%, 48% 84%, 88% 0, 100% 0, 100% 4%, 54% 100%, 44% 100%, 18% 57%, 4% 63%); }
-.math-root > span, .math-cube-root > span { padding: 1px 2px 0; border-top: 1.5px solid; }
-.math-cube-root::after { content: '3'; order: -1; align-self: flex-start; margin-right: -0.45em; font-size: 0.55em; }
-.math-upright { font-style: normal; padding-left: 0.12em; }
-.math-hole { width: 0.7em; height: 0.9em; margin: 0 1px; border: 1px dashed var(--on-variant); }
 /* 16 px o más: con menos, algunos móviles amplían la página al enfocar. */
 .graph-text { display: block; width: 100%; height: 44px; padding: 0 8px; border-radius: var(--corner); background: transparent; font-size: 17px; user-select: text; }
 .graph-text:focus { outline: none; }

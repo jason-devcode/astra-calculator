@@ -7,15 +7,16 @@
   <link rel="stylesheet" href="docs.css">
 </head>
 <body>
-<nav><a href="index.html">Inicio</a> · <a href="architecture.html">Arquitectura</a> · <a href="testing.html">Tests</a> · <a href="dependencies.html">Dependencias</a> · <a href="tasks.html">Tareas</a></nav>
+<nav><a href="index.html">Inicio</a> · <a href="architecture.html">Arquitectura</a> · <a href="testing.html">Tests</a> · <a href="dependencies.html">Dependencias</a> · <a href="handwriting.html">Escritura a mano</a> · <a href="tasks.html">Tareas</a></nav>
 <main>
 <h1>Dependencias</h1>
 <section id="js-packages" data-kind="deps">
   <h2>Paquetes de JavaScript (pnpm)</h2>
-  <p>Todas son de desarrollo: la app final no incluye bibliotecas de terceros en JavaScript.</p>
+  <p>Todas son de desarrollo salvo <code>onnxruntime-web</code>, la única biblioteca de terceros de la app final.</p>
   <table>
     <tr><th>Paquete</th><th>Versión</th><th>Uso</th></tr>
     <tr data-dep="astro" data-version="7.5.3"><td>astro</td><td>7.5.3</td><td>Genera el HTML estático y empaqueta</td></tr>
+    <tr data-dep="onnxruntime-web" data-version="1.31.1"><td>onnxruntime-web</td><td>1.31.1</td><td>Ejecuta el modelo que lee fórmulas a mano: 15 MB de WebAssembly, solo en ese módulo. Su dependencia protobufjs trae un script de instalación que no se ejecuta (<code>pnpm-workspace.yaml</code>)</td></tr>
     <tr data-dep="tailwindcss" data-version="4.3.5"><td>tailwindcss</td><td>4.3.5</td><td>Estilos</td></tr>
     <tr data-dep="@tailwindcss/vite" data-version="4.3.5"><td>@tailwindcss/vite</td><td>4.3.5</td><td>Integración de Tailwind</td></tr>
     <tr data-dep="typescript" data-version="6.0.3"><td>typescript</td><td>6.0.3</td><td>Tipos. No subir a 7 mientras @astrojs/check no lo admita</td></tr>

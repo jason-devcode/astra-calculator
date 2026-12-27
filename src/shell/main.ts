@@ -58,7 +58,7 @@ await Promise.all([i18n.use('ui'), i18n.use('sheets')]);
 const sheets = mountSheets(document.querySelector<HTMLElement>('[data-sheets]')!, {
   storage,
   i18n: i18n.scope('sheets'),
-  open: (id, data) => bridge.open(id, data),
+  open: (id, data, replace) => bridge.open(id, data, replace),
   titleOf: (id) => manifests[`/src/calculators/${id}/manifest.ts`]?.title[i18n.lang] ?? '',
 });
 const bridge = createSheetsBridge(sheets.add, (id) => (location.hash = id));

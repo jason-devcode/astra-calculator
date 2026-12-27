@@ -3,6 +3,7 @@
 import Icon from '@/ui/Icon.astro';
 import { mark, textOf, texts } from '@/ui/text';
 import es from './i18n/es';
+import '@/ui/math.css';
 import './sheets.css';
 
 const t = texts('sheets', es);
@@ -13,6 +14,7 @@ const named = (key: keyof typeof es) => mark({ label: t(key), title: t(key) });
     <div class="app-bar" data-show="list" hidden>
       <h2 class="flex-1 pl-2 font-medium" {...mark({ text: t('sheets') })}>{textOf(t('sheets'))}</h2>
       <button type="button" class="icon-button" data-do="create" {...named('create')}><Icon name="add" /></button>
+      <button type="button" class="icon-button" data-do="export" data-show="hasAny" {...named('export')} hidden><Icon drawing={{ d: 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14' }} /></button>
       <button type="button" class="icon-button" popovertarget="sheets" {...named('close')}><Icon name="close" /></button>
     </div>
     <div class="app-bar" data-show="list=false">
@@ -24,6 +26,7 @@ const named = (key: keyof typeof es) => mark({ label: t(key), title: t(key) });
 
     <p class="sheets-alert" role="alert" data-show="unsaved" {...mark({ text: t('unsaved') })} hidden>{textOf(t('unsaved'))}</p>
     <p class="sheets-alert" role="alert" data-show="full" {...mark({ text: t('full') })} hidden>{textOf(t('full'))}</p>
+    <p class="sheets-alert" role="alert" data-show="exportFailed" {...mark({ text: t('export.failed') })} hidden>{textOf(t('export.failed'))}</p>
     <div class="sheets-undo" role="status" data-show="undo" hidden>
       <span {...mark({ text: t('removed') })}>{textOf(t('removed'))}</span>
       <button type="button" class="text-button" data-do="undo" {...mark({ text: t('undo') })}>{textOf(t('undo'))}</button>
@@ -41,10 +44,12 @@ const named = (key: keyof typeof es) => mark({ label: t(key), title: t(key) });
       <p class="px-2 text-on-variant" data-show="hasEntries=false" {...mark({ text: t('empty') })}>{textOf(t('empty'))}</p>
       <div data-each="entries">
         <template>
-          <article class="sheets-entry">
+          <article class="sheets-entry" data-set="entry=id">
+            <canvas class="sheets-image" data-show="pictured" role="img" {...mark({ label: t('image') })}></canvas>
+            <div class="sheets-formula math math-display" data-show="drawn"></div>
             <div data-show="calculated" class="sheets-calculation"><span data-text="expression"></span><strong data-text="result"></strong></div>
             <textarea rows="1" maxlength="5000" data-value="note" data-set="input=edit" {...mark({ label: t('note'), placeholder: t('note.add') })}></textarea>
-            <footer><small data-text="about"></small><button type="button" class="text-button" data-set="do=reopen" data-show="canReopen" {...mark({ text: t('open') })}>{textOf(t('open'))}</button><button type="button" class="icon-button" data-set="do=remove" {...named('remove')}><Icon name="delete" /></button></footer>
+            <footer><small data-text="about"></small><button type="button" class="text-button sheets-review" data-set="do=review" data-pressed="reviewed" data-show="drawn" {...mark({ text: t('review'), title: t('review.why') })}>{textOf(t('review'))}</button><button type="button" class="text-button" data-set="do=reopen" data-show="canReopen" {...mark({ text: t('open') })}>{textOf(t('open'))}</button><button type="button" class="icon-button" data-set="do=remove" {...named('remove')}><Icon name="delete" /></button></footer>
           </article>
         </template>
       </div>

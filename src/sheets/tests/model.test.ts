@@ -1,5 +1,6 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { filesOf } from '../export';
 import { codec, ENTRY_LIMIT, initialState, NOTE_LIMIT, reduce, type Action, type State } from '../model';
 
 const at = 1_800_000_000_000;
@@ -100,4 +101,34 @@ it('ninguna secuencia deja las hojas en un estado imposible', () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(codec.decode(JSON.parse(JSON.stringify(codec.encode(state))))).toEqual({ ...state, removed: null, full: false });
   }));
+});
+
+describe('fórmulas leídas de una imagen', () => {
+  const read = (expression: string, pictured?: true): Action => ({ type: 'add', at, calculation: { calculator: 'prueba', expression, result: '', formula: ['x'], ...(pictured && { pictured }) } });
+  it('corregir una la cambia en su sitio, con su nota y su imagen, y la da por revisada', () => {
+    const before = play(read('2^{j}', true), calc('otra')), { id } = current(before).entries[1]!;
+    const noted = reduce(before, { type: 'note', id, text: 'pizarra' });
+    const after = reduce(reduce(noted, { type: 'create' }), { type: 'replace', id, calculation: { calculator: 'prueba', expression: '2^{3}', result: '' } });
+    expect(after.sheets.flatMap(({ entries }) => entries).find((entry) => entry.id === id)).toEqual({ id, at, note: 'pizarra', reviewed: true, calculation: { calculator: 'prueba', expression: '2^{3}', result: '', pictured: true } });
+  });
+  it('la que escribió el usuario nace revisada', () => expect(current(play({ ...read('x'), reviewed: true } as Action)).entries[0]!.reviewed).toBe(true));
+  it('revisada se marca y se desmarca, y se guarda', () => {
+    const { id } = current(play(read('x'))).entries[0]!;
+    const marked = reduce(play(read('x')), { type: 'review', id });
+    expect(current(codec.decode(JSON.parse(JSON.stringify(codec.encode(marked))))!).entries).toEqual(current(marked).entries);
+    expect(current(marked).entries[0]!.reviewed).toBe(true);
+    expect(current(reduce(marked, { type: 'review', id })).entries[0]).not.toHaveProperty('reviewed');
+  });
+  it('se exportan con su imagen, su LaTeX y si están revisadas', async () => {
+    const state = play({ type: 'title', text: 'Clase' }, calc('6 × 7 ='), read('x^{2}', true)), image = new Blob(['foto'], { type: 'image/jpeg' });
+    const files = await filesOf(state.sheets, ({ title }) => title, () => 'hoy', async (id) => (id === 3 ? image : undefined));
+    const text = (i: number): string => new TextDecoder().decode(files[i]!.bytes);
+    expect(files.map(({ name }) => name)).toEqual(['notes.json', 'notes.md', 'images/00003.jpg']);
+    expect(JSON.parse(text(0))).toEqual({ version: 1, notes: [
+      { id: 3, sheet: 'Clase', date: '2027-01-15T08:00:00.000Z', note: '', calculator: 'prueba', expression: 'x^{2}', result: '', reviewed: false, image: 'images/00003.jpg' },
+      { id: 2, sheet: 'Clase', date: '2027-01-15T08:00:00.000Z', note: '', calculator: 'prueba', expression: '6 × 7 =', result: '42', reviewed: false },
+    ] });
+    expect(text(1)).toBe('# Clase\n\n## hoy\n\n![](images/00003.jpg)\n\n$$x^{2}$$\n\n## hoy\n\n6 × 7 = 42\n');
+    expect(text(2)).toBe('foto');
+  });
 });

@@ -1,0 +1,58 @@
+/* La hoja ocupa todo lo que sobra; la fórmula y los botones van abajo, al alcance del pulgar. */
+.ink {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.ink-page { position: relative; flex: 1; min-height: 0; background: var(--digit); }
+.ink-canvas { position: absolute; inset: 0; touch-action: none; cursor: crosshair; }
+.ink-hint { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; color: var(--on-variant); text-align: center; pointer-events: none; }
+.ink-photo { position: absolute; inset: auto 0 16px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; pointer-events: none; }
+.ink-photo .key { width: auto; height: 48px; padding: 0 20px; background: var(--container-high); font-size: 16px; pointer-events: auto; }
+.ink-photo .key[hidden] { display: none; }
+.ink-shot, .ink-film, .ink-film video { position: absolute; inset: 0; width: 100%; height: 100%; background: var(--digit); }
+.ink-shot { color: var(--primary); touch-action: none; cursor: crosshair; }
+.ink-film { overflow: hidden; }
+.ink-film video { object-fit: contain; }
+/* Lo de fuera del recuadro se oscurece con su sombra. */
+.ink-focus { position: absolute; border: 2px solid var(--primary); border-radius: var(--corner); box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.5); touch-action: none; cursor: move; }
+.ink-focus i { position: absolute; right: -2px; bottom: -2px; width: 40px; max-width: 50%; height: 40px; max-height: 80%; border: solid var(--primary); border-width: 0 6px 6px 0; border-radius: 0 0 var(--corner); cursor: nwse-resize; }
+.ink-tools { flex-shrink: 0; padding: 8px 8px 0; }
+.ink-bar { display: flex; align-items: center; gap: 4px; }
+.ink-bar p, .ink-modes { flex: 1; min-width: 0; padding-left: 8px; }
+.ink-modes { height: 48px; padding: 0; }
+.ink-bar [aria-pressed='true'].icon-button { color: var(--primary); }
+.ink-main { width: 100%; height: 48px; margin-top: 4px; background: var(--container-high); font-size: 16px; }
+.ink-tune { display: grid; gap: 4px; padding-bottom: 8px; }
+.ink-tune label { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 8px; }
+.ink-tune label[hidden] { display: none; }
+.ink-tune span { width: 88px; }
+.ink-tune input { flex: 1; min-width: 0; accent-color: var(--primary); }
+.ink-tune .key { height: 40px; background: var(--container-high); font-size: 14px; }
+.ink-choices { display: flex; align-items: center; padding: 8px 8px 0; }
+.ink-choices > div { display: grid; flex: 1; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
+.ink-choices .key { height: 48px; font-size: 24px; background: var(--container-high); }
+.ink-result { flex-shrink: 0; padding: 8px; }
+.ink-formula { display: flex; align-items: center; min-height: 72px; padding: 8px 12px; overflow: auto; border-radius: var(--corner); background: var(--container); font-size: 28px; }
+/* Cada símbolo ocupa lo suyo. Tocar cerca basta: se elige el más próximo (client.ts). */
+.ink-formula { cursor: pointer; }
+.ink-formula button { border-radius: var(--corner); font: inherit; }
+.ink-formula .math-variable { font-style: italic; }
+.ink-formula button[data-doubt='true'] { text-decoration: underline 2px dotted var(--primary); text-underline-offset: 6px; }
+.ink-formula button[aria-pressed='true'] { background: var(--container-high); color: var(--primary); }
+.ink-read { display: flex; align-items: center; gap: 4px; }
+.ink-read .ink-formula { flex: 1; min-width: 0; }
+.ink-read .icon-button[hidden], .ink-latex[hidden] { display: none; }
+.ink-read [aria-pressed='true'].icon-button { color: var(--primary); }
+.ink-latex { display: block; width: 100%; margin-top: 4px; padding: 8px 12px; border-radius: var(--corner); background: var(--digit); font: 16px/24px ui-monospace, monospace; resize: none; user-select: text; }
+.ink-status { min-height: 20px; padding-top: 4px; color: var(--on-variant); font-size: 13px; }
+.ink-keys { display: grid; flex-shrink: 0; grid-template-columns: 1fr 1fr 1fr 2fr; gap: 4px; height: 64px; padding: 0 8px 8px; }
+.ink-copy { font-size: 16px; font-weight: 500; }
+
+@media (max-height: 520px) {
+  .ink .app-bar { height: 40px; }
+  .ink-formula { min-height: 52px; }
+  .ink-keys { height: 52px; }
+  .ink-status { min-height: 0; }
+}
