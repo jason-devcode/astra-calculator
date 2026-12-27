@@ -148,9 +148,12 @@ test.describe('la fórmula limpia se compone como en LaTeX', () => {
     const at = await page.evaluate(() => {
       const size = parseFloat(getComputedStyle(document.querySelector('.ink-formula')!).fontSize);
       const box = (selector: string, n = 0) => { const { left, right, top, bottom } = document.querySelectorAll(`.ink-formula ${selector}`)[n]!.getBoundingClientRect(); return { left: left / size, right: right / size, top: top / size, bottom: bottom / size, middle: (left + right) / 2 / size }; };
-      return { name: box('.math-name'), below: box('.math-named > span + span'), letter: box('.math-named > span + span .math-text'), first: box('> .math-row > span:first-child > .math-text'), next: box('> .math-row > span:nth-last-child(2) > .math-text') }; // la última es la marca del eje
+      const base = (selector: string) => { const mark = document.createElement('span'); mark.style.cssText = 'display:inline-block;width:0;height:0'; document.querySelector(`.ink-formula ${selector}`)!.append(mark); const { bottom } = mark.getBoundingClientRect(); mark.remove(); return bottom / size; };
+      return { drop: base('.math-named > span + span .math-text') - base('.math-name .math-upright'), name: box('.math-name'), below: box('.math-named > span + span'), letter: box('.math-named > span + span .math-text'), first: box('> .math-row > span:first-child > .math-text'), next: box('> .math-row > span:nth-last-child(2) > .math-text') }; // la última es la marca del eje
     });
-    expect(at.below.top).toBeGreaterThan(at.first.top + 0.7);
+    // De línea base a línea base. TeX pone 0,6 (su parámetro ξ12) o algo más si lo de debajo es alto.
+    expect(at.drop).toBeGreaterThan(0.6);
+    expect(at.drop).toBeLessThan(0.72);
     expect(Math.abs(at.letter.middle - at.name.middle)).toBeLessThan(0.03);
     expect(at.next.left - at.name.right).toBeGreaterThan(0.12);
     expect(Math.abs(at.next.bottom - at.first.bottom)).toBeLessThan(0.02);

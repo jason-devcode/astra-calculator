@@ -81,7 +81,7 @@
 /* Nombres de función. Lo que un límite lleva debajo se centra bajo su nombre, que sigue apoyado en la línea. */
 .math-name { display: inline-block; }
 .math-named { display: inline-grid; justify-items: center; }
-.math-named > span + span { font-size: 0.7em; line-height: 1.1; }
+.math-named > span + span { margin-top: -0.28em; font-size: 0.7em; line-height: 1.1; }
 .math-display .math-apart { margin-left: 0.17em; }
 /* Un poco de aire tras exponentes y subíndices, como en LaTeX. */
 .math-display :is(.math-power, .math-index, .math-scripts) { margin-right: 0.05em; }
