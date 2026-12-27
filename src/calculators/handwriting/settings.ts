@@ -1,7 +1,7 @@
 /** Cómo dejó el usuario la cámara y la imagen. Se guarda en la app. */
 import type { Codec } from '@/core/persist';
 import { middleBox, type Box } from './focus';
-import { plainTone, type Tone } from './tone';
+import { activeOf, plainTone, readTone, type Tone } from './tone';
 
 export interface Settings {
   readonly mode: 'live' | 'photo';
@@ -9,9 +9,11 @@ export interface Settings {
   readonly boxed: boolean;
   readonly box: Box;
   readonly tone: Tone;
+  /** Si los filtros se eligen solos al mirar cada imagen. */
+  readonly auto: boolean;
   readonly exposure: number;
 }
-export const initialSettings: Settings = { mode: 'live', boxed: true, box: middleBox, tone: plainTone, exposure: 0 };
+export const initialSettings: Settings = { mode: 'live', boxed: true, box: middleBox, tone: plainTone, auto: true, exposure: 0 };
 
 const between = (raw: unknown, from: number, to: number): raw is number => Number.isFinite(raw) && (raw as number) >= from && (raw as number) <= to;
 
@@ -20,13 +22,14 @@ export const settingsCodec: Codec<Settings> = {
   encode: (settings) => settings,
   decode(raw) {
     if (typeof raw !== 'object' || raw === null) return undefined;
-    const { mode, boxed, box, tone, exposure } = raw as Record<string, unknown>;
-    const { x, y, width, height } = (box ?? {}) as Record<string, unknown>, { bright, contrast } = (tone ?? {}) as Record<string, unknown>;
+    const { mode, boxed, box, tone: given, auto, exposure } = raw as Record<string, unknown>;
+    const { x, y, width, height } = (box ?? {}) as Record<string, unknown>, tone = readTone(given);
     const fits = between(x, 0, 1) && between(y, 0, 1) && between(width, 0.1, 1.001 - x) && between(height, 0.1, 1.001 - y);
     return {
       mode: mode === 'photo' ? 'photo' : 'live', boxed: boxed !== false,
       box: fits ? { x, y, width, height } as Box : middleBox,
-      tone: between(bright, 0.5, 2.5) && between(contrast, 0.5, 2.5) ? { bright, contrast } : plainTone,
+      // Quien ya tenía la imagen a su gusto la conserva.
+      tone, auto: typeof auto === 'boolean' ? auto : activeOf(tone).length === 0,
       exposure: between(exposure, -100, 100) ? exposure : 0,
     };
   },

@@ -818,7 +818,7 @@ async function load(page: Page, button: string, buffer: Buffer): Promise<void> {
 test('una foto pasa a la hoja, se lee y se puede completar a mano', async ({ page }) => {
   await load(page, 'Cargar foto', await paper(page));
   await page.getByRole('button', { name: 'Leer entera' }).click();
-  await expect(formula(page)).toHaveText('7+7');
+  await expect(formula(page)).toHaveText('7+7', { timeout: 15_000 });
   await expect(page.locator('.ink-status')).toHaveText('');
   await expect(page.getByRole('button', { name: 'Cargar foto' })).toBeHidden();
   await page.reload();
@@ -871,11 +871,11 @@ test('de una foto con varias cosas se lee lo que se rodea, y luego otra', async 
     await page.mouse.up();
   };
   await circle(400, 900);
-  await expect(formula(page)).toHaveText('7');
+  await expect(formula(page)).toHaveText('7', { timeout: 15_000 });
   await more(page, 'Borrar todo');
   await page.getByRole('button', { name: 'Misma foto' }).click();
   await circle(400, 1400);
-  await expect(formula(page)).toHaveText('7+');
+  await expect(formula(page)).toHaveText('7+', { timeout: 15_000 });
 });
 
 /** Suelta un archivo encima, o lo pega. */
@@ -893,7 +893,7 @@ test('una captura se pega o se suelta sobre la hoja, y se rodea como cualquier f
     await expect(page.locator('.ink-shot')).toBeVisible();
     await expect(page.locator('.ink-drop')).toBeHidden();
     await page.getByRole('button', { name: 'Leer entera' }).click();
-    await expect(formula(page)).toHaveText('7+7');
+    await expect(formula(page)).toHaveText('7+7', { timeout: 15_000 });
     await more(page, 'Borrar todo');
   }
   await give(page, 'drop', Buffer.from('hola'), 'text/plain');
@@ -976,7 +976,7 @@ test('lo leído en vivo se guarda en las notas sin cerrar la cámara, y se vuelv
 test('corregir una guardada cambia su nota, y todo se exporta con su imagen', async ({ page }) => {
   await load(page, 'Cargar foto', await paper(page));
   await page.getByRole('button', { name: 'Leer entera' }).click();
-  await expect(formula(page)).toHaveText('7+7');
+  await expect(formula(page)).toHaveText('7+7', { timeout: 15_000 });
   await page.getByRole('button', { name: 'Guardar en las notas' }).click();
   await formula(page).getByRole('button', { name: '7' }).first().click();
   const other = page.getByRole('group', { name: 'Otras lecturas de este símbolo' }).locator('.key').nth(1), fixed = `${(await other.textContent())!}+7`;
@@ -1023,8 +1023,8 @@ test('en modo foto se saca y se lee, y la app recuerda modo y ajustes', async ({
   await page.getByRole('button', { name: 'Cámara', exact: true }).click();
   await page.getByRole('button', { name: 'Foto', exact: true }).click();
   await page.getByRole('button', { name: 'Ajustes de imagen' }).click();
-  await page.getByLabel('Contraste').fill('1.5');
-  await expect(page.locator('.ink-film video')).toHaveCSS('filter', 'brightness(1) contrast(1.5)');
+  await page.getByLabel('Contraste').fill('50'); // de 0,5 a 2,5: la mitad es 1,5
+  await expect(page.locator('.ink-film video')).toHaveCSS('filter', 'contrast(1.5)');
   await page.getByRole('button', { name: 'Sacar foto' }).click();
   await expect(formula(page)).toHaveText('7+7', { timeout: 15_000 });
   await more(page, 'Borrar todo');
@@ -1032,7 +1032,77 @@ test('en modo foto se saca y se lee, y la app recuerda modo y ajustes', async ({
   await fakeCamera(page);
   await page.getByRole('button', { name: 'Cámara', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Sacar foto' })).toBeVisible();
-  await expect(page.locator('.ink-film video')).toHaveCSS('filter', 'brightness(1) contrast(1.5)');
+  await expect(page.locator('.ink-film video')).toHaveCSS('filter', 'contrast(1.5)');
+});
+
+/** Los filtros, como se ven: su nombre en el orden en que se aplican. */
+const stack = (page: Page) => page.locator('.ink-filter span').allTextContents();
+const filter = (page: Page, name: string) => page.locator('.ink-filter').filter({ hasText: name });
+
+test('la cámara se congela, y con la imagen quieta se cambian filtros y se vuelve a leer', async ({ page }) => {
+  await fakeCamera(page);
+  await page.getByRole('button', { name: 'Cámara', exact: true }).click();
+  await expect(formula(page)).toHaveText('7+7', { timeout: 15_000 });
+  await page.getByRole('button', { name: 'Congelar' }).click();
+  await expect(page.getByRole('button', { name: 'Seguir' })).toBeVisible();
+  await expect.poll(() => page.locator('.ink-film video').evaluate((video: HTMLVideoElement) => video.paused)).toBe(true);
+  expect(await filming(page)).toBe(true);
+  // Quieta, pero no muerta: el recuadro se mueve y se lee lo que queda dentro, con otros filtros.
+  await page.getByRole('button', { name: 'Ajustes de imagen' }).click();
+  await filter(page, 'Quitar papel').getByRole('slider').fill('30');
+  await expect(page.locator('.ink-seen')).toBeVisible();
+  const focus = page.getByRole('group', { name: 'Recuadro de enfoque' });
+  await focus.focus();
+  for (let i = 0; i < 17; i++) await page.keyboard.press('ArrowDown');
+  await expect(formula(page)).toHaveText('7', { timeout: 15_000 });
+  await page.getByRole('button', { name: 'Seguir' }).click();
+  await expect.poll(() => page.locator('.ink-film video').evaluate((video: HTMLVideoElement) => video.paused)).toBe(false);
+  await page.getByRole('button', { name: 'Pasar a la hoja' }).click();
+  await expect(formula(page)).toHaveText('7');
+  expect(await filming(page)).toBe(false);
+});
+
+test('los filtros se ordenan y se ocultan como capas, y se recuerdan', async ({ page }) => {
+  await give(page, 'paste', await paper(page));
+  await page.getByRole('button', { name: 'Ajustes de imagen' }).click();
+  await expect(page.locator('[data-do=auto]')).toHaveAttribute('aria-pressed', 'true');
+  const shot = page.locator('.ink-shot'), look = () => shot.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL()), plain = await look();
+  await filter(page, 'Desenfoque').getByRole('slider').fill('100');
+  await expect(page.locator('[data-do=auto]')).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(look).not.toBe(plain);
+  const eye = filter(page, 'Desenfoque').getByRole('button', { name: 'Usar este filtro' });
+  await eye.click();
+  await expect.poll(look).toBe(plain);
+  await expect(filter(page, 'Desenfoque').getByRole('slider')).toHaveValue('100');
+  const before = await stack(page);
+  await filter(page, 'Desenfoque').getByRole('button', { name: 'Aplicarlo antes' }).click();
+  const after = await stack(page);
+  expect([after.indexOf('Desenfoque'), [...after].sort()]).toEqual([before.indexOf('Desenfoque') - 1, [...before].sort()]);
+  await page.reload();
+  await give(page, 'paste', await paper(page));
+  await page.getByRole('button', { name: 'Ajustes de imagen' }).click();
+  expect(await stack(page)).toEqual(after);
+  await expect(eye).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('button', { name: 'Sin ajustes' }).click();
+  await expect.poll(() => stack(page)).toEqual(before);
+});
+
+test('en papel cuadriculado, el ajuste automático quita la cuadrícula y se lee lo escrito', async ({ page }) => {
+  const squared = Buffer.from(await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1600, height: 1200 }), pen = canvas.getContext('2d')!;
+    pen.fillStyle = '#efe6cc';
+    pen.fillRect(0, 0, 1600, 1200);
+    Object.assign(pen, { strokeStyle: '#8d7355', lineWidth: 3 });
+    for (let at = 25; at < 1600; at += 62) pen.stroke(new Path2D(`M${at} 0l20 1200M0 ${at}l1600 -24`));
+    Object.assign(pen, { strokeStyle: '#1c2452', lineWidth: 9, lineCap: 'round', lineJoin: 'round' });
+    pen.stroke(new Path2D('M400 450h170l-105 260M680 590h170M765 505v170M980 450h170l-105 260'));
+    return canvas.toDataURL('image/png').split(',')[1]!;
+  }), 'base64');
+  await give(page, 'paste', squared);
+  await page.getByRole('button', { name: 'Ajustes de imagen' }).click();
+  await expect(filter(page, 'Quitar cuadrícula').getByRole('button', { name: 'Usar este filtro' })).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 });
+  await page.getByRole('button', { name: 'Leer entera' }).click();
+  await expect(formula(page)).toHaveText('7+7', { timeout: 15_000 });
 });
 
 test('al ir a otra calculadora la cámara se apaga, y sin permiso lo dice', async ({ page }) => {

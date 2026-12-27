@@ -31,7 +31,10 @@ export async function openCamera(video: HTMLVideoElement): Promise<Camera> {
   }
   const [track] = stream.getVideoTracks();
   // Fuera del estándar común: solo algunos móviles lo tienen.
-  const { exposureCompensation: range } = (track?.getCapabilities?.() ?? {}) as { exposureCompensation?: Range };
+  const able = (track?.getCapabilities?.() ?? {}) as { exposureCompensation?: Range } & Record<string, readonly string[] | undefined>, range = able.exposureCompensation;
+  // Enfoque, luz y blancos, que los siga ajustando la cámara: algunas se quedan con lo primero que ven.
+  const following = ['focusMode', 'exposureMode', 'whiteBalanceMode'].filter((name) => able[name]?.includes('continuous'));
+  if (following.length) void track!.applyConstraints({ advanced: [Object.fromEntries(following.map((name) => [name, 'continuous'])) as MediaTrackConstraintSet] }).catch(() => undefined);
   const small = Object.assign(document.createElement('canvas'), SKETCH), pen = small.getContext('2d', { willReadFrequently: true })!;
   return {
     exposure: range && range.max > range.min ? range : undefined,

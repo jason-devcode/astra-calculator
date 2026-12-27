@@ -165,6 +165,7 @@ const t = texts(manifest.id, es);
     <canvas class="ink-shot" data-show="picking" role="img" {...mark({ label: t('photo.view') })} hidden></canvas>
     <div class="ink-film" data-show="filming" hidden>
       <video playsinline muted {...mark({ label: t('camera.view') })}></video>
+      <canvas class="ink-seen" aria-hidden="true" hidden></canvas>
       <div class="ink-focus" data-show="boxed" role="group" tabindex="0" {...mark({ label: t('focus') })}><i data-grip></i></div>
     </div>
     <p class="ink-drop" data-show="dropping" aria-hidden="true" {...mark({ text: t('photo.drop') })} hidden>{textOf(t('photo.drop'))}</p>
@@ -173,9 +174,18 @@ const t = texts(manifest.id, es);
   <div class="ink-tools" data-show="imaging" hidden>
     <div class="ink-tune" data-show="tuning" hidden>
       <label data-show="exposes"><span {...mark({ text: t('exposure') })}>{textOf(t('exposure'))}</span><input type="range" data-value="exposure" data-input="expose" /></label>
-      <label><span {...mark({ text: t('bright') })}>{textOf(t('bright'))}</span><input type="range" min="0.5" max="2.5" step="0.05" data-value="bright" data-input="tone:bright" /></label>
-      <label><span {...mark({ text: t('contrast') })}>{textOf(t('contrast'))}</span><input type="range" min="0.5" max="2.5" step="0.05" data-value="contrast" data-input="tone:contrast" /></label>
-      <button type="button" class="key" data-do="plain" {...mark({ text: t('plain') })}>{textOf(t('plain'))}</button>
+      <div class="ink-toggles">
+        <button type="button" class="key" data-do="auto" data-pressed="auto" {...mark({ text: t('auto'), title: t('auto.why') })}>{textOf(t('auto'))}</button>
+        <button type="button" class="key" data-do="plain" {...mark({ text: t('plain') })}>{textOf(t('plain'))}</button>
+      </div>
+      <div class="ink-filters" role="group" {...mark({ label: t('filters') })} data-each="filters"><template>
+        <div class="ink-filter">
+          <button type="button" class="icon-button" data-set="do=toggle" data-pressed="on" {...mark({ label: t('filter.use'), title: t('filter.use') })}><Icon drawing={{ d: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0' }} /></button>
+          <label><span data-text="name"></span><input type="range" min="0" max="100" data-value="percent" data-set="input=slide" data-show="slides" /></label>
+          <button type="button" class="icon-button" data-set="do=up" data-enabled="canUp" {...mark({ label: t('filter.up'), title: t('filter.up') })}><Icon drawing={{ d: 'M7 14l5-5 5 5' }} /></button>
+          <button type="button" class="icon-button" data-set="do=down" data-enabled="canDown" {...mark({ label: t('filter.down'), title: t('filter.down') })}><Icon drawing={{ d: 'M7 10l5 5 5-5' }} /></button>
+        </div>
+      </template></div>
     </div>
     <div class="ink-bar">
       <p data-show="offering" {...mark({ text: t('photo.add') })} hidden>{textOf(t('photo.add'))}</p>
@@ -187,8 +197,12 @@ const t = texts(manifest.id, es);
       <button type="button" class="icon-button" data-do="leave" {...mark({ label: t('leave'), title: t('leave') })}><Icon name="close" /></button>
     </div>
     <button type="button" class="key ink-main" data-do="whole" data-show="picking" {...mark({ text: t('whole') })}>{textOf(t('whole'))}</button>
-    <button type="button" class="key ink-main" data-do="snap" data-show="shoots" {...mark({ text: t('snap') })}>{textOf(t('snap'))}</button>
-    <button type="button" class="key ink-main" data-do="keep" data-show="keeps" data-enabled="readable" {...mark({ text: t('keep') })}>{textOf(t('keep'))}</button>
+    <div class="ink-mains" data-show="filming">
+      <button type="button" class="key ink-main" data-do="freeze" data-show="moving" {...mark({ text: t('freeze'), title: t('freeze.why') })}>{textOf(t('freeze'))}</button>
+      <button type="button" class="key ink-main" data-do="freeze" data-show="frozen" {...mark({ text: t('unfreeze') })} hidden>{textOf(t('unfreeze'))}</button>
+      <button type="button" class="key ink-main" data-do="snap" data-show="shoots" {...mark({ text: t('snap') })}>{textOf(t('snap'))}</button>
+      <button type="button" class="key ink-main" data-do="keep" data-show="keeps" data-enabled="readable" {...mark({ text: t('keep') })}>{textOf(t('keep'))}</button>
+    </div>
   </div>
   <div class="ink-choices" data-show="choosing" role="group" {...mark({ label: t('choices') })} hidden>
     <div data-each="choices"><template><button type="button" class="key math" data-text="text" data-set="do=action"></button></template></div>

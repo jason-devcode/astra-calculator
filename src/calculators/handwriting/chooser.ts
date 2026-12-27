@@ -37,11 +37,11 @@ export function choiceOf(gesture: Stroke, scale: number, left: number, top: numb
   };
 }
 
-export interface Chooser { show(photo: ImageBitmap): void; dispose: Dispose }
+export interface Chooser { /** `seen` es la misma imagen, ya con sus filtros. */ show(photo: ImageBitmap, seen?: CanvasImageSource): void; dispose: Dispose }
 
 export function createChooser(canvas: HTMLCanvasElement, chosen: (choice: Choice) => void): Chooser {
   const pen = canvas.getContext('2d')!;
-  let photo: ImageBitmap | undefined;
+  let photo: ImageBitmap | undefined, look: CanvasImageSource | undefined;
   let scale = 1, left = 0, top = 0;
 
   function paint(gesture: Stroke | null = null): void {
@@ -54,7 +54,7 @@ export function createChooser(canvas: HTMLCanvasElement, chosen: (choice: Choice
     top = (height - photo.height * scale) / 2;
     pen.scale(dense, dense);
     pen.imageSmoothingQuality = 'high';
-    pen.drawImage(photo, left, top, photo.width * scale, photo.height * scale);
+    pen.drawImage(look ?? photo, left, top, photo.width * scale, photo.height * scale);
     if (!gesture) return;
     pen.beginPath();
     for (let i = 0; i < gesture.length; i += 2) pen.lineTo(gesture[i]!, gesture[i + 1]!);
@@ -72,7 +72,7 @@ export function createChooser(canvas: HTMLCanvasElement, chosen: (choice: Choice
   const resized = new ResizeObserver(() => paint());
   resized.observe(canvas);
   return {
-    show(next) { photo = next; paint(); },
+    show(next, seen) { photo = next; look = seen; paint(); },
     dispose() { stopPen(); resized.disconnect(); },
   };
 }
