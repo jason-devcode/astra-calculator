@@ -14,7 +14,7 @@ import { readModel } from './network';
 import { bindPen } from './pen';
 import { placed } from './photo';
 import { createReader } from './reader';
-import { blank, fromImage, fromStrokes, type Reading } from './reading';
+import { blank, fromImage, fromStrokes, fromText, type Reading } from './reading';
 import { spansOf } from './spans';
 import { choicesFor, isDoubtful } from './view-model';
 import type { Token } from './vision';
@@ -45,6 +45,8 @@ const mount: Mount = (root, { storage, graphics, i18n, sheets }) => {
   let looked: { strokes: readonly Stroke[]; tokens: readonly Token[] } | undefined;
   /** Símbolo que se está corrigiendo. */
   let chosen: number | undefined;
+  /** Si se está escribiendo el LaTeX. */
+  let typing = false;
   /** Lo último leído en vivo con la cámara. */
   let filmed: { strokes: readonly Stroke[]; tokens: readonly Token[]; picture: Blob } | undefined;
   /** La imagen de la que salieron esos trazos, y la nota donde ya están guardados. */
@@ -58,7 +60,7 @@ const mount: Mount = (root, { storage, graphics, i18n, sheets }) => {
     const { page, past } = store.state;
     const filled = page.strokes.length > 0;
     update({
-      ...lens.view, empty: !filled && !live && !lens.open, filled: filled && !lens.open, readable: Boolean(reading.latex) && (filled || lens.open), canUndo: past.length > 0 && !lens.open, choosing: chosen !== undefined,
+      ...lens.view, empty: !filled && !live && !lens.open, filled: filled && !lens.open, readable: Boolean(reading.latex) && (filled || lens.open), canUndo: past.length > 0 && !lens.open, choosing: chosen !== undefined, typing: typing && filled && !lens.open, editable: filled && !lens.open, latex: store.state.page.typed ?? reading.latex,
       choices: chosen === undefined ? none : choicesFor(reading.options(chosen)), status: status && i18n.t(status), reader: watcher.ready ? 'image' : 'strokes',
     });
   }
@@ -106,7 +108,11 @@ const mount: Mount = (root, { storage, graphics, i18n, sheets }) => {
   async function readPage(): Promise<void> {
     if (lens.open) return; // debajo de la foto o la cámara no se lee
     const { page } = store.state;
-    if (!page.strokes.length) return display(blank);
+    if (!page.strokes.length) {
+      typing = false;
+      return display(blank);
+    }
+    if (page.typed !== undefined) return display(fromText(page.typed));
     // Sin el orden de escritura, el lector de trazos no sirve: se espera al otro.
     if (page.photo && !watcher.ready) {
       display(blank);
@@ -139,7 +145,8 @@ const mount: Mount = (root, { storage, graphics, i18n, sheets }) => {
     chosen = undefined;
     paint();
     scene?.redraw();
-    readSoon();
+    if (store.state.page.typed !== undefined) void readPage();
+    else readSoon();
   });
   const stopSaving = persist(store, storage, codecs);
 
@@ -177,7 +184,7 @@ const mount: Mount = (root, { storage, graphics, i18n, sheets }) => {
     const data = pageCodec.encode(page), filming = lens.open && filmed;
     // Si se ha escrito algo más, la imagen ya no enseña lo mismo.
     const picture = filming ? filming.picture : origin && page.strokes.every((stroke) => origin!.strokes.has(stroke)) ? origin.picture : undefined;
-    const calculation: Calculation = { expression: reading.latex, result: '', formula: packBox(reading.box), ...(fits(data) && { data }), ...(picture && { image: picture }) };
+    const calculation: Calculation = { expression: reading.latex, result: '', formula: packBox(reading.box), ...(page.typed !== undefined && { exact: true }), ...(fits(data) && { data }), ...(picture && { image: picture }) };
     // Lo mismo, corregido: se cambia su nota en vez de añadir otra.
     if (!filming && kept && page.strokes.some((stroke) => kept!.strokes.has(stroke)) && kept.replace(calculation)) return;
     const replace = sheets.add(calculation);
@@ -219,8 +226,17 @@ const mount: Mount = (root, { storage, graphics, i18n, sheets }) => {
     undo: () => store.dispatch({ type: 'undo' }),
     clear: () => store.dispatch({ type: 'clear' }),
     copy: () => void copy(),
+    typing() {
+      typing = !typing;
+      chosen = undefined;
+      show();
+      paint();
+      if (typing) root.querySelector<HTMLElement>('.ink-latex')!.focus();
+    },
+    type: (_, text) => store.dispatch({ type: 'type', text }),
     save,
     choose(index) {
+      if (store.state.page.typed !== undefined) return; // ya está escrita a mano
       if (lens.open) return; // en vivo la fórmula cambia sola: se corrige ya en la hoja
       const at = Number(index);
       chosen = at === chosen ? undefined : at;

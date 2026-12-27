@@ -63,7 +63,12 @@ export function boxOf(tokens: readonly string[]): Box {
 
   function atom(): Box[] {
     const name = names.get(at);
-    if (name) return [box('name', ...[...name].map((letter): Box => ({ kind: 'upright', text: letter, from: at, to: at++ })))];
+    if (name) {
+      const whole = tokens[at]!.length > 1; // `\sin` de una vez, o letra a letra
+      const letters = [...name].map((letter): Box => ({ kind: 'upright', text: letter, from: at, to: whole ? at : at++ }));
+      if (whole) at++;
+      return [box('name', ...letters)];
+    }
     const index = at++, token = tokens[index]!;
     if (token === '{') {
       const parts = row('}');
@@ -96,8 +101,9 @@ export function boxOf(tokens: readonly string[]): Box {
   return wrap(row());
 }
 
-/** Letras sueltas que juntas son el nombre de una función: s, i, n. */
-const functionsIn = (tokens: readonly string[]): { readonly from: number; readonly name: string }[] => tokens.flatMap((_, from) => {
+/** Letras sueltas que juntas son el nombre de una función: s, i, n. También el nombre entero, `\sin`. */
+const functionsIn = (tokens: readonly string[]): { readonly from: number; readonly name: string }[] => tokens.flatMap((token, from) => {
+  if (FUNCTIONS.includes(token.slice(1)) && token.startsWith('\\')) return [{ from, name: token.slice(1) }];
   if (/^[a-zA-Z]$/.test(tokens[from - 1] ?? '')) return [];
   const name = FUNCTIONS.find((text) => [...text].every((letter, k) => tokens[from + k] === letter));
   return name ? [{ from, name }] : [];

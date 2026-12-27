@@ -67,7 +67,7 @@ export function mountSheets(root: HTMLElement, { storage, i18n, titleOf, open: r
     for (const article of panel.querySelectorAll('article')) if (!watched.has(article)) { watched.add(article); seen.observe(article); }
   }
 
-  const replaceOf = (id: number, calculator: string): Replace => ({ image, ...calculation }) => {
+  const replaceOf = (id: number, calculator: string): Replace => ({ image, exact: _, ...calculation }) => {
     if (!entryOf(id)) return false;
     if (image) void images.put(id, image).catch(() => undefined);
     store.dispatch({ type: 'replace', id, calculation: { calculator, ...calculation } });
@@ -167,11 +167,11 @@ export function mountSheets(root: HTMLElement, { storage, i18n, titleOf, open: r
   void images.keep(new Set(store.state.sheets.flatMap(({ entries }) => entries.map(({ id }) => id)))).catch(() => undefined);
 
   return {
-    add(calculator, { expression, result, detail, data, formula, image }) {
+    add(calculator, { expression, result, detail, data, formula, image, exact }) {
       const id = nextId(store.state.sheets), fits = opened(store.state).entries.length < ENTRY_LIMIT;
       const calculation: Saved = { calculator, expression, result, ...(detail && { detail }), ...(data !== undefined && { data }), ...(formula !== undefined && { formula }), ...(image && { pictured: true }) };
       if (image && fits) void images.put(id, image).catch(() => { unsaved = true; render(); });
-      store.dispatch({ type: 'add', at: Date.now(), calculation });
+      store.dispatch({ type: 'add', at: Date.now(), calculation, ...(exact && { reviewed: true }) });
       say();
       return fits ? replaceOf(id, calculator) : undefined;
     },

@@ -37,6 +37,8 @@ export interface Calculation {
   readonly data?: unknown;
   /** Si `expression` es LaTeX, la fórmula para dibujarla, de `packBox` en ui/math-pack. */
   readonly formula?: unknown;
+  /** El usuario la escribió o la comprobó: es exactamente lo que pone la imagen. */
+  readonly exact?: true;
   /** La imagen de la que salió. */
   readonly image?: Blob;
 }

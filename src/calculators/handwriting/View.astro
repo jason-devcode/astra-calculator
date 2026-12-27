@@ -51,7 +51,11 @@ const t = texts(manifest.id, es);
     <button type="button" class="icon-button" data-do="dismiss" {...mark({ label: t('dismiss'), title: t('dismiss') })}><Icon name="close" /></button>
   </div>
   <div class="ink-result">
-    <div class="ink-formula math math-display" role="group" {...mark({ label: t('formula') })}></div>
+    <div class="ink-read">
+      <div class="ink-formula math math-display" role="group" {...mark({ label: t('formula') })}></div>
+      <button type="button" class="icon-button" data-do="typing" data-show="editable" data-pressed="typing" {...mark({ label: t('typing'), title: t('typing') })} hidden><Icon drawing={{ d: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3' }} /></button>
+    </div>
+    <textarea class="ink-latex" rows="2" maxlength="2000" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" data-show="typing" data-value="latex" data-input="type" {...mark({ label: t('latex') })} hidden></textarea>
     <p class="ink-status" role="status" data-text="status"></p>
   </div>
   <div class="ink-keys">

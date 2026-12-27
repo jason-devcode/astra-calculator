@@ -111,6 +111,7 @@ describe('fórmulas leídas de una imagen', () => {
     const after = reduce(reduce(noted, { type: 'create' }), { type: 'replace', id, calculation: { calculator: 'prueba', expression: '2^{3}', result: '' } });
     expect(after.sheets.flatMap(({ entries }) => entries).find((entry) => entry.id === id)).toEqual({ id, at, note: 'pizarra', reviewed: true, calculation: { calculator: 'prueba', expression: '2^{3}', result: '', pictured: true } });
   });
+  it('la que escribió el usuario nace revisada', () => expect(current(play({ ...read('x'), reviewed: true } as Action)).entries[0]!.reviewed).toBe(true));
   it('revisada se marca y se desmarca, y se guarda', () => {
     const { id } = current(play(read('x'))).entries[0]!;
     const marked = reduce(play(read('x')), { type: 'review', id });
