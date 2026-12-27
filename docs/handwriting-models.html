@@ -30,7 +30,8 @@
       <tr><td>Más de 35 símbolos</td><td>39,1 %</td><td>51,7 %</td></tr>
     </tbody>
   </table>
-  <p>En 8 bits acierta el 60,8 %, frente al 61,3 % en precisión completa, en las mismas 1.529 fórmulas del examen. En un procesador de portátil tarda 34 ms por fórmula con un hilo, frente a 83 ms. Sin medir en un móvil ni dentro de la app.</p>
+  <p>En 8 bits acierta el 60,8 %, frente al 61,3 % en precisión completa, en las mismas 1.529 fórmulas del examen. En un procesador de portátil tarda 34 ms por fórmula con un hilo, frente a 83 ms. Sin medir en un móvil.</p>
+  <p>Dentro de la app, con el motor de WebAssembly y un hilo: 68,0 % de 621 fórmulas de validación sin acentos ni matrices, 81,6 % con un fallo como mucho, y 254 ms por fórmula de mediana. Si falla un solo símbolo, el correcto está entre los cuatro que se ofrecen 73 veces de 77. Con dos símbolos iguales muy separados puede leer solo uno.</p>
   <p>De los fallos, el 53 % son solo símbolos cambiados por otros parecidos (sobre todo mayúscula por minúscula, <code>ω</code> por <code>w</code> y <code>ρ</code> por <code>p</code>), el 8 % son solo de estructura y el resto, mezcla. El LaTeX sale casi siempre con las llaves bien cerradas.</p>
 </section>
 <section id="handwriting-symbols" data-kind="guide">
@@ -50,7 +51,7 @@
       <tr><td>Las mismas, con un fallo como mucho</td><td>38,5 %</td></tr>
     </tbody>
   </table>
-  <p>Con 621 fórmulas, el margen es de unos 3 puntos, y los pesos se eligieron con parte de ellas. En fórmulas enteras queda lejos del <a href="#handwriting-model">modelo de imagen</a>: lo suyo es saber qué trazo es cada símbolo, para poder corregirlo.</p>
+  <p>Con 621 fórmulas, el margen es de unos 3 puntos, y los pesos se eligieron con parte de ellas. En fórmulas enteras queda lejos del <a href="#handwriting-model">modelo de imagen</a>: por eso solo responde mientras el otro carga.</p>
 </section>
 <section id="handwriting-reference" data-kind="guide">
   <h2>Con qué se compara</h2>

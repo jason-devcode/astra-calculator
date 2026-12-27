@@ -13,8 +13,10 @@
 .ink-choices .key { height: 48px; font-size: 24px; background: var(--container-high); }
 .ink-result { flex-shrink: 0; padding: 8px; }
 .ink-formula { display: flex; align-items: center; min-height: 72px; padding: 8px 12px; overflow: auto; border-radius: var(--corner); background: var(--container); font-size: 28px; }
-/* Una parte fina, como un menos, también se puede tocar. */
-.ink-formula button { min-width: 24px; min-height: 40px; border-radius: var(--corner); font: inherit; }
+/* Cada símbolo ocupa lo suyo. Tocar cerca basta: se elige el más próximo (client.ts). */
+.ink-formula { cursor: pointer; }
+.ink-formula button { border-radius: var(--corner); font: inherit; }
+.ink-formula .math-big { font-size: 1.9em; line-height: 1.25; }
 .ink-formula .math-variable { font-style: italic; }
 .ink-formula button[data-doubt='true'] { text-decoration: underline 2px dotted var(--primary); text-underline-offset: 6px; }
 .ink-formula button[aria-pressed='true'] { background: var(--container-high); color: var(--primary); }

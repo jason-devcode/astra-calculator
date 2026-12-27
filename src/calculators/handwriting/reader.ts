@@ -8,7 +8,7 @@ import { relate } from './relation';
 import { segment, type Found, type Recognize, type Seen } from './segment';
 import { isBar } from './symbols';
 
-export interface Reading { readonly row: Row; readonly glyphs: readonly Found[] }
+export interface StrokeReading { readonly row: Row; readonly glyphs: readonly Found[] }
 
 /** Lo que la red devuelve cuando esos trazos juntos no forman un símbolo. */
 const JUNK = '<junk>';
@@ -36,13 +36,13 @@ export function createRecognizer({ symbols, labels }: Pick<Model, 'symbols' | 'l
 }
 
 /** Prepara un lector de páginas con ese modelo. */
-export function createReader(model: Model): (page: Page) => Reading {
+export function createReader(model: Model): (page: Page) => StrokeReading {
   const recognize = createRecognizer(model);
   const relation = relate(model.relation);
   return (page) => read(page, recognize, model, relation);
 }
 
-function read({ strokes, fixes }: Page, recognize: Recognize, { pair }: Model, relation: Relation): Reading {
+function read({ strokes, fixes }: Page, recognize: Recognize, { pair }: Model, relation: Relation): StrokeReading {
   const place = new Map(strokes.map((stroke, i) => [stroke, i]));
   const glyphs = segment(strokes, (group) => {
     const { options, apart } = recognize(group);

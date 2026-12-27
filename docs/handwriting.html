@@ -26,16 +26,18 @@
   <p>Prueba de sencillez: quien no lo ha visto nunca escribe una fracción y una integral sin instrucciones.</p>
 </section>
 <section id="handwriting-approach" data-kind="guide">
-  <h2>Dos reconocedores</h2>
+  <h2>Dos lectores</h2>
   <table>
-    <thead><tr><th>Entrada</th><th>Cómo se lee</th></tr></thead>
+    <thead><tr><th>Lector</th><th>Qué hace</th></tr></thead>
     <tbody>
-      <tr><td>Lienzo</td><td>Agrupar trazos, reconocer cada símbolo con un modelo pequeño y colocar los símbolos en un árbol. El LaTeX sale del árbol con reglas.</td></tr>
-      <tr><td>Foto</td><td>Un modelo de imagen lee la fórmula entera. Una fórmula por imagen.</td></tr>
+      <tr><td>De imagen</td><td>Mira la fórmula entera y escribe su LaTeX. Es el que se usa. En cada símbolo dice qué más podría ser: eso se ofrece al tocarlo.</td></tr>
+      <tr><td>De trazos</td><td>Agrupa trazos, reconoce cada símbolo y los coloca con reglas. Pesa 391 KB y responde mientras el otro carga, o si no puede cargar.</td></tr>
     </tbody>
   </table>
-  <p>Leer símbolo a símbolo permite corregir con un toque, pero acierta menos fórmulas enteras. Lo siguiente es unirlos también en el lienzo: el modelo de imagen lee la fórmula y el de símbolos dice qué trazo es cada parte (<a href="handwriting-models.html#handwriting-symbols">cifras</a>).</p>
-  <p>Una raya horizontal no se decide al dibujarla: con algo encima o debajo es una fracción; entre símbolos, un menos. Lo mismo con <code>x</code> y <code>\times</code>: se guardan varias opciones y decide el resto de la fórmula.</p>
+  <p>En las mismas 621 fórmulas de validación, el de imagen acierta enteras el 68 % y el de trazos el 26 % (<a href="handwriting-models.html">modelos</a>). Las fotos usarán el de imagen.</p>
+  <p>El de imagen corre en WebAssembly, y por eso la política de seguridad de la app instalada lleva <code>wasm-unsafe-eval</code>. No permite ejecutar JavaScript escrito como texto ni cargar código de fuera; un test impide abrirla más.</p>
+  <p>Una fracción junto a un sumatorio deja letras de 15 píxeles, y ahí el de imagen confunde <code>n</code> con <code>x</code>. Esas partes se leen también ampliadas. En 900 fórmulas con fracción queda igual (gana 1 y pierde 1, casi nunca hace falta), pero arregla las dos de letra real que lo motivaron. Hacerlo en todas las fracciones empeora: del 61 % al 57 %.</p>
+  <p>Probado y descartado, porque arreglaba casi tantas fórmulas como estropeaba: que voten los dos en cada símbolo (gana 5 y pierde 2 de 420) y dar ventaja a una letra que ya sale en la fórmula (gana 5 y pierde 5 de 830).</p>
 </section>
 </main>
 </body>

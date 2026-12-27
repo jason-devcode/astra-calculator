@@ -43,7 +43,7 @@ Several calculators share one small core, like planets around the same star. Eac
 - **Graphs that respond.** Functions, equations such as `x² + y² = 9`, draggable points and sliders. Tap a curve to read roots, extremes and intersections.
 - **Calculation sheets.** Save results from any calculator with your own notes, in as many named sheets as you need.
 - **Fits your system.** Light, dark or automatic theme; English, Spanish or automatic language.
-- **Light.** About 43 KB of compressed JavaScript in total, with no third-party runtime libraries. Each calculator and language is loaded only when needed.
+- **Light.** About 54 KB of compressed JavaScript in total. The only third-party runtime library is ONNX Runtime, used by the handwriting module alone. Each calculator and language is loaded only when needed.
 - **Responsive.** Designed mobile first, from 320 px wide phones to desktop windows.
 
 ## Tour
@@ -64,6 +64,12 @@ Several calculators share one small core, like planets around the same star. Eac
 </table>
 
 Logic gates, shifts, rotations (also through carry), parentheses with precedence, and a bit editor. Overflow wraps around exactly as it would in a register.
+
+### Handwriting
+
+Write a formula by hand and get its LaTeX. It is read on your device, with nothing sent anywhere. The clean formula appears under your writing; tap any symbol to pick another reading. Scratch something out to erase it.
+
+The models in `src/calculators/handwriting/model/` were trained on [MathWriting](https://arxiv.org/abs/2404.10690) and are licensed CC BY-NC-SA 4.0, not MIT: no commercial use.
 
 ### Graphing
 
@@ -224,4 +230,4 @@ Every push runs all of them on GitHub Actions. Expected values always come from 
 
 ## License
 
-[MIT](LICENSE) © 2026 jason-devcode
+[MIT](LICENSE) © 2026 jason-devcode, except the handwriting models, which are [CC BY-NC-SA 4.0](src/calculators/handwriting/model/LICENSE.md).

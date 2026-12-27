@@ -1,0 +1,110 @@
+/** Del LaTeX en trozos que escribe el modelo de imagen a la fórmula dibujada y al texto que se copia. */
+import type { Box } from '@/ui/math';
+import { FUNCTIONS, hasLimits, isBig, textOf } from './symbols';
+
+type Shape = Extract<Box, { parts: unknown }>['kind'];
+
+const accents: Readonly<Record<string, string>> = { '\\hat': 'ˆ', '\\widehat': 'ˆ', '\\tilde': '˜', '\\widetilde': '˜', '\\vec': '→', '\\dot': '˙', '\\ddot': '¨', '\\underline': '_' };
+
+const box = (kind: Shape, ...parts: Box[]): Box => ({ kind, parts, from: -1, to: -1 });
+
+/**
+ * La fórmula para dibujarla. `from` es el trozo del que sale cada símbolo; −1 en los conjuntos.
+ * El modelo puede equivocarse y dejar algo sin cerrar: entonces se dibuja lo que haya, con un hueco donde falte.
+ */
+export function boxOf(tokens: readonly string[]): Box {
+  let at = 0;
+  const eat = (token: string): boolean => tokens[at] === token && ++at > 0;
+  const symbol = (index: number, label = tokens[index]!): Box => ({ kind: isBig(label) ? 'big' : 'text', text: textOf(label), from: index, to: index });
+  const wrap = (parts: Box[]): Box => (parts.length ? box('row', ...parts) : box('hole'));
+
+  /** Hasta uno de esos trozos, sin gastarlo. */
+  function row(...ends: string[]): Box[] {
+    const parts: Box[] = [];
+    while (at < tokens.length && !ends.includes(tokens[at]!)) {
+      const mark = tokens[at]!;
+      if (mark === '^' || mark === '_') {
+        at++;
+        parts.push(attach(parts.pop() ?? box('hole'), mark, argument()));
+      } else parts.push(...atom());
+    }
+    return parts;
+  }
+
+  /** Lo que va entre llaves, o el siguiente símbolo si no las hay. */
+  function argument(): Box {
+    if (!eat('{')) return at < tokens.length && tokens[at] !== '}' ? wrap(atom()) : box('hole');
+    const parts = row('}');
+    eat('}');
+    return wrap(parts);
+  }
+
+  function attach(base: Box, mark: '^' | '_', script: Box): Box {
+    if (base.kind === 'big' && hasLimits(tokens[base.from]!)) return mark === '^' ? box('limits', base, script, box('row')) : box('limits', base, box('row'), script);
+    if (base.kind === 'limits') return mark === '^' ? box('limits', base.parts[0]!, script, base.parts[2]!) : box('limits', base.parts[0]!, base.parts[1]!, script);
+    if ('parts' in base && base.kind === 'index' && mark === '^') return box('scripts', base.parts[0]!, script, base.parts[1]!);
+    if ('parts' in base && base.kind === 'power' && mark === '_') return box('scripts', base.parts[0]!, base.parts[1]!, script);
+    return box(mark === '^' ? 'power' : 'index', base, script);
+  }
+
+  function table(): Box {
+    argument(); // el nombre: siempre `matrix`
+    const rows: Box[] = [];
+    do {
+      const cells: Box[] = [];
+      do cells.push(wrap(row('&', '\\\\', '\\end'))); while (eat('&'));
+      rows.push(box('cells', ...cells));
+    } while (eat('\\\\'));
+    if (eat('\\end')) argument();
+    return box('table', ...rows);
+  }
+
+  function atom(): Box[] {
+    const index = at++, token = tokens[index]!;
+    if (token === '{') {
+      const parts = row('}');
+      eat('}');
+      return parts;
+    }
+    if (token === '\\frac') return [box('fraction', argument(), argument())];
+    if (token === '\\sqrt') {
+      if (!eat('[')) return [box('root', argument())];
+      const degree = wrap(row(']', '{'));
+      eat(']');
+      return [box('power', box('hole'), degree), box('root', argument())];
+    }
+    if (token === '\\overline') return [box('over', argument())];
+    if (token === '\\begin') return [table()];
+    if (token === '\\mathbb' || token === '\\mathcal') {
+      const letter = at + (tokens[at] === '{' ? 1 : 0);
+      const label = tokens[letter];
+      if (label === undefined || !/^[A-Z]$/.test(label)) return [argument()];
+      argument();
+      return [symbol(letter, `${token}{${label}}`)];
+    }
+    if (token in accents) return [box('accent', argument(), { kind: 'text', text: accents[token]!, from: -1, to: -1 })];
+    return token === '}' || token === '\\end' || token === '\\\\' || token === '&' ? [] : [symbol(index)];
+  }
+
+  return wrap(row());
+}
+
+/** Une trozos de LaTeX. `\pi r` necesita el espacio; `\pi+` no. */
+export const glue = (parts: readonly string[]): string => parts.reduce((all, part) => all + (/\\[a-zA-Z]+$/.test(all) && /^[a-zA-Z]/.test(part) ? ' ' : '') + part, '');
+
+const matrices: Readonly<Record<string, string>> = { '[]': 'bmatrix', '()': 'pmatrix', '||': 'vmatrix' };
+
+/** El texto que se copia, con las funciones por su nombre y los corchetes de una matriz creciendo con ella. */
+export function latexOf(tokens: readonly string[]): string {
+  const parts: string[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const alone = !/^[a-zA-Z]$/.test(tokens[i - 1] ?? '');
+    const name = alone && FUNCTIONS.find((text) => [...text].every((letter, k) => tokens[i + k] === letter) && !/^[a-zA-Z]$/.test(tokens[i + text.length] ?? ''));
+    parts.push(name ? `\\${name}` : tokens[i]!);
+    if (name) i += name.length - 1;
+  }
+  return glue(parts).replace(/([[(|])\\begin\{matrix\}((?:(?!\\begin|\\end).)*)\\end\{matrix\}([\])|])/g, (whole, open: string, inside: string, close: string) => {
+    const kind = matrices[open + close];
+    return kind ? `\\begin{${kind}}${inside}\\end{${kind}}` : whole;
+  });
+}

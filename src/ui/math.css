@@ -20,3 +20,15 @@
 .math-scripts { display: inline-grid; grid-template-columns: auto auto; align-items: center; }
 .math-scripts > span:first-child { grid-row: span 2; }
 .math-scripts > span + span { font-size: 0.7em; }
+.math-over { display: inline-block; border-top: 1.5px solid; }
+.math-accent { display: inline-grid; justify-items: center; }
+.math-accent > span + span { order: -1; height: 0.35em; line-height: 0.7em; }
+.math-table { display: inline-table; vertical-align: middle; }
+.math-table > span { display: table-row; }
+.math-cells { display: contents; }
+.math-cells > span { display: table-cell; padding: 2px 0.4em; text-align: center; vertical-align: middle; }
+/* Como en un libro: una integral o un sumatorio miden el doble que una letra. */
+.math-big { font-size: 1.9em; line-height: 1.25; }
+.math-limits { display: inline-grid; justify-items: center; margin: 0 0.1em; }
+.math-limits > span + span { font-size: 0.65em; line-height: 1.5; order: 1; }
+.math-limits > span:nth-child(2) { order: -1; }

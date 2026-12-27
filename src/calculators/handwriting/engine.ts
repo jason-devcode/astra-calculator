@@ -1,9 +1,15 @@
 /** Lo escrito y lo corregido. No sabe de pantallas ni de redes. */
 import { scratched, simplify, type Stroke } from './ink';
+import type { Said } from './said';
 
 /** «Estos trazos son este símbolo», dicho por el usuario. */
 export interface Fix { readonly strokes: readonly number[]; readonly label: string }
-export interface Page { readonly strokes: readonly Stroke[]; readonly fixes: readonly Fix[] }
+export interface Page {
+  readonly strokes: readonly Stroke[];
+  readonly fixes: readonly Fix[];
+  /** Correcciones sobre la fórmula leída entera. */
+  readonly said?: Said;
+}
 export interface State {
   readonly page: Page;
   /** Páginas anteriores, para deshacer. No se guardan entre sesiones. */
@@ -12,6 +18,7 @@ export interface State {
 export type Action =
   | { readonly type: 'draw'; readonly stroke: Stroke }
   | { readonly type: 'fix'; readonly fix: Fix }
+  | { readonly type: 'say'; readonly said: Said }
   | { readonly type: 'undo' | 'clear' };
 
 export const STROKES = 400;
@@ -24,9 +31,11 @@ export const initialState: State = { page: emptyPage, past: [] };
 
 const same = (a: readonly number[], b: readonly number[]): boolean => a.length === b.length && a.every((value) => b.includes(value));
 
-function without({ strokes, fixes }: Page, gone: readonly number[]): Page {
+function without(page: Page, gone: readonly number[]): Page {
+  const { strokes, fixes } = page;
   const kept = strokes.flatMap((_, i) => (gone.includes(i) ? [] : [i]));
   return {
+    ...page,
     strokes: kept.map((i) => strokes[i]!),
     fixes: fixes.filter((fix) => !fix.strokes.some((i) => gone.includes(i))).map((fix) => ({ ...fix, strokes: fix.strokes.map((i) => kept.indexOf(i)) })),
   };
@@ -46,6 +55,7 @@ export function reduce(state: State, action: Action): State {
       const others = page.fixes.filter((fix) => !fix.strokes.some((i) => action.fix.strokes.includes(i)));
       return turn({ ...page, fixes: [...others, action.fix] });
     }
+    case 'say': return turn({ ...page, said: action.said });
     case 'undo': return past.length ? { page: past.at(-1)!, past: past.slice(0, -1) } : state;
     case 'clear': return page.strokes.length ? turn(emptyPage) : state;
   }

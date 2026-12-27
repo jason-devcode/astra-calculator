@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 test.beforeEach(async ({ page }) => {
   await page.goto('/#handwriting');
   await expect(page.locator('[data-calculator=handwriting] canvas')).toBeVisible();
-  await expect(page.locator('.ink-status')).toBeEmpty(); // el lector ya está cargado
+  await expect(page.locator('.ink')).toHaveAttribute('data-reader', 'image', { timeout: 20_000 }); // el modelo grande ya está cargado
 });
 
 /** Escribe con el ratón. Cada trazo, sus puntos desde la esquina de la hoja. */
@@ -50,13 +50,47 @@ test('un símbolo se corrige tocándolo y eligiendo otro', async ({ page }) => {
   await expect(formula(page)).toHaveText('7');
 });
 
+test('una corrección sigue puesta al escribir más', async ({ page }) => {
+  await write(page, seven(30, 40));
+  await formula(page).getByRole('button', { name: '7' }).click();
+  const others = page.getByRole('group', { name: 'Otras lecturas de este símbolo' }).locator('.key');
+  const other = (await others.nth(1).textContent())!;
+  await others.nth(1).click();
+  await expect(formula(page)).toHaveText(other);
+  await write(page, ...plus(85, 44), seven(150, 40));
+  await expect(formula(page)).toHaveText(`${other}+7`);
+});
+
+test('tocar al lado de un símbolo elige el más cercano', async ({ page }) => {
+  await write(page, seven(60, 40));
+  const box = (await formula(page).getByRole('button', { name: '7' }).boundingBox())!;
+  await page.mouse.click(box.x + box.width + 12, box.y + box.height / 2);
+  await expect(page.getByRole('group', { name: 'Otras lecturas de este símbolo' })).toBeVisible();
+});
+
+test('un sumatorio es más grande que una letra, con sus límites sin pisarse', async ({ page }) => {
+  const sizes = await page.evaluate(async () => {
+    const { draw } = await import(/* @vite-ignore */ '/src/ui/math.ts' as string);
+    const { boxOf } = await import(/* @vite-ignore */ '/src/calculators/handwriting/tex.ts' as string);
+    document.querySelector('.ink-formula')!.replaceChildren(draw(boxOf(['\\sum', '_', '{', 'k', '}', '^', '{', 'n', '}', 'k'])));
+    const font = (element: Element): number => parseFloat(getComputedStyle(element).fontSize);
+    const box = (element: Element): DOMRect => element.getBoundingClientRect();
+    const [sum, above, below] = [...document.querySelectorAll('.math-limits > span')];
+    const letter = document.querySelector('.ink-formula > .math-row > span:last-child .math-text')!;
+    return { ratio: font(document.querySelector('.math-big')!) / font(letter), limit: font(above!.querySelector('.math-text')!) / font(letter), apart: box(above!).bottom <= box(sum!).top + 1 && box(sum!).bottom <= box(below!).top + 1 };
+  });
+  expect(sizes.ratio).toBeCloseTo(1.9, 1);
+  expect(sizes.limit).toBeCloseTo(0.65, 1);
+  expect(sizes.apart).toBe(true);
+});
+
 test('se deshace, se tacha y se borra', async ({ page }) => {
-  await write(page, seven(30, 40), seven(110, 40));
+  await write(page, seven(30, 40), seven(75, 40));
   await expect(formula(page)).toHaveText('77');
   await page.getByRole('button', { name: 'Deshacer' }).click();
   await expect(formula(page)).toHaveText('7');
-  await write(page, seven(110, 40));
-  await write(page, Array.from({ length: 9 }, (_, i): [number, number] => [i % 2 ? 160 : 95, 40 + i * 6]));
+  await write(page, seven(75, 40));
+  await write(page, Array.from({ length: 9 }, (_, i): [number, number] => [i % 2 ? 120 : 65, 40 + i * 6]));
   await expect(formula(page)).toHaveText('7');
   await page.getByRole('button', { name: 'Borrar todo' }).click();
   await expect(formula(page)).toBeEmpty();
@@ -68,6 +102,16 @@ test('lo escrito sigue ahí al volver a abrir', async ({ page }) => {
   await expect(formula(page)).toHaveText('7');
   await page.reload();
   await expect(formula(page)).toHaveText('7');
+});
+
+test('si el modelo grande no carga, lee el pequeño', async ({ page }) => {
+  await page.route('**/*.onnx*', (route) => route.abort());
+  await page.reload();
+  await expect(page.locator('[data-calculator=handwriting][data-mounted] canvas')).toBeVisible();
+  await expect(page.locator('.ink-status')).toBeEmpty();
+  await write(page, seven(30, 40), ...plus(85, 44), seven(150, 40));
+  await expect(formula(page)).toHaveText('7+7');
+  await expect(page.locator('.ink')).toHaveAttribute('data-reader', 'strokes');
 });
 
 test('cambia de idioma sin perder lo escrito', async ({ page }) => {

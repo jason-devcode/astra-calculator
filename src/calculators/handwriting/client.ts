@@ -3,20 +3,23 @@ import { persist, restore } from '@/core/persist';
 import { createStore } from '@/core/store';
 import { bindActions, bindView } from '@/ui/hyper';
 import { draw } from '@/ui/math';
+import { lookCloser } from './closer';
 import { pageCodec } from './codecs';
 import { initialState, reduce, type State } from './engine';
 import { frameOf, type Stroke } from './ink';
-import { boxOf, latexOf } from './latex';
 import modelUrl from './model/symbols.bin?url';
 import { readModel } from './network';
 import { bindPen } from './pen';
-import { createReader, type Reading } from './reader';
-import type { Found } from './segment';
+import { createReader } from './reader';
+import { blank, fromImage, fromStrokes, type Reading } from './reading';
 import { choicesFor, isDoubtful } from './view-model';
+import type { Token } from './vision';
+import { createWatcher } from './watcher';
 
 const THICKNESS = 3;
 const codecs = { page: pageCodec };
-const blank: Reading = { row: [], glyphs: [] };
+/** Hasta dónde vale tocar cerca de un símbolo. */
+const NEAR = 24;
 
 const colorOf = (host: HTMLElement, name: string): Rgba => {
   const n = parseInt(getComputedStyle(host).getPropertyValue(`--${name}`).trim().slice(1), 16);
@@ -32,9 +35,11 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
   let scene: Scene | undefined;
   let live: Stroke | null = null;
   let read: ReturnType<typeof createReader> | undefined;
-  let reading = blank;
+  let reading: Reading = blank;
+  /** Lo último que leyó el modelo de imagen y para qué trazos: al corregir no hace falta volver a mirar. */
+  let looked: { strokes: readonly Stroke[]; tokens: readonly Token[] } | undefined;
   /** Símbolo que se está corrigiendo. */
-  let chosen: Found | undefined;
+  let chosen: number | undefined;
   /** Clave del aviso, para que cambie con el idioma. */
   let status: '' | 'loading' | 'load.failed' | 'copied' | 'copy.failed' = 'loading';
   /** Si lo guardado se escribió en una pantalla mayor, se ve más pequeño en vez de cortado. */
@@ -45,41 +50,59 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
     const filled = page.strokes.length > 0;
     update({
       empty: !filled && !live, filled, canUndo: past.length > 0, choosing: chosen !== undefined,
-      choices: chosen ? choicesFor(chosen) : none, status: status && i18n.t(status),
+      choices: chosen === undefined ? none : choicesFor(reading.options(chosen)), status: status && i18n.t(status), reader: watcher.ready ? 'image' : 'strokes',
     });
   }
   const none: readonly never[] = [];
 
   /** Cada símbolo es un botón: tocarlo ofrece otras lecturas. */
   function show(): void {
-    const content = reading.row.length ? [draw(boxOf(reading.row, (glyph) => reading.glyphs.indexOf(glyph as Found)))] : [];
-    for (const part of content.flatMap((element) => [...element.querySelectorAll<HTMLElement>('.math-text')])) {
-      const glyph = reading.glyphs[Number(part.dataset['from'])]!;
+    const content = reading.box ? [draw(reading.box)] : [];
+    for (const part of content.flatMap((element) => [...element.querySelectorAll<HTMLElement>('.math-text, .math-big')])) {
+      const at = Number(part.dataset['from']);
+      if (at < 0) continue;
       const button = document.createElement('button');
       button.type = 'button';
       button.className = part.className;
       button.textContent = part.textContent;
-      button.dataset['do'] = `choose:${part.dataset['from']}`;
-      button.dataset['doubt'] = String(isDoubtful(glyph));
-      button.setAttribute('aria-pressed', String(glyph === chosen));
+      button.dataset['do'] = `choose:${at}`;
+      button.dataset['doubt'] = String(isDoubtful(reading.options(at)));
+      button.setAttribute('aria-pressed', String(at === chosen));
       part.replaceWith(button);
     }
     formula.replaceChildren(...content);
   }
 
-  function readPage(): void {
+  function display(next: Reading): void {
     chosen = undefined;
-    reading = read && store.state.page.strokes.length ? read(store.state.page) : blank;
+    reading = next;
     show();
     paint();
+  }
+
+  async function readPage(): Promise<void> {
+    const { page } = store.state;
+    if (!page.strokes.length) return display(blank);
+    if (!watcher.ready) return display(read ? fromStrokes(read(page)) : blank);
+    if (looked?.strokes !== page.strokes) {
+      const fresh = (): boolean => !disposed && store.state.page.strokes === page.strokes;
+      const look = async (strokes: readonly Stroke[]): Promise<readonly Token[] | null> => (fresh() ? watcher.read(strokes) : null);
+      const first = await look(page.strokes);
+      const tokens = first && read ? await lookCloser(first, page.strokes, read({ ...page, fixes: [] }).row, look) : first;
+      if (disposed || !tokens) return; // ya se está leyendo algo más nuevo
+      looked = { strokes: page.strokes, tokens };
+    }
+    if (looked.strokes === store.state.page.strokes) display(fromImage(looked.tokens, store.state.page.said));
   }
 
   // Leer tarda más que un fotograma: primero se ve el trazo, y si ya se está escribiendo otro, se espera a que acabe.
   let waiting = 0;
   function readSoon(): void {
     clearTimeout(waiting);
-    waiting = window.setTimeout(() => (live ? readSoon() : readPage()), 60);
+    waiting = window.setTimeout(() => (live ? readSoon() : void readPage()), 60);
   }
+
+  const watcher = createWatcher(() => void readPage());
 
   const unsubscribe = store.subscribe(() => {
     if (status === 'copied' || status === 'copy.failed') status = '';
@@ -103,9 +126,10 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
   });
 
   async function copy(): Promise<void> {
-    if (!read) return;
+    const { latex } = reading;
+    if (!latex) return;
     try {
-      await navigator.clipboard.writeText(latexOf(read(store.state.page).row));
+      await navigator.clipboard.writeText(latex);
       status = 'copied';
     } catch {
       status = 'copy.failed';
@@ -118,8 +142,8 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
     clear: () => store.dispatch({ type: 'clear' }),
     copy: () => void copy(),
     choose(index) {
-      const glyph = reading.glyphs[Number(index)];
-      chosen = glyph === chosen ? undefined : glyph;
+      const at = Number(index);
+      chosen = at === chosen ? undefined : at;
       show();
       paint();
     },
@@ -129,9 +153,21 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
       paint();
     },
     fix(label) {
-      if (chosen) store.dispatch({ type: 'fix', fix: { strokes: chosen.strokes, label } });
+      if (chosen !== undefined) store.dispatch(reading.fix(chosen, label));
     },
   });
+
+  // Los símbolos son pequeños: si se toca al lado de uno, vale el más cercano.
+  const stop = new AbortController();
+  formula.addEventListener('click', (event) => {
+    if ((event.target as Element).closest('button')) return;
+    const distance = (button: Element): number => {
+      const { left, right, top, bottom } = button.getBoundingClientRect();
+      return Math.hypot(Math.max(left - event.clientX, 0, event.clientX - right), Math.max(top - event.clientY, 0, event.clientY - bottom));
+    };
+    const [near] = [...formula.querySelectorAll('button')].sort((a, b) => distance(a) - distance(b));
+    if (near && distance(near) <= NEAR) near.click();
+  }, { signal: stop.signal });
 
   void graphics.scene(host, (surface, width, height) => {
     const { strokes } = store.state.page;
@@ -156,7 +192,7 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
     read = createReader(readModel(file));
     status = '';
   }, () => { status = 'load.failed'; }).then(() => {
-    if (!disposed) readPage();
+    if (!disposed) void readPage();
   });
 
   const theme = new MutationObserver(() => scene?.redraw());
@@ -170,6 +206,8 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
     theme.disconnect();
     unsubscribe();
     stopSaving();
+    watcher.dispose();
+    stop.abort();
     stopPen();
     stopActions();
     stopLanguage();

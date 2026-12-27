@@ -1,14 +1,14 @@
-import type { Glyph } from './layout';
+import type { Option } from './layout';
 import { largeOf, smallOf, textOf } from './symbols';
 
 const CHOICES = 3;
 
 /** Por debajo de esta probabilidad se subraya: conviene mirarlo. */
 const SURE = 0.6;
-export const isDoubtful = ({ options }: Glyph): boolean => options[0]!.score < Math.log(SURE);
+export const isDoubtful = (options: readonly Option[]): boolean => options[0]!.score < Math.log(SURE);
 
 /** Otras lecturas de un símbolo. Su gemelo de otro tamaño va siempre: es lo que más se confunde. */
-export function choicesFor({ options }: Glyph): { readonly text: string; readonly action: string }[] {
+export function choicesFor(options: readonly Option[]): { readonly text: string; readonly action: string }[] {
   const [first, ...rest] = options.map(({ label }) => label);
   const small = smallOf(first!);
   const twin = small && (small === first ? largeOf(small) : small);

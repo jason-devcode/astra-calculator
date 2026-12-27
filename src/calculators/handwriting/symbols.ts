@@ -22,9 +22,15 @@ const operators = new Set(list('+ - = < > * \\times \\cdot \\pm \\mp \\div \\le 
 /** Signos que van entre dos cosas: nunca llevan exponente. */
 export const isOperator = (label: string): boolean => operators.has(label);
 const limited = new Set(list('\\sum \\prod \\bigcup \\bigcap \\bigoplus \\bigotimes \\bigwedge \\bigvee'));
+/** Los que se escriben más grandes que una letra. */
+export const isBig = (label: string): boolean => limited.has(label) || label === '\\int' || label === '\\oint';
 /** Los que llevan sus límites encima y debajo. */
 export const hasLimits = (label: string): boolean => limited.has(label);
 export const isOpening = (label: string): boolean => label === '(' || label === '[' || label === '\\{';
+
+/** Trozos que ordenan la fórmula: no son un símbolo que se pueda señalar. */
+const STRUCTURE: ReadonlySet<string> = new Set(['{', '}', '^', '_', '&', '\\\\', '\\frac', '\\begin', '\\end', '\\mathbb', '\\mathcal', '\\hat', '\\tilde', '\\vec', '\\dot', '\\ddot', '\\overline', '\\underline', '\\widehat', '\\widetilde']);
+export const isSymbol = (label: string): boolean => !STRUCTURE.has(label);
 
 /** Parejas con el mismo dibujo y distinto tamaño: la pequeña y la grande. */
 const cased = new Map(list('c o s u v w x z k p').map((letter) => [letter, letter.toUpperCase()]));
