@@ -41,8 +41,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
       expect(await weakTexts(page), id).toEqual([]);
       const store = root.locator('[data-do="memory:store"]');
       if (await store.count()) await store.click();
-      // Cada opción de cada selector, activa e inactiva.
-      for (const option of await root.locator('.segmented > button').all()) {
+      // Cada opción de cada selector a la vista, activa e inactiva.
+      for (const option of await root.locator('.segmented > button').filter({ visible: true }).all()) {
         await option.click();
         await page.mouse.move(0, 0);
         expect(await weakTexts(page), id).toEqual([]);

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
@@ -128,6 +129,9 @@ test('lo leído en vivo se guarda en las notas sin cerrar la cámara, y se vuelv
   const entry = page.locator('.sheets-entry');
   await expect(entry).toHaveCount(1);
   await expect(entry.locator('.sheets-calculation')).toHaveText('7+7');
+  await expect(entry.locator('.sheets-formula')).toHaveText('7+7');
+  // La imagen es el recorte del recuadro, no la foto entera.
+  await expect.poll(() => entry.locator('canvas').evaluate((canvas: HTMLCanvasElement) => [canvas.width, canvas.height])).toEqual([1152, 288]);
   await entry.getByRole('button', { name: 'Abrir' }).click();
   await expect(page.locator('.ink-film')).toBeHidden();
   await expect(formula(page)).toHaveText('7+7');
@@ -135,6 +139,29 @@ test('lo leído en vivo se guarda en las notas sin cerrar la cámara, y se vuelv
   await page.reload();
   await page.locator('[data-open-sheets]').first().evaluate((button: HTMLElement) => button.click());
   await expect(entry.getByRole('textbox')).toHaveValue('de la pizarra');
+});
+
+test('corregir una guardada cambia su nota, y todo se exporta con su imagen', async ({ page }) => {
+  await load(page, 'Cargar foto', await paper(page));
+  await page.getByRole('button', { name: 'Leer entera' }).click();
+  await expect(formula(page)).toHaveText('7+7');
+  await page.getByRole('button', { name: 'Guardar en las notas' }).click();
+  await formula(page).getByRole('button', { name: '7' }).first().click();
+  const other = page.getByRole('group', { name: 'Otras lecturas de este símbolo' }).locator('.key').nth(1), fixed = `${(await other.textContent())!}+7`;
+  await other.click();
+  await expect(formula(page)).toHaveText(fixed);
+  await page.getByRole('button', { name: 'Guardar en las notas' }).click();
+  await page.locator('.toast').getByRole('button', { name: 'Añadir nota' }).click();
+  await expect(page.locator('.sheets-entry')).toHaveCount(1);
+  await expect(page.locator('.sheets-formula')).toHaveText(fixed);
+  await expect(page.getByRole('button', { name: 'Revisada' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Ver todas las hojas' }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exportar todo en un .zip' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^astra-\d{4}-\d\d-\d\d\.zip$/);
+  const bytes = readFileSync(await file.path());
+  expect([bytes.subarray(0, 4).toString('hex'), bytes.includes('images/00002.jpg'), bytes.includes('"reviewed": true'), bytes.includes(Buffer.from('ffd8ff', 'hex'))]).toEqual(['504b0304', true, true, true]);
 });
 
 test('en modo foto se saca y se lee, y la app recuerda modo y ajustes', async ({ page }) => {

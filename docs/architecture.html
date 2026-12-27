@@ -32,17 +32,7 @@
     <li><code>storage</code>: guarda preferencias, con espacio de nombres por calculadora. Lo leído es <code>unknown</code>: hay que validarlo. Para guardar partes del estado, <code>persist</code> y <code>restore</code> de <code>src/core/persist.ts</code> con un <code>Codec</code> por parte, que descarta lo dañado. La cuenta a medias va aparte, con <code>flowCodec</code> y <code>persistPart</code>, porque sus datos solo valen juntos.</li>
     <li><code>i18n</code>: <code>t(clave, huecos?)</code> con los textos de la propia calculadora y los comunes de <code>src/ui/i18n/</code>, ya cargados, y <code>subscribe</code> para repintar al cambiar de idioma.</li>
     <li><code>graphics.scene(host, draw, prefer?)</code>: crea un canvas y llama a <code>draw(surface, ancho, alto)</code> al montar, al redimensionar y si cambia el backend.</li>
-    <li><code>sheets.add({ expression, result, detail?, data? })</code>: guarda una cuenta en la hoja abierta. Con <code>data</code>, la hoja ofrece «Abrir» y se lo devuelve a <code>sheets.onOpen(handler)</code>, abriendo antes la calculadora si hace falta. Es JSON que solo entiende quien lo guardó, y hay que validarlo. Con <code>Calculator</code> basta con usar <code>historyRow</code> en el presentador y <code>keepRow</code> en la acción <code>keep</code>.</li>
-  </ul>
-</section>
-<section id="sheets" data-kind="module" data-source="src/sheets/">
-  <h2>Hojas</h2>
-  <p>Cuentas guardadas con sus notas, de todas las calculadoras juntas. Se guardan desde el historial y se abren desde ahí o desde el menú, así que la pantalla de calcular no cambia.</p>
-  <ul>
-    <li>La cuenta se guarda como texto, tal como se leía: la hoja sigue sirviendo aunque se borre la calculadora.</li>
-    <li>Cada cambio se guarda al momento. Si no queda espacio, se avisa. Al llegar al máximo (500 por hoja, 100 hojas) no se tira nada antiguo.</li>
-    <li>Borrar no pide confirmación: se puede deshacer hasta el siguiente cambio.</li>
-    <li>Escribir una nota no rehace la lista, porque el campo perdería el foco (<code>presenter.ts</code>).</li>
+    <li><code>sheets.add(cuenta)</code> y <code>sheets.onOpen(handler)</code>: guardar en las <a href="sheets.html">hojas</a> y volver a abrir lo guardado.</li>
   </ul>
 </section>
 <section id="flow-core" data-kind="module" data-source="src/core/flow.ts">

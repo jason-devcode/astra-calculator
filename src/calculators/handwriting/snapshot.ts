@@ -17,6 +17,20 @@ export async function openPhoto(file: Blob): Promise<ImageBitmap> {
   return small;
 }
 
+/** Un trozo de la imagen tal como es, sin ajustes: para guardarlo con lo leído. Sin los datos de la foto, como el lugar. */
+export async function cutOf(image: ImageBitmap, part: Frame = { left: 0, top: 0, right: image.width, bottom: image.height }): Promise<Blob> {
+  const left = Math.max(Math.floor(part.left), 0), top = Math.max(Math.floor(part.top), 0);
+  const across = Math.max(Math.min(Math.ceil(part.right), image.width) - left, 1), down = Math.max(Math.min(Math.ceil(part.bottom), image.height) - top, 1);
+  const scale = Math.min(LARGEST / Math.max(across, down), 1);
+  const canvas = Object.assign(document.createElement('canvas'), { width: Math.max(Math.round(across * scale), 1), height: Math.max(Math.round(down * scale), 1) });
+  const pen = canvas.getContext('2d')!;
+  pen.fillStyle = '#fff';
+  pen.fillRect(0, 0, canvas.width, canvas.height);
+  pen.imageSmoothingQuality = 'high';
+  pen.drawImage(image, left, top, across, down, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve, reject) => { canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('sin imagen'))), 'image/jpeg', 0.9); });
+}
+
 /** La luz de cada píxel de la foto, o de una parte. */
 export function grayOf(photo: ImageBitmap, part: Frame = { left: 0, top: 0, right: photo.width, bottom: photo.height }, tone: Tone = plainTone, largest = LARGEST): Gray & { readonly scale: number; readonly left: number; readonly top: number } {
   const left = Math.max(Math.floor(part.left), 0), top = Math.max(Math.floor(part.top), 0);
