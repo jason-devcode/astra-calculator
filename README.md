@@ -28,7 +28,7 @@ Free. Click your system and the download starts:
 
 <table>
 <tr>
-<td align="center"><img src="docs/screenshots/graphing-desktop.png" width="590" alt="Graphing calculator with a cubic, a circle, a tangent and a point, showing the maximum of the cubic, light theme"></td>
+<td align="center"><img src="docs/screenshots/graphing-desktop.png" width="590" alt="Graphing calculator with a cubic, a circle, a cosine and a point, showing the maximum of the cubic, light theme"></td>
 <td align="center"><img src="docs/screenshots/graphing-phone.png" width="190" alt="The same graph on a phone, dark theme, with a slider under it"></td>
 </tr>
 </table>
@@ -79,14 +79,26 @@ Logic gates, shifts, rotations (also through carry), parentheses with precedence
 
 ### Handwriting
 
+<div align="center"><img src="docs/screenshots/handwriting-desktop.png" width="840" alt="A page with a handwritten sum in a box and its LaTeX preview, a cartesian plane with two vectors, a triangle with its angles and notes"></div>
+
 <table>
 <tr>
 <td width="33%" align="center"><img src="docs/screenshots/handwriting-page.png" width="260" alt="A handwritten sum on the page and the clean formula under it"></td>
+<td width="33%" align="center"><img src="docs/screenshots/handwriting-preview.png" width="260" alt="Notebook paper with two formulas and the LaTeX preview of the first one"></td>
+<td width="33%" align="center"><img src="docs/screenshots/handwriting-geometry.png" width="260" alt="A cartesian plane with two vectors, its options, and a triangle with its angles"></td>
+</tr>
+<tr>
+<td align="center">Write, and read the clean formula below</td>
+<td align="center">Preview, copy or correct each formula where it is</td>
+<td align="center">Draw planes, vectors, triangles and angles</td>
+</tr>
+<tr>
+<td width="33%" align="center"><img src="docs/screenshots/handwriting-resize.png" width="260" alt="A selected formula with handles to resize it and its actions"></td>
 <td width="33%" align="center"><img src="docs/screenshots/handwriting-camera.png" width="260" alt="The camera reading a formula on squared paper inside a focus box"></td>
 <td width="33%" align="center"><img src="docs/screenshots/handwriting-note.png" width="260" alt="A saved note with the image, the formula, its LaTeX and a comment"></td>
 </tr>
 <tr>
-<td align="center">Write, and read the clean formula below</td>
+<td align="center">Move it, resize it or adjust a single stroke</td>
 <td align="center">Read paper live, inside a focus box</td>
 <td align="center">Keep it with its image and your notes</td>
 </tr>
@@ -101,10 +113,13 @@ The page has no edges: zoom from 10% to 3000% and write as many formulas as you 
 - **Room to write.** One row of tools; everything else unfolds when you need it. Fold the formula away, or go full screen and keep writing.
 - **Several formulas.** The app works out which strokes belong together. If it gets it wrong, circle them and say so.
 - **LaTeX at a glance.** Every formula has a small `TeX` button that previews it, copies it or lets you correct it.
-- **LaTeX on the page.** Turn any formula into LaTeX right where you wrote it, move it, correct it, and go back to your handwriting whenever you want. Download the page as an image.
+- **LaTeX on the page.** Turn any formula into LaTeX right where you wrote it, move it, correct it, and go back to your handwriting whenever you want. Download the page as an image, or the whole canvas as a PDF.
 - **Notebook paper.** Squares or ruled lines at the spacing you choose, with a magnet that settles each formula on its line.
 - **Pick it up and move it.** Hold a formula until it lifts, or drag the handle next to it, and drop it anywhere.
-- **Select and move.** Circle what you wrote to move, duplicate or delete it. Undo and redo everything.
+- **Select and resize.** Circle what you wrote to move, resize, duplicate or delete it. Undo and redo everything.
+- **Adjust strokes.** If a formula is misread, move or stretch a single stroke and watch its LaTeX change.
+- **Drawing mode.** One button switches between writing formulas and drawing freely. Drawings are never read as math.
+- **Geometry.** Triangles and angles with letters, Greek ones included, or their degrees. Cartesian planes with your own divisions and axis names. Vectors with a name that snap to the plane and travel with it.
 - **Text and shapes.** Add notes, arrows, boxes, circles and speech bubbles around your formulas. They are never read as math.
 - **Layers.** Name them, hide them, group them in folders, and export or import them.
 - **Sessions.** Everything is saved as you go and comes back as you left it. Export the whole session to a file and open it on another device.
