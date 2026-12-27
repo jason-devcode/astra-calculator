@@ -57,6 +57,7 @@ const t = texts(manifest.id, es);
   <div class="ink-keys">
     <Key do="undo" name={t('undo')} enabled="canUndo"><Icon drawing={{ d: 'M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-4' }} /></Key>
     <Key do="clear" name={t('clear')} enabled="filled"><Icon name="delete" /></Key>
+    <Key do="save" name={t('save')} enabled="readable"><Icon name="keep" /></Key>
     <button type="button" class="key key-primary ink-copy" data-do="copy" data-enabled="readable" {...mark({ text: t('copy') })}>{textOf(t('copy'))}</button>
   </div>
 </div>

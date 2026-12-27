@@ -117,6 +117,26 @@ test('la cámara lee en vivo lo que hay en el recuadro, y se pasa a la hoja', as
   expect(await filming(page)).toBe(false);
 });
 
+test('lo leído en vivo se guarda en las notas sin cerrar la cámara, y se vuelve a abrir', async ({ page }) => {
+  await fakeCamera(page);
+  await page.getByRole('button', { name: 'Cámara' }).click();
+  await expect(formula(page)).toHaveText('7+7', { timeout: 15_000 });
+  await page.getByRole('button', { name: 'Guardar en las notas' }).click();
+  await expect(page.locator('.ink-film')).toBeVisible();
+  await page.locator('.toast').getByRole('button', { name: 'Añadir nota' }).click();
+  await page.keyboard.type('de la pizarra');
+  const entry = page.locator('.sheets-entry');
+  await expect(entry).toHaveCount(1);
+  await expect(entry.locator('.sheets-calculation')).toHaveText('7+7');
+  await entry.getByRole('button', { name: 'Abrir' }).click();
+  await expect(page.locator('.ink-film')).toBeHidden();
+  await expect(formula(page)).toHaveText('7+7');
+  await expect(page.getByRole('button', { name: 'Borrar todo' })).toBeEnabled();
+  await page.reload();
+  await page.locator('[data-open-sheets]').first().evaluate((button: HTMLElement) => button.click());
+  await expect(entry.getByRole('textbox')).toHaveValue('de la pizarra');
+});
+
 test('en modo foto se saca y se lee, y la app recuerda modo y ajustes', async ({ page }) => {
   await fakeCamera(page);
   await page.getByRole('button', { name: 'Cámara' }).click();

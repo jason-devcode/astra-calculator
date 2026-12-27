@@ -30,6 +30,7 @@ export default {
   dismiss: 'Dejarlo como está',
   undo: 'Deshacer',
   clear: 'Borrar todo',
+  save: 'Guardar en las notas',
   copy: 'Copiar LaTeX',
   copied: 'LaTeX copiado',
   'copy.failed': 'No se pudo copiar',

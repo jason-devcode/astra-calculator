@@ -22,6 +22,7 @@ export type Action =
   | { readonly type: 'photo'; readonly strokes: readonly Stroke[] }
   | { readonly type: 'fix'; readonly fix: Fix }
   | { readonly type: 'say'; readonly said: Said }
+  | { readonly type: 'open'; readonly page: Page }
   | { readonly type: 'undo' | 'clear' };
 
 export const STROKES = 400;
@@ -64,6 +65,7 @@ export function reduce(state: State, action: Action): State {
       const others = page.fixes.filter((fix) => !fix.strokes.some((i) => action.fix.strokes.includes(i)));
       return turn({ ...page, fixes: [...others, action.fix] });
     }
+    case 'open': return turn(action.page);
     case 'say': return turn({ ...page, said: action.said });
     case 'undo': return past.length ? { page: past.at(-1)!, past: past.slice(0, -1) } : state;
     case 'clear': return page.strokes.length ? turn(emptyPage) : state;

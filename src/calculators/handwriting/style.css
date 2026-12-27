@@ -42,7 +42,7 @@
 .ink-formula button[data-doubt='true'] { text-decoration: underline 2px dotted var(--primary); text-underline-offset: 6px; }
 .ink-formula button[aria-pressed='true'] { background: var(--container-high); color: var(--primary); }
 .ink-status { min-height: 20px; padding-top: 4px; color: var(--on-variant); font-size: 13px; }
-.ink-keys { display: grid; flex-shrink: 0; grid-template-columns: 1fr 1fr 2fr; gap: 4px; height: 64px; padding: 0 8px 8px; }
+.ink-keys { display: grid; flex-shrink: 0; grid-template-columns: 1fr 1fr 1fr 2fr; gap: 4px; height: 64px; padding: 0 8px 8px; }
 .ink-copy { font-size: 16px; font-weight: 500; }
 
 @media (max-height: 520px) {
