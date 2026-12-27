@@ -30,7 +30,7 @@
     <li>En vivo se lee cuando la imagen está quieta y ha cambiado; si no para de moverse, cada dos segundos (<code>eye.ts</code>). Se compara solo el recuadro, y apenas cuenta que cambie la luz: mirando la imagen entera, la letra fina en papel gris no se notaba al pasar a otra fórmula, y dejaba de leer.</li>
     <li>El botón junto a la fórmula vuelve a leer en el momento. Al cambiar un filtro o el recuadro se deja lo que se estaba leyendo y se empieza otra vez. Con más de 500 trazos no se lee: son motas o una cuadrícula, y tendrían la cámara parada un buen rato. Una mano que tapa la fórmula no la borra. Nada pasa a la hoja hasta pulsarlo: allí se corrige.</li>
     <li>Con el recuadro solo se lee su interior. Se arrastra, y se agranda por la esquina; con el teclado, flechas y Mayúsculas.</li>
-    <li>«Congelar» deja la imagen quieta sin cerrar la cámara: se mueve el recuadro, se cambian filtros y se vuelve a leer sobre ella. «Seguir» la suelta. Si la cámara sabe, se le pide que siga ajustando sola enfoque, luz y blancos.</li>
+    <li>«Congelar» guarda la imagen tal como sale de la cámara, sin filtros, y abre los ajustes: sobre ella se ponen y se quitan, se mueve el recuadro y se vuelve a leer. «Sin filtros» la enseña limpia. «Seguir» la suelta. Si la cámara sabe, se le pide que siga ajustando sola enfoque, luz y blancos.</li>
     <li>Modo, recuadro y ajustes se guardan entre sesiones.</li>
     <li>«Guardar en las notas» lleva el LaTeX a las hojas de la app, donde se le añade texto. En vivo no cierra la cámara. Van también los trazos, para abrirla y corregirla después; si ocupan más de 50.000 caracteres, no van. Si salió de una imagen, va su recorte, salvo que se haya escrito algo más encima. Guardar otra vez lo mismo, ya corregido, cambia su nota en vez de añadir otra.</li>
   </ul>
@@ -38,7 +38,8 @@
 <section id="handwriting-filters" data-kind="rules">
   <h2>Filtros</h2>
   <ul>
-    <li>Son una pila, como las capas: se aplican de arriba abajo, se cambian de orden con las flechas y se ocultan con el ojo sin perder su valor. El orden cambia el resultado.</li>
+    <li>Son una pila, como las capas: se aplican de izquierda a derecha, se cambian de orden con las flechas y se ocultan con el ojo sin perder su valor. El orden cambia el resultado.</li>
+    <li>Van en una fila que se desliza, con un solo deslizador para el elegido: con uno por filtro, en un móvil la cámara quedaba en un tercio del ancho. Los que cambian algo van subrayados. Mientras se ajusta, en pantallas bajas se recogen los botones de copiar; con el móvil tumbado, los controles van a la derecha de la imagen.</li>
     <li>Lo que se ve es lo que se lee: los dos salen de <code>filtered</code>. Solo brillo y contraste los pinta el navegador, con la misma cuenta, para ir a la vez que la cámara. Con los demás, en vivo se enseña ya filtrado el recuadro, unas seis veces por segundo en un portátil.</li>
     <li>Quitar papel, quitar cuadrícula y bordes miden cuánto se aparta cada punto del color que más se repite en su zona, en el canal en que más: valen igual para papel de color y pizarra, y dejan tinta oscura sobre blanco.</li>
     <li>La cuadrícula son rayas largas, rectas y más pálidas que el boli. Se prueban inclinaciones, y algo de más por la perspectiva. Cada dirección necesita al menos tres: si no, los palos de las letras parecían rayas. Donde el boli sigue al otro lado de la raya, no se corta. Si no hay cuadrícula, la imagen no se toca.</li>

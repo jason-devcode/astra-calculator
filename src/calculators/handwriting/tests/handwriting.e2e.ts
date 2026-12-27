@@ -1018,12 +1018,18 @@ test('una mala lectura se arregla escribiendo el LaTeX, y su nota queda revisada
   await expect(formula(page)).toHaveText('7');
 });
 
+const pickFilter = (page: Page, name: string) => page.locator('.ink-chip').getByRole('button', { name, exact: true }).click();
+/** El deslizador del filtro elegido, y el ojo que lo pone o lo quita. */
+const level = (page: Page) => page.locator('.ink-level').getByRole('slider');
+const eyeOf = (page: Page) => page.getByRole('button', { name: 'Usar este filtro' });
+
 test('en modo foto se saca y se lee, y la app recuerda modo y ajustes', async ({ page }) => {
   await fakeCamera(page);
   await page.getByRole('button', { name: 'Cámara', exact: true }).click();
   await page.getByRole('button', { name: 'Foto', exact: true }).click();
   await page.getByRole('button', { name: 'Ajustes de imagen' }).click();
-  await page.getByLabel('Contraste').fill('50'); // de 0,5 a 2,5: la mitad es 1,5
+  await pickFilter(page, 'Contraste');
+  await level(page).fill('50'); // de 0,5 a 2,5: la mitad es 1,5
   await expect(page.locator('.ink-film video')).toHaveCSS('filter', 'contrast(1.5)');
   await page.getByRole('button', { name: 'Sacar foto' }).click();
   await expect(formula(page)).toHaveText('7+7', { timeout: 15_000 });
@@ -1055,9 +1061,18 @@ test('al enseñar otra fórmula se lee otra vez, y se puede pedir que vuelva a l
   await expect(refresh).toBeHidden();
 });
 
+test('con el móvil tumbado, la cámara y sus controles van uno al lado del otro', async ({ page }) => {
+  await fakeCamera(page);
+  await page.setViewportSize({ width: 800, height: 360 });
+  await page.getByRole('button', { name: 'Cámara', exact: true }).click();
+  await page.getByRole('button', { name: 'Congelar' }).click();
+  await expect(page.locator('.ink-level')).toBeVisible();
+  const film = (await page.locator('.ink-film').boundingBox())!, tools = (await page.locator('.ink-tools').boundingBox())!, result = (await page.locator('.ink-result').boundingBox())!;
+  expect([film.height > 300, tools.x >= film.x + film.width, result.y + result.height <= 360]).toEqual([true, true, true]);
+});
+
 /** Los filtros, como se ven: su nombre en el orden en que se aplican. */
-const stack = (page: Page) => page.locator('.ink-filter span').allTextContents();
-const filter = (page: Page, name: string) => page.locator('.ink-filter').filter({ hasText: name });
+const stack = (page: Page) => page.locator('.ink-chip').allTextContents();
 
 test('la cámara se congela, y con la imagen quieta se cambian filtros y se vuelve a leer', async ({ page }) => {
   await fakeCamera(page);
@@ -1068,9 +1083,18 @@ test('la cámara se congela, y con la imagen quieta se cambian filtros y se vuel
   await expect.poll(() => page.locator('.ink-film video').evaluate((video: HTMLVideoElement) => video.paused)).toBe(true);
   expect(await filming(page)).toBe(true);
   // Quieta, pero no muerta: el recuadro se mueve y se lee lo que queda dentro, con otros filtros.
-  await page.getByRole('button', { name: 'Ajustes de imagen' }).click();
-  await filter(page, 'Quitar papel').getByRole('slider').fill('30');
-  await expect(page.locator('.ink-seen')).toBeVisible();
+  // Los ajustes se abren solos, y la cámara sigue ocupando buena parte de la pantalla.
+  const seen = page.locator('.ink-seen');
+  await expect(level(page)).toBeVisible();
+  await expect(seen).toBeVisible();
+  expect((await page.locator('.ink-film').boundingBox())!.height).toBeGreaterThan(page.viewportSize()!.height * 0.45);
+  // Se parte de la imagen de la cámara, en color, y sobre ella se ponen los filtros.
+  await page.getByRole('button', { name: 'Sin filtros' }).click();
+  const colored = () => seen.evaluate((canvas: HTMLCanvasElement) => { const [red, , blue] = canvas.getContext('2d')!.getImageData(5, 5, 1, 1).data; return red! - blue!; });
+  await expect.poll(colored).toBeGreaterThan(8);
+  await pickFilter(page, 'Quitar papel');
+  await level(page).fill('30');
+  await expect.poll(colored).toBe(0);
   const focus = page.getByRole('group', { name: 'Recuadro de enfoque' });
   await focus.focus();
   for (let i = 0; i < 17; i++) await page.keyboard.press('ArrowDown');
@@ -1087,23 +1111,24 @@ test('los filtros se ordenan y se ocultan como capas, y se recuerdan', async ({ 
   await page.getByRole('button', { name: 'Ajustes de imagen' }).click();
   await expect(page.locator('[data-do=auto]')).toHaveAttribute('aria-pressed', 'true');
   const shot = page.locator('.ink-shot'), look = () => shot.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL()), plain = await look();
-  await filter(page, 'Desenfoque').getByRole('slider').fill('100');
+  await pickFilter(page, 'Desenfoque');
+  await level(page).fill('100');
   await expect(page.locator('[data-do=auto]')).toHaveAttribute('aria-pressed', 'false');
   await expect.poll(look).not.toBe(plain);
-  const eye = filter(page, 'Desenfoque').getByRole('button', { name: 'Usar este filtro' });
-  await eye.click();
+  await eyeOf(page).click();
   await expect.poll(look).toBe(plain);
-  await expect(filter(page, 'Desenfoque').getByRole('slider')).toHaveValue('100');
+  await expect(level(page)).toHaveValue('100');
   const before = await stack(page);
-  await filter(page, 'Desenfoque').getByRole('button', { name: 'Aplicarlo antes' }).click();
+  await page.getByRole('button', { name: 'Aplicarlo antes' }).click();
   const after = await stack(page);
   expect([after.indexOf('Desenfoque'), [...after].sort()]).toEqual([before.indexOf('Desenfoque') - 1, [...before].sort()]);
   await page.reload();
   await give(page, 'paste', await paper(page));
   await page.getByRole('button', { name: 'Ajustes de imagen' }).click();
   expect(await stack(page)).toEqual(after);
-  await expect(eye).toHaveAttribute('aria-pressed', 'false');
-  await page.getByRole('button', { name: 'Sin ajustes' }).click();
+  await pickFilter(page, 'Desenfoque');
+  await expect(eyeOf(page)).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('button', { name: 'Sin filtros' }).click();
   await expect.poll(() => stack(page)).toEqual(before);
 });
 
@@ -1120,7 +1145,7 @@ test('en papel cuadriculado, el ajuste automático quita la cuadrícula y se lee
   }), 'base64');
   await give(page, 'paste', squared);
   await page.getByRole('button', { name: 'Ajustes de imagen' }).click();
-  await expect(filter(page, 'Quitar cuadrícula').getByRole('button', { name: 'Usar este filtro' })).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 });
+  await expect(page.locator('.ink-chip').filter({ hasText: 'Quitar cuadrícula' })).toHaveAttribute('data-state', 'active', { timeout: 10_000 });
   await page.getByRole('button', { name: 'Leer entera' }).click();
   await expect(formula(page)).toHaveText('7+7', { timeout: 15_000 });
 });

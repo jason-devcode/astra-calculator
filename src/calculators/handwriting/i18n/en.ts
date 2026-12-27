@@ -32,7 +32,7 @@ export default {
   freeze: 'Freeze',
   'freeze.why': 'Hold the image still to adjust it',
   unfreeze: 'Resume',
-  plain: 'No settings',
+  plain: 'No filters',
   snap: 'Take a photo',
   keep: 'Move to the page',
   leave: 'Back to the page',

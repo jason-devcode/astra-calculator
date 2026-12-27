@@ -30,7 +30,7 @@ export default {
   freeze: 'Congelar',
   'freeze.why': 'Dejar la imagen quieta para ajustarla',
   unfreeze: 'Seguir',
-  plain: 'Sin ajustes',
+  plain: 'Sin filtros',
   snap: 'Sacar foto',
   keep: 'Pasar a la hoja',
   leave: 'Volver a la hoja',

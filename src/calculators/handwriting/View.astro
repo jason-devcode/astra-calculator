@@ -173,19 +173,19 @@ const t = texts(manifest.id, es);
   </div>
   <div class="ink-tools" data-show="imaging" hidden>
     <div class="ink-tune" data-show="tuning" hidden>
-      <label data-show="exposes"><span {...mark({ text: t('exposure') })}>{textOf(t('exposure'))}</span><input type="range" data-value="exposure" data-input="expose" /></label>
-      <div class="ink-toggles">
+      <div class="ink-chips">
         <button type="button" class="key" data-do="auto" data-pressed="auto" {...mark({ text: t('auto'), title: t('auto.why') })}>{textOf(t('auto'))}</button>
         <button type="button" class="key" data-do="plain" {...mark({ text: t('plain') })}>{textOf(t('plain'))}</button>
+        <button type="button" class="key" data-do="pickFilter:exposure" data-show="exposes" data-pressed="picked=exposure" {...mark({ text: t('exposure') })}>{textOf(t('exposure'))}</button>
+        <div class="ink-filters" role="group" {...mark({ label: t('filters') })} data-each="filters"><template><div class="ink-chip" data-set="state"><button type="button" class="key" data-set="do=pick" data-pressed="picked" data-text="name"></button></div></template></div>
       </div>
-      <div class="ink-filters" role="group" {...mark({ label: t('filters') })} data-each="filters"><template>
-        <div class="ink-filter">
-          <button type="button" class="icon-button" data-set="do=toggle" data-pressed="on" {...mark({ label: t('filter.use'), title: t('filter.use') })}><Icon drawing={{ d: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0' }} /></button>
-          <label><span data-text="name"></span><input type="range" min="0" max="100" data-value="percent" data-set="input=slide" data-show="slides" /></label>
-          <button type="button" class="icon-button" data-set="do=up" data-enabled="canUp" {...mark({ label: t('filter.up'), title: t('filter.up') })}><Icon drawing={{ d: 'M7 14l5-5 5 5' }} /></button>
-          <button type="button" class="icon-button" data-set="do=down" data-enabled="canDown" {...mark({ label: t('filter.down'), title: t('filter.down') })}><Icon drawing={{ d: 'M7 10l5 5 5-5' }} /></button>
-        </div>
-      </template></div>
+      <div class="ink-level">
+        <button type="button" class="icon-button" data-do="filter" data-show="sorts" data-pressed="uses" {...mark({ label: t('filter.use'), title: t('filter.use') })}><Icon drawing={{ d: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0' }} /></button>
+        <label><span data-text="levelName" class="sr-only"></span><input type="range" min="0" max="100" data-value="level" data-input="level" data-show="slides" /></label>
+        <label data-show="picked=exposure" hidden><span class="sr-only" {...mark({ text: t('exposure') })}>{textOf(t('exposure'))}</span><input type="range" data-value="exposure" data-input="expose" /></label>
+        <button type="button" class="icon-button" data-do="sort:-1" data-show="sorts" data-enabled="canUp" {...mark({ label: t('filter.up'), title: t('filter.up') })}><Icon drawing={{ d: 'M14 7l-5 5 5 5' }} /></button>
+        <button type="button" class="icon-button" data-do="sort:1" data-show="sorts" data-enabled="canDown" {...mark({ label: t('filter.down'), title: t('filter.down') })}><Icon drawing={{ d: 'M10 7l5 5-5 5' }} /></button>
+      </div>
     </div>
     <div class="ink-bar">
       <p data-show="offering" {...mark({ text: t('photo.add') })} hidden>{textOf(t('photo.add'))}</p>
