@@ -16,7 +16,8 @@ import { bindGestures } from './gestures';
 import { boundsOf, groupsOf, letterOf } from './group';
 import { frameOf, heightOf, joined, middleOf, widthOf, type Frame, type Stroke } from './ink';
 import { likelier } from './likely';
-import { createLens, type Notice } from './lens';
+import { createLens, type Found, type Notice } from './lens';
+import { nibOf } from './vector';
 import modelUrl from './model/symbols.bin?url';
 import { readModel } from './network';
 import { magnet } from './magnet';
@@ -126,7 +127,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   /** Si se está escribiendo el LaTeX. */
   let typing = false;
   /** Lo último leído en vivo con la cámara. */
-  let filmed: { strokes: readonly Stroke[]; tokens: readonly Token[]; picture: Blob } | undefined;
+  let filmed: { found: Found; tokens: readonly Token[]; picture: Blob } | undefined;
   /** La imagen de la que salieron esos trazos, y la nota donde ya están guardados. */
   let origin: { strokes: ReadonlySet<Stroke>; picture: Blob } | undefined, kept: { strokes: ReadonlySet<Stroke>; replace: Replace } | undefined;
   /** Clave del aviso, para que cambie con el idioma. */
@@ -573,9 +574,10 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     return added;
   }
   /** Los trazos de una foto, listos para la hoja. Con `one`, son una sola fórmula por separados que estén: así la ha señalado el usuario. */
-  function fromPhoto(strokes: readonly Stroke[], one: boolean): Page {
+  function fromPhoto({ strokes, widths }: Found, one: boolean): Page {
     const { strokes: old } = store.state.page, bounds = old.length ? boundsOf(old, old.map((_, i) => i)) : undefined;
-    return { ...emptyPage, strokes: placed(strokes, bounds?.left ?? 0, bounds ? bounds.bottom + APART : 0), nibs: strokes.map(() => ({ size: PHOTO, photo: true })), ...(one && { bonds: [strokes.map((_, i) => i)] }) };
+    const put = placed(strokes, bounds?.left ?? 0, bounds ? bounds.bottom + APART : 0), scale = widthOf(frameOf(put)) / Math.max(widthOf(frameOf(strokes)), 1);
+    return { ...emptyPage, strokes: put, nibs: strokes.map((_, i) => (widths ? nibOf(widths[i]!, scale) : { size: PHOTO, photo: true })), ...(one && { bonds: [strokes.map((_, i) => i)] }) };
   }
 
   /** Lo que va tocando la goma se atenúa; se borra al levantarla, todo de una vez. */
@@ -684,7 +686,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   function aim(): void {
     if (drag && !carrying) return;
     const over = hover && tool === 'select' && !lens.open ? overAt(...toPaper(eye(), hover) as [number, number]) : undefined;
-    const cursor = cursorFor({ tool, reach: ERASER, over, grip: carrying ? 'moving' : grip });
+    const cursor = cursorFor({ tool, sketching, reach: ERASER, over, grip: carrying ? 'moving' : grip });
     if (host.style.cursor !== cursor) host.style.cursor = cursor;
   }
   /** Los trazos sueltos que hay ahí, primero el más corto: es el que cuesta más acertar. */
@@ -933,7 +935,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   /** Guarda en las hojas lo leído, con sus trazos para volver a abrirlo. */
   function save(): void {
     if (!reading.latex || !reading.box) return;
-    const filming = lens.open && filmed, page = filming ? fromPhoto(filming.strokes, true) : pick(store.state.page, current());
+    const filming = lens.open && filmed, page = filming ? fromPhoto(filming.found, true) : pick(store.state.page, current());
     const data = pageCodec.encode(page), exact = !filming && typed() !== undefined;
     // Si se ha escrito algo más, la imagen ya no enseña lo mismo.
     const picture = filming ? filming.picture : origin && page.strokes.every((stroke) => origin!.strokes.has(stroke)) ? origin.picture : undefined;
@@ -945,23 +947,23 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   }
   const lens = createLens(root, storage, {
     nameOf: (kind) => i18n.t(`filter.${kind}`),
-    write(strokes, picture, one) {
-      origin = { strokes: new Set(bring(fromPhoto(strokes, one))), picture };
+    write(found, picture, one) {
+      origin = { strokes: new Set(bring(fromPhoto(found, one))), picture };
       status = 'photo.reading';
       paint();
     },
     drop: () => watcher.cancel(),
-    async follow(strokes, picture, current) {
-      const tokens = watcher.ready ? await lookAlong(strokes, (span) => (current() ? watcher.read(span) : Promise.resolve(null))) : null;
+    async follow(found, picture, current) {
+      const tokens = watcher.ready ? await lookAlong(found.strokes, (span) => (current() ? watcher.read(span) : Promise.resolve(null))) : null;
       if (!current() || disposed || !lens.open || !tokens?.length) return false;
       const read = likelier(tokens);
-      filmed = { strokes, tokens: read, picture };
+      filmed = { found, tokens: read, picture };
       display(fromImage(read, undefined));
       return true;
     },
     keep() {
       if (!filmed) return;
-      const strokes = bring(fromPhoto(filmed.strokes, true));
+      const strokes = bring(fromPhoto(filmed.found, true));
       scribe.learn(strokes, filmed.tokens);
       origin = { strokes: new Set(strokes), picture: filmed.picture };
     },

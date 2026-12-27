@@ -253,17 +253,36 @@ function follow({ width, on }: Mask, thick: number): number[][] {
   return lines;
 }
 
-/** Los trazos de la foto, en sus píxeles y de izquierda a derecha. Vacío si no se ve nada escrito. */
-export function strokesOf(photo: Gray): Stroke[] {
+/** Lo lejos que está cada punto de tinta del borde, contando en rectas y diagonales. */
+function depthOf({ width, height, on }: Mask): Float32Array {
+  const depth = Float32Array.from(on, (inked) => (inked ? 1e6 : 0)), step = (at: number, x: number, y: number, dx: number, dy: number, cost: number): void => {
+    const u = x + dx, v = y + dy, near = u < 0 || v < 0 || u >= width || v >= height ? 0 : depth[at + dy * width + dx]!;
+    if (near + cost < depth[at]!) depth[at] = near + cost;
+  };
+  for (const back of [false, true]) for (let i = 0; i < on.length; i++) {
+    const at = back ? on.length - 1 - i : i, x = at % width, y = (at - x) / width, way = back ? 1 : -1;
+    if (!on[at]) continue;
+    step(at, x, y, way, 0, 1);
+    step(at, x, y, 0, way, 1);
+    step(at, x, y, way, way, Math.SQRT2);
+    step(at, x, y, -way, way, Math.SQRT2);
+  }
+  return depth;
+}
+
+/** Las líneas de la foto, píxel a píxel y de izquierda a derecha, con lo ancha que es en cada uno. Vacío si no se ve nada escrito. */
+export function linesOf(photo: Gray): { readonly line: Stroke; readonly widths: readonly number[] }[] {
   const { width, height } = photo, seen = darkness(photo), dark = smooth(seen.dark, width), pen = topOf(dark, INKED);
   if (pen < FAINT) return [];
   const penAt = penOf(dark, width, height, pen), on = new Uint8Array(dark.length);
   for (let at = 0; at < on.length; at++) on[at] = Number(dark[at]! > penAt(at) * INK);
-  const { mask, thick } = clean({ width, height, on }, smooth(seen.line, width), penAt);
-  return follow(thin(mask), thick)
-    .map((line) => simplify(line.flatMap((at) => [at % width, Math.floor(at / width)]), 0.8))
-    .sort((a, b) => Math.min(...a.filter((_, i) => i % 2 === 0)) - Math.min(...b.filter((_, i) => i % 2 === 0)));
+  const { mask, thick } = clean({ width, height, on }, smooth(seen.line, width), penAt), depth = depthOf(mask);
+  const leftOf = (line: Stroke): number => line.reduce((least, value, i) => (i % 2 ? least : Math.min(least, value)), Infinity);
+  return follow(thin(mask), thick).map((line) => ({ line: line.flatMap((at) => [at % width, Math.floor(at / width)]), widths: line.map((at) => Math.max(2 * depth[at]! - 1, 1)) })).sort((a, b) => leftOf(a.line) - leftOf(b.line));
 }
+
+/** Los trazos de la foto, sin los puntos que sobran. */
+export const strokesOf = (photo: Gray): Stroke[] => linesOf(photo).map(({ line }) => simplify(line, 0.8));
 
 /** Lo que mide una letra corriente en el papel. */
 const LETTER = 40;

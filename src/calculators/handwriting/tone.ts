@@ -2,12 +2,16 @@
 
 /** De cuánto a cuánto va cada uno, y cómo está sin tocar. El orden es el de partida: primero queda la tinta sola, y después se retoca. */
 export const RANGES = {
+  /** Quita las rayas impresas: está o no está. La primera, porque es la que más tarda: así lo demás no obliga a repetirla. */
+  grid: [0, 1, 0],
   /** Quita el color que más se repite, el del papel. */
   paper: [0, 1, 0],
-  /** Quita las rayas impresas: está o no está. */
-  grid: [0, 1, 0],
   /** Realza lo que tiene la forma de un trazo. */
   edges: [0, 1, 0],
+  /** Redondea los escalones de los píxeles sin emborronar el borde, como en los emuladores de consolas. */
+  smooth: [0, 4, 0],
+  /** Cambia lo escrito por trazos limpios, con su grosor (vector.ts): está o no está. */
+  vector: [0, 1, 0],
   blur: [0, 5, 0],
   sharp: [0, 4, 0],
   bright: [0.5, 2.5, 1],
@@ -23,8 +27,9 @@ export interface Filter { readonly kind: Kind; readonly value: number; readonly 
 /** Cada filtro está una vez. */
 export type Tone = readonly Filter[];
 
-/** La cuadrícula no tiene grados: vale siempre, y lo que cambia es si está puesta. */
-export const plainTone: Tone = KINDS.map((kind) => ({ kind, value: kind === 'grid' ? 1 : RANGES[kind][2], on: kind !== 'grid' }));
+/** Los que no tienen grados: valen siempre, y lo que cambia es si están puestos. También son los que tardan: la gráfica no sabe hacerlos. */
+export const isSwitch = (kind: Kind): boolean => kind === 'grid' || kind === 'vector';
+export const plainTone: Tone = KINDS.map((kind) => ({ kind, value: isSwitch(kind) ? 1 : RANGES[kind][2], on: !isSwitch(kind) }));
 /** Los de partida, con esos valores puestos. */
 export const toneOf = (values: Partial<Record<Kind, number>>): Tone => plainTone.map((filter) => (values[filter.kind] === undefined ? filter : { ...filter, value: values[filter.kind]!, on: true }));
 
@@ -46,7 +51,8 @@ export function readTone(raw: unknown): Tone {
   if (!Array.isArray(raw)) return toneOf(Object.fromEntries(Object.entries(raw ?? {}).filter(([kind, value]) => isKind(kind) && fits(kind, value))));
   const known = raw.flatMap((each: Partial<Filter> | null): Filter[] => (isKind(each?.kind) ? [{ kind: each.kind, value: fits(each.kind, each.value) ? each.value : plainTone.find(({ kind }) => kind === each.kind)!.value, on: each.on === true }] : []));
   const once = known.filter(({ kind }, at) => known.findIndex((other) => other.kind === kind) === at);
-  return [...once, ...plainTone.filter(({ kind }) => !once.some((other) => other.kind === kind))];
+  // Un filtro que aún no existía cuando se guardó entra detrás del que lleva delante de partida.
+  return KINDS.reduce<Filter[]>((all, kind, at) => (all.some((filter) => filter.kind === kind) ? all : all.toSpliced(all.findIndex((filter) => filter.kind === KINDS[at - 1]) + 1, 0, plainTone[at]!)), once);
 }
 
 /** Si lo puede pintar el navegador él solo, y así ir a la vez que la cámara. */

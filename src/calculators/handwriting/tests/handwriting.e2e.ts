@@ -1071,6 +1071,32 @@ test('con el móvil tumbado, la cámara y sus controles van uno al lado del otro
   expect([film.height > 300, tools.x >= film.x + film.width, result.y + result.height <= 360]).toEqual([true, true, true]);
 });
 
+test('la gráfica enseña lo mismo que se lee, con cualquier filtro', async ({ page }) => {
+  // En el servidor de desarrollo los módulos se piden sueltos: así se comparan las dos cuentas sobre la misma imagen.
+  const far = await page.evaluate(async () => {
+    const at = '/src/calculators/handwriting/', [{ filtered, papersOf }, { createGlass }, { toneOf, activeOf, moved }] = await Promise.all(['filters', 'glass', 'tone'].map((name) => import(`${at}${name}.ts`)));
+    const width = 640, height = 400, canvas = Object.assign(document.createElement('canvas'), { width, height }), pen = canvas.getContext('2d')!, shade = pen.createLinearGradient(0, 0, width, height);
+    shade.addColorStop(0, '#f0e6c8');
+    shade.addColorStop(1, '#8f8a80');
+    pen.fillStyle = shade;
+    pen.fillRect(0, 0, width, height);
+    Object.assign(pen, { strokeStyle: '#23305f', lineWidth: 6, lineCap: 'round' });
+    pen.stroke(new Path2D('M120 100h120l-70 200M300 210h110M355 150v120M460 100h120l-70 200'));
+    const image = pen.getImageData(0, 0, width, height), glass = createGlass(), unit = 0.8, out: Record<string, number[]> = {};
+    const tones: Record<string, unknown> = Object.fromEntries(Object.entries({ bright: 1.4, contrast: 2, gamma: 0.5, paper: 0.5, edges: 0.6, smooth: 2.5, blur: 2.6, sharp: 2 }).map(([kind, value]) => [kind, toneOf({ [kind]: value })]));
+    tones['todos'] = toneOf({ paper: 0.3, edges: 0.4, smooth: 1.5, blur: 1.5, sharp: 1.5, bright: 1.2, contrast: 1.4, gamma: 0.7 });
+    tones['otro orden'] = moved(moved(tones['todos'], 'bright', -1), 'bright', -1);
+    for (const [name, tone] of Object.entries(tones)) {
+      const steps = activeOf(tone), read = filtered(image, tone, unit).light as Uint8Array, shown = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d')!;
+      shown.drawImage(glass.draw({ source: canvas, width, height, still: true, part: { x: 0, y: 0, width: 1, height: 1 } }, steps, unit, papersOf(image, steps, unit)), 0, 0);
+      const { data } = shown.getImageData(0, 0, width, height), away = Array.from(read, (light, i) => Math.abs(light - data[i * 4]!)).sort((a, b) => a - b);
+      out[name] = [away.reduce((sum, value) => sum + value, 0) / away.length, away[Math.floor(away.length * 0.99)]!];
+    }
+    return out;
+  });
+  for (const [name, [mean, most]] of Object.entries(far)) expect([name, mean! < 1.5, most! <= 6, mean, most]).toEqual([name, true, true, mean, most]);
+});
+
 /** Los filtros, como se ven: su nombre en el orden en que se aplican. */
 const stack = (page: Page) => page.locator('.ink-chip').allTextContents();
 
@@ -1130,6 +1156,21 @@ test('los filtros se ordenan y se ocultan como capas, y se recuerdan', async ({ 
   await expect(eyeOf(page)).toHaveAttribute('aria-pressed', 'false');
   await page.getByRole('button', { name: 'Sin filtros' }).click();
   await expect.poll(() => stack(page)).toEqual(before);
+});
+
+test('una foto se vectoriza: se ven los trazos limpios, y pasan a la hoja con su grosor', async ({ page }) => {
+  await give(page, 'paste', await paper(page));
+  await page.getByRole('button', { name: 'Ajustes de imagen' }).click();
+  await pickFilter(page, 'Vectorizar');
+  // El papel tenía una sombra; ya vectorizado, su fondo es blanco del todo.
+  const shot = page.locator('.ink-shot'), corner = () => shot.evaluate((canvas: HTMLCanvasElement) => { const { width, height } = canvas, scale = Math.min(width / 2400, height / 1600); return [...canvas.getContext('2d')!.getImageData(Math.round(width / 2 + 1100 * scale), Math.round(height / 2 + 700 * scale), 1, 1).data.slice(0, 3)]; });
+  await expect.poll(corner, { timeout: 10_000 }).toEqual([255, 255, 255]);
+  await page.getByRole('button', { name: 'Leer entera' }).click();
+  await expect(formula(page)).toHaveText('7+7', { timeout: 15_000 });
+  const nibs = await page.evaluate(() => JSON.parse(localStorage.getItem('astra.handwriting.page')!).nibs as number[][]);
+  expect(nibs.length).toBeGreaterThan(0);
+  // Guardado, un lápiz es su tamaño, en negativo si viene de una foto, y lo que aprieta en cada punto.
+  expect(nibs.every(([size, ...force]) => size! < 0 && force.length > 1)).toBe(true);
 });
 
 test('en papel cuadriculado, el ajuste automático quita la cuadrícula y se lee lo escrito', async ({ page }) => {
@@ -1490,7 +1531,15 @@ for (const [width, height] of [[320, 568], [390, 780], [780, 360], [1280, 800]] 
 test('con ratón, el cursor cambia con la herramienta y con lo que tiene debajo', async ({ page }) => {
   const canvas = page.locator('.ink-canvas'), cursor = () => canvas.evaluate((host) => getComputedStyle(host).cursor), box = (await canvas.boundingBox())!;
   const take = (name: string) => page.locator(`[data-do="tool:${name}"]`).first().click(), over = (x: number, y: number) => page.mouse.move(box.x + x, box.y + y);
-  expect(await cursor()).toBe('crosshair');
+  // El lápiz, el modo dibujo y cada figura tienen el suyo.
+  const pen = await cursor();
+  expect(pen).toContain('url(');
+  await page.locator('[data-do=sketching]').click();
+  const sketch = await cursor();
+  await page.locator('[data-do=sketching]').click();
+  await page.locator('[data-do="panel:shapes"]').first().click();
+  await take('ellipse');
+  expect(new Set([pen, sketch, await cursor()]).size).toBe(3);
   await take('eraser');
   expect(await cursor()).toContain('url(');
   await take('hand');
