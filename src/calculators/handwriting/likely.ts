@@ -9,8 +9,9 @@ const USUAL: Readonly<Record<string, string>> = { '\\chi': 'x', '\\tau': 'x', I:
  */
 const CLOSE: Readonly<Record<string, number>> = { '\\chi': 1.5, '\\tau': 4, I: 4.5 };
 
-/** Si va detrás de unos decimales: en 0,96I no hay una letra, sino otra cifra. */
+/** Si es parte de un número con decimales: en 0,96I y en I,5 no hay una letra, sino otra cifra. */
 function inDecimals(tokens: readonly Token[], at: number): boolean {
+  if (tokens[at + 1]?.label === '.' && /^\d$/.test(tokens[at + 2]?.label ?? '')) return true; // con coma podría ser una lista: I, 5
   let before = at - 1;
   while (/^\d$/.test(tokens[before]?.label ?? '')) before--;
   return before < at - 1 && /^[.,]$/.test(tokens[before]?.label ?? '') && /^\d$/.test(tokens[before - 1]?.label ?? '');

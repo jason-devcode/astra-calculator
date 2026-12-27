@@ -17,5 +17,5 @@ it('si está seguro, no se toca', () => {
 });
 it('detrás de unos decimales no hay una letra', () => {
   const digits = (text: string) => read(...[...text].map((label) => token(label)));
-  expect([digits('0.96I'), digits('2I'), digits('A.I'), digits('0.9+I')]).toEqual(['0 . 9 6 1', '2 I', 'A . I', '0 . 9 + I']);
+  expect([digits('0.96I'), digits('2I'), digits('A.I'), digits('0.9+I'), digits('I.5y'), digits('I,5')]).toEqual(['0 . 9 6 1', '2 I', 'A . I', '0 . 9 + I', '1 . 5 y', 'I , 5']);
 });
