@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Astra Calculator · Escritura a mano</title>
+  <link rel="stylesheet" href="docs.css">
+</head>
+<body>
+<nav><a href="index.html">Inicio</a> · <a href="architecture.html">Arquitectura</a> · <a href="testing.html">Tests</a> · <a href="dependencies.html">Dependencias</a> · <a href="handwriting.html">Escritura a mano</a> · <a href="tasks.html">Tareas</a></nav>
+<main>
+<h1>Escritura a mano</h1>
+<p>Módulo en preparación: escribir fórmulas en un lienzo, o fotografiarlas, y obtener su LaTeX. Todavía no hay código en la app. Cuando exista, lo propio del módulo pasará a su <code>module.html</code>. Aparte: <a href="handwriting-models.html">datos y modelos</a>, <a href="handwriting-sources.html">fuentes</a> y <a href="tasks.html#task-handwriting">tareas</a>.</p>
+<section id="handwriting-design" data-kind="rules">
+  <h2>Cómo debe usarse</h2>
+  <p>Se escribe como en papel; el sistema solo interviene cuando ahorra trabajo.</p>
+  <ul>
+    <li>La letra del usuario no se cambia ni se mueve mientras escribe. La fórmula limpia sale debajo y se actualiza sola.</li>
+    <li>Sin modos ni menús. Tres botones: deshacer, borrar y copiar LaTeX. Tachar también borra.</li>
+    <li>Los huecos (límites, fracción, celdas) aparecen solo al dibujar una estructura que los tiene, y desaparecen si no se usan.</li>
+    <li>Nunca pregunta: elige lo más probable y subraya lo dudoso. Tocar un símbolo de la fórmula limpia ofrece tres opciones.</li>
+    <li>Las filas y columnas de una matriz se deducen de lo escrito.</li>
+    <li>Las correcciones enseñan la letra del usuario, sin salir del dispositivo.</li>
+    <li>Una foto acaba en la misma fórmula limpia y se corrige igual.</li>
+  </ul>
+  <p>Prueba de sencillez: quien no lo ha visto nunca escribe una fracción y una integral sin instrucciones.</p>
+</section>
+<section id="handwriting-approach" data-kind="guide">
+  <h2>Dos reconocedores</h2>
+  <table>
+    <thead><tr><th>Entrada</th><th>Cómo se lee</th></tr></thead>
+    <tbody>
+      <tr><td>Lienzo</td><td>Agrupar trazos, reconocer cada símbolo con un modelo pequeño y colocar los símbolos en un árbol. El LaTeX sale del árbol con reglas.</td></tr>
+      <tr><td>Foto</td><td>Un modelo de imagen lee la fórmula entera. Una fórmula por imagen.</td></tr>
+    </tbody>
+  </table>
+  <p>Una raya horizontal no se decide al dibujarla: con algo encima o debajo es una fracción; entre símbolos, un menos. Lo mismo con <code>x</code> y <code>\times</code>: se guardan varias opciones y decide el resto de la fórmula.</p>
+</section>
+</main>
+</body>
+</html>
