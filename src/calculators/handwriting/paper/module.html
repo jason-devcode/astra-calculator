@@ -12,7 +12,7 @@
     <tr><td><code>sketch.ts</code>, <code>tidy.ts</code></td><td>Dibujar la tinta, y el trazo inteligente.</td></tr>
     <tr><td><code>book.ts</code></td><td>Capas y carpetas: orden, ocultar, deshacer, guardar, exportar e importar, también la sesión.</td></tr>
     <tr><td><code>view.ts</code>, <code>gestures.ts</code></td><td>Qué parte del papel se ve, y moverse por él.</td></tr>
-    <tr><td><code>group.ts</code>, <code>scribe.ts</code></td><td>Qué trazos forman cada expresión, y leerlas una a una.</td></tr>
+    <tr><td><code>group.ts</code>, <code>scribe.ts</code>, <code>memory.ts</code></td><td>Qué trazos forman cada expresión, leerlas una a una y recordarlo.</td></tr>
     <tr><td><code>paper.ts</code>, <code>magnet.ts</code></td><td>Cuadrícula, líneas y cuaderno, y apoyar lo escrito en ellas.</td></tr>
     <tr><td><code>typeset.ts</code></td><td>Sitio y tamaño de cada fórmula en limpio.</td></tr>
   </table>
@@ -39,7 +39,7 @@
     <li>Cada expresión se lee, corrige, copia y guarda por separado. La que se usa es la última escrita o tocada, y va recuadrada si hay varias.</li>
     <li>Qué trazos van juntos lo dicen unas cajas de atracción (<code>group.ts</code>), medidas en alturas de letra: alcanzan 1,7 hacia los lados, 0,6 en vertical y 1,1 sobre una raya de fracción. Un trazo suelto se une a lo más cercano. De 900 fórmulas reales, el 96,6 % queda en un solo grupo; en hojas de seis, separa bien el 79 % con una letra de hueco entre líneas, y el 95 % con tres.</li>
     <li>El orden de escritura no ayuda a separarlas: la última letra de una y la primera de la siguiente también van seguidas.</li>
-    <li>Solo se vuelve a leer la expresión que cambia. Primero la actual, luego las que están a la vista. Si la hoja cambia entre medias, no se enseña nada hasta volver a agrupar; y un fallo al avisar no para al lector.</li>
+    <li>Solo se vuelve a leer la expresión que cambia, también de un día para otro: lo leído se guarda con una huella de sus trazos (<code>memory.ts</code>), y al abrir se ve enseguida, sin esperar al lector. Viaja con la sesión. Al cambiar el modelo hay que subir <code>READER</code>, para que lo del anterior deje de valer. Primero la actual, luego las que están a la vista. Si la hoja cambia entre medias, no se enseña nada hasta volver a agrupar; y un fallo al avisar no para al lector.</li>
     <li>Con papel de cuadros o líneas, al parar 0,9 segundos el imán apoya la expresión en la línea más cercana. La mueve entera: empujando cada trazo por su lado se leía peor (67 % en vez de 73 %). No es un paso al deshacer.</li>
     <li>Un dedo tapa lo que escribe. La lupa lo enseña ampliado encima; con «Tinta arriba», el trazo sale 56 píxeles por encima del dedo. Lápiz y ratón no lo necesitan.</li>
     <li>El cuaderno es claro también con el tema oscuro.</li>

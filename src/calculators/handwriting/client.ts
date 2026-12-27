@@ -6,7 +6,7 @@ import { draw, settle, type Box } from '@/ui/math';
 import { packBox } from '@/ui/math-pack';
 import { printOf, type Print } from '@/ui/math-print';
 import { pageCodec, PHOTO } from './codecs';
-import { blockOf, currentOf, exportItems, exportSession, importFile, isLayer, reduce, restoreBook, saveBook, visibleOf, type Action, type State } from './book';
+import { blockOf, currentOf, exportItems, exportSession, importFile, isLayer, layersOf, reduce, restoreBook, saveBook, visibleOf, type Action, type State } from './book';
 import { emptyPage, isPrinted, pick, wordOf, type Page } from './engine';
 import { bindCarry } from './carry';
 import { circled } from './chooser';
@@ -19,6 +19,7 @@ import { createLens, type Notice } from './lens';
 import modelUrl from './model/symbols.bin?url';
 import { readModel } from './network';
 import { magnet } from './magnet';
+import { createMemory } from './memory';
 import { readPaper, type Paper } from './paper';
 import { carriedBy, DIVISIONS, inPlane, NAMED, onPaper, planeUnder, snapped, type Plane } from './plane';
 import { bindPen, touched, type Trail } from './pen';
@@ -51,7 +52,7 @@ const TOOLS = ['pen', 'eraser', 'hand', 'select', 'text', ...SHAPES] as const;
 /** Aire del recuadro de lo seleccionado, y a cuánto se coge un asa, en píxeles. */
 const AIR = 12, GRAB = 20;
 /** Lo que se guarda además de lo escrito, y viaja con la sesión. */
-const DESK = ['size', 'tool', 'neat', 'sketching', 'view', 'paper', 'zooming', 'folded', 'full', 'fullFormula', 'clean', 'aid'] as const;
+const DESK = ['size', 'tool', 'neat', 'sketching', 'view', 'paper', 'zooming', 'folded', 'full', 'fullFormula', 'clean', 'aid', 'read'] as const;
 const PANELS = ['pen', 'shapes', 'menu', 'paper', 'layers'] as const;
 const AIDS = ['none', 'loupe', 'offset'] as const;
 /** Con la tinta separada, cuánto sale por encima del dedo. */
@@ -268,7 +269,15 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     if (disposed) return;
     refresh();
     present();
-  });
+  }, (strokes) => memory.recall(strokes));
+
+  /** Lo leído en todas las capas, para la próxima vez. Se guarda al parar, no con cada trazo. */
+  let memory = createMemory(storage.get('read')), remembering = 0;
+  function remember(): void {
+    clearTimeout(remembering);
+    const read = layersOf(store.state.book).flatMap(({ page }) => groupsIn(page).flatMap((group) => { const strokes = group.map((i) => page.strokes[i]!), tokens = scribe.tokens(strokes); return tokens?.length ? [[strokes, tokens] as const] : []; }));
+    if (memory.keep(read)) storage.set('read', memory.plain);
+  }
 
   let savedBook = store.state.book;
   const unsubscribe = store.subscribe(({ book }) => {
@@ -309,6 +318,8 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   let under: readonly Inked[] = [], over: readonly Inked[] = [];
   function refresh(): void {
     if (groupedFor !== store.state.page) return sketch.redraw();
+    clearTimeout(remembering);
+    remembering = window.setTimeout(remember, 800);
     cleanNow = cleanOnes(store.state.page, groups);
     const { book } = store.state, shown = visibleOf(book), at = shown.findIndex(({ id }) => id === currentOf(book).id);
     const inked = ({ page }: { page: Page }): Inked => ({ strokes: page.strokes, nibs: page.nibs, figures: page.figures, clean: cleanOnes(page, groupsIn(page)) });
@@ -493,13 +504,16 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   /** Lo que se guarda en un archivo para seguir después, aquí o en otro sitio. */
   function sessionFile(): string {
     finish();
+    remember();
     storage.set('view', eye());
     return exportSession(store.state.book, Object.fromEntries(DESK.map((name) => [name, storage.get(name)])));
   }
   /** Pone una sesión en lugar de la que hay. Deshacer devuelve lo escrito antes. */
   function resume({ book, desk }: { book: State['book']; desk: Readonly<Record<string, unknown>> }): void {
-    switchTo(() => store.dispatch({ type: 'open', book }));
+    // Lo leído, antes que las capas: así no se vuelve a leer.
     for (const name of DESK) storage.set(name, desk[name] ?? null);
+    memory = createMemory(storage.get('read'));
+    switchTo(() => store.dispatch({ type: 'open', book }));
     arrange();
     panel = '';
     status = 'opened';
@@ -1174,6 +1188,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'hidden') return;
     finish();
+    remember();
     if (view) storage.set('view', view);
   }, { signal: stop.signal });
   // Al abrirse el teclado el papel se encoge: el texto que se escribe sube hasta que se ve.
@@ -1191,9 +1206,16 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   theme.observe(document.documentElement, { attributeFilter: ['data-theme'] });
   const stopLanguage = i18n.subscribe(paint);
   paint();
+  // Sin esperar al lector: lo que ya se leyó otro día se ve enseguida como se dejó.
+  readPage();
+  if (groups.length && groups.every((group) => scribe.reading(store.state.page, group)?.latex)) {
+    status = '';
+    paint();
+  }
 
   return () => {
     disposed = true;
+    clearTimeout(remembering);
     clearTimeout(waiting);
     clearTimeout(saving);
     clearTimeout(resting);
