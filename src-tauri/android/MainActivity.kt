@@ -4,6 +4,7 @@ package dev.jasondevcode.astra
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.View
+import android.view.WindowManager
 import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
@@ -17,8 +18,11 @@ class MainActivity : TauriActivity() {
     paint(content)
     // Android dibuja la app bajo sus barras y muchos WebView no avisan a la página de la de navegación:
     // tapaba la última fila de teclas. Se reserva aquí el sitio de todas ellas, y la página no recibe ninguna.
+    // Con el teclado pasa lo mismo: al abrirse, la página se encoge y lo que se escribe queda encima.
+    // Los Android anteriores al 11 solo cuentan el teclado si se pide así.
+    window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
     ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
-      val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+      val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
       view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
       WindowInsetsCompat.CONSUMED
     }
