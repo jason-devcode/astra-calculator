@@ -8,7 +8,8 @@
 <section id="handwriting-drawing-files" data-kind="map">
   <h2>Archivos</h2>
   <table>
-    <tr><td><code>figures.ts</code></td><td>Texto, flechas, líneas, cajas, círculos, rombos y globos.</td></tr>
+    <tr><td><code>figures.ts</code></td><td>Texto, trazos de dibujo y figuras: qué líneas y rótulos lleva cada una, y guardarlas.</td></tr>
+    <tr><td><code>geometry.ts</code>, <code>plane.ts</code></td><td>Triángulos y ángulos; planos cartesianos y vectores.</td></tr>
     <tr><td><code>transform.ts</code></td><td>Mover y cambiar de tamaño, y qué hace cada esquina.</td></tr>
     <tr><td><code>carry.ts</code></td><td>Coger una expresión por su asa, o manteniéndola pulsada.</td></tr>
   </table>
@@ -22,6 +23,14 @@
     <li>«Ajustar trazos» deja mover, estirar o borrar cada trazo de la expresión seleccionada, con su LaTeX a la vista mientras se vuelve a leer. Si estaba en LaTeX, enseña la letra. La expresión sigue siendo una aunque un trazo se aleje, y se olvida lo que se hubiera escrito a mano, que taparía el ajuste.</li>
   </ul>
 </section>
+<section id="handwriting-free" data-kind="rules">
+  <h2>Modo dibujo</h2>
+  <ul>
+    <li>Un botón cambia entre escribir fórmulas y dibujar. Dibujando, el lápiz es el mismo, con su grosor y su trazo inteligente, pero deja figuras (<code>free</code>) y no trazos: no se leen ni se agrupan, aunque caigan sobre una fórmula.</li>
+    <li>La goma, la selección, deshacer y las figuras funcionan igual en los dos modos. El modo se recuerda.</li>
+    <li>Dibujando se esconden los botones de las expresiones, y mantener pulsado no las levanta: ahí se está dibujando.</li>
+  </ul>
+</section>
 <section id="handwriting-figures" data-kind="rules">
   <h2>Texto y figuras</h2>
   <ul>
@@ -30,6 +39,16 @@
     <li>El texto se escribe donde se toca, en un campo puesto sobre el papel, y queda al salir de él. Tocarlo otra vez con la misma herramienta, o dos veces al seleccionar, lo abre. Vacío, desaparece. Si el teclado lo tapara, el papel sube.</li>
     <li>Se seleccionan, mueven, duplican, borran y deshacen igual que los trazos, y juntos. Si solo hay figuras seleccionadas, no se ofrece nada de LaTeX. El imán no las mueve.</li>
     <li>Son de su capa: se ocultan, guardan, exportan y descargan en la imagen con ella.</li>
+  </ul>
+</section>
+<section id="handwriting-geometry" data-kind="rules">
+  <h2>Geometría</h2>
+  <ul>
+    <li>Triángulos, ángulos, planos y vectores son figuras con opciones: al dibujarlas quedan seleccionadas, con su panel abierto. Todo se mide en grosores de línea, así que se ven igual a cualquier tamaño.</li>
+    <li><b>Triángulo y ángulo</b> (<code>geometry.ts</code>): cada punta se mueve por separado. En sus ángulos se escriben letras, griegas o no, los grados, o nada. Un ángulo se queda en grados enteros, y a menos de 2,5 de un múltiplo de 15 va a él; el recto lleva su cuadradito.</li>
+    <li><b>Plano</b> (<code>plane.ts</code>): divisiones a cada lado del origen, de 1 a 20 por eje, nombres de los ejes, cuadrícula, números, y solo la parte positiva si se quiere. Se selecciona por sus ejes: dentro hay sitio para otras cosas.</li>
+    <li><b>Vector</b>: su nombre lleva la flechita encima, y sus puntas se mueven por separado. Sobre un plano van a las medias divisiones, se pueden escribir sus coordenadas y enseñar sus componentes.</li>
+    <li>Los vectores van con su plano: si se mueve, se estira o cambian sus divisiones, siguen en las mismas coordenadas. No guardan de qué plano son: es el que tienen debajo.</li>
   </ul>
 </section>
 </main>

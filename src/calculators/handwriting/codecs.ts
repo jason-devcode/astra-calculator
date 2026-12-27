@@ -1,6 +1,6 @@
 import type { Codec } from '@/core/persist';
 import { STROKES, type Fix, type Page, type Word } from './engine';
-import { FIGURES, readFigure } from './figures';
+import { FIGURES, plainFigure, readFigure } from './figures';
 import type { Nib, Stroke } from './ink';
 import type { Said } from './said';
 import { TYPED_LIMIT } from './typed';
@@ -51,7 +51,7 @@ const round = (value: number): number => Math.round(value * 100) / 100;
 
 export const pageCodec: Codec<Page> = {
   encode: ({ strokes, nibs, fixes, words, bonds, figures }) => ({
-    strokes: strokes.map((stroke) => stroke.map(round)), nibs: nibs.map(encodeNib), ...(fixes.length > 0 && { fixes }), ...(words.length > 0 && { words }), ...(bonds.length > 0 && { bonds }), ...(figures && figures.length > 0 && { figures: figures.map((figure) => ({ ...figure, x: round(figure.x), y: round(figure.y), width: round(figure.width), height: round(figure.height) })) }),
+    strokes: strokes.map((stroke) => stroke.map(round)), nibs: nibs.map(encodeNib), ...(fixes.length > 0 && { fixes }), ...(words.length > 0 && { words }), ...(bonds.length > 0 && { bonds }), ...(figures && figures.length > 0 && { figures: figures.map(plainFigure) }),
   }),
   decode(raw) {
     const { strokes, fixes, words, bonds, figures, nibs, said, typed, photo } = (raw ?? {}) as Record<string, unknown>;

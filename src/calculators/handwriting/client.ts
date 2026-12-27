@@ -9,7 +9,8 @@ import { blockOf, currentOf, exportItems, exportSession, importFile, isLayer, re
 import { emptyPage, isPrinted, pick, wordOf, type Page } from './engine';
 import { bindCarry } from './carry';
 import { circled } from './chooser';
-import { changeFigure, drawn, frameOfFigure, LEADING, pointsOfFigure, SHAPES, TEXT, touchesFigure, withPoint, type Figure, type Shape } from './figures';
+import { changeFigure, drawn, frameOfFigure, freehand, hasOptions, LEADING, planesOf, pointsOfFigure, SHAPES, TEXT, touchesFigure, withPoint, type Figure, type Shape, type Text } from './figures';
+import { LETTER as LETTERS, MARKS } from './geometry';
 import { bindGestures } from './gestures';
 import { boundsOf, groupsOf, letterOf } from './group';
 import { frameOf, heightOf, joined, middleOf, widthOf, type Frame, type Stroke } from './ink';
@@ -18,6 +19,7 @@ import modelUrl from './model/symbols.bin?url';
 import { readModel } from './network';
 import { magnet } from './magnet';
 import { readPaper, type Paper } from './paper';
+import { carriedBy, DIVISIONS, inPlane, NAMED, onPaper, planeUnder, snapped, type Plane } from './plane';
 import { bindPen, touched, type Trail } from './pen';
 import { placed } from './photo';
 import { createReader } from './reader';
@@ -48,7 +50,7 @@ const TOOLS = ['pen', 'eraser', 'hand', 'select', 'text', ...SHAPES] as const;
 /** Aire del recuadro de lo seleccionado, y a cuánto se coge un asa, en píxeles. */
 const AIR = 12, GRAB = 20;
 /** Lo que se guarda además de lo escrito, y viaja con la sesión. */
-const DESK = ['size', 'tool', 'neat', 'view', 'paper', 'zooming', 'folded', 'full', 'fullFormula', 'clean', 'aid'] as const;
+const DESK = ['size', 'tool', 'neat', 'sketching', 'view', 'paper', 'zooming', 'folded', 'full', 'fullFormula', 'clean', 'aid'] as const;
 const PANELS = ['pen', 'shapes', 'menu', 'paper', 'layers'] as const;
 const AIDS = ['none', 'loupe', 'offset'] as const;
 /** Con la tinta separada, cuánto sale por encima del dedo. */
@@ -66,6 +68,8 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   let live = false;
   let size = SIZES[1]!;
   let tool: (typeof TOOLS)[number] = 'pen', neat = true;
+  /** En modo dibujo, lo que se traza no es para leer. */
+  let sketching = false;
   /** Lo que lleva tocado la goma desde que se apoyó. */
   let fading: ReadonlySet<number> = new Set(), rubbed: ReadonlySet<Figure> = new Set();
   /** Los trazos seleccionados, y lo que se llevan arrastrados. */
@@ -100,6 +104,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     size = SIZES.find((value) => value === storage.get('size')) ?? SIZES[1]!;
     tool = TOOLS.find((name) => name === storage.get('tool')) ?? 'pen';
     neat = storage.get('neat') !== false;
+    sketching = storage.get('sketching') === true;
     view = storage.get('view') ? readView(storage.get('view')) : undefined;
     paper = readPaper(storage.get('paper'));
     zooming = storage.get('zooming') === true;
@@ -121,7 +126,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   /** La imagen de la que salieron esos trazos, y la nota donde ya están guardados. */
   let origin: { strokes: ReadonlySet<Stroke>; picture: Blob } | undefined, kept: { strokes: ReadonlySet<Stroke>; replace: Replace } | undefined;
   /** Clave del aviso, para que cambie con el idioma. */
-  let status: '' | 'loading' | 'load.failed' | 'copied' | 'copy.failed' | 'saved' | 'save.failed' | 'full' | 'opened' | 'import.failed' | Notice = 'loading';
+  let status: '' | 'loading' | 'load.failed' | 'copied' | 'copy.failed' | 'saved' | 'save.failed' | 'full' | 'opened' | 'mode.draw' | 'mode.write' | 'import.failed' | Notice = 'loading';
 
   /** La expresión con la que se trabaja: la última escrita o tocada. */
   function current(): readonly number[] {
@@ -134,8 +139,10 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   function paint(): void {
     const { page, past, next, book } = store.state;
     const filled = page.strokes.length > 0, any = filled || Boolean(page.figures?.length);
+    const blankPage = !any && !live && !writing && !lens.open;
     update({
-      ...lens.view, empty: !any && !live && !writing && !lens.open, filled: any && !lens.open, readable: Boolean(reading.latex) && (filled || lens.open), canUndo: past.length > 0 && !lens.open, canRedo: next.length > 0 && !lens.open, tool: tool === 'pen' ? size : tool, hasPicked: (picked.size + pickedFigures.size > 0 || loose !== null) && !lifted && !lens.open, hasInk: picked.size > 0 && !loose, isLoose: loose !== null, whole: !loose, loosable: !loose && pickedGroup() !== undefined, droppable: picked.size + pickedFigures.size > 0, isPen: tool === 'pen', panel, zooming, unfolded: unfolded(), chips, chipped: !lens.open && !live && (tool === 'pen' || tool === 'hand'), peeking: peeking && !lens.open && Boolean(reading.latex), full: full && !lens.open, barred: !full || lens.open, isMenu: panel === 'menu' || panel === 'paper' || panel === 'layers', isShaping: panel === 'shapes' || tool === 'text' || SHAPES.some((name) => name === tool), neat, cleaned, printed: isPrinted(store.state.page, picked.size ? pickedOnes() : current()), ...layerRows(book), kind: paper.kind, gap: paper.gap, ruled: paper.kind !== 'blank', magnet: paper.magnet, look: paper.notebook ? 'notebook' : 'plain', aid, zoom: `${Math.round(eye().zoom * 100)} %`, paper: !lens.open, choosing: chosen !== undefined, typing: typing && filled && !lens.open, editable: current().length > 0 && !lens.open, latex: typed() ?? reading.latex,
+      ...options(),
+      ...lens.view, empty: !any && !live && !writing && !lens.open, filled: any && !lens.open, readable: Boolean(reading.latex) && (filled || lens.open), canUndo: past.length > 0 && !lens.open, canRedo: next.length > 0 && !lens.open, tool: tool === 'pen' ? size : tool, hasPicked: (picked.size + pickedFigures.size > 0 || loose !== null) && !lifted && !lens.open, hasInk: picked.size > 0 && !loose, isLoose: loose !== null, whole: !loose, loosable: !loose && pickedGroup() !== undefined, droppable: picked.size + pickedFigures.size > 0, isPen: tool === 'pen', sketching, scribing: !sketching, blankDraw: sketching && blankPage, blankWrite: !sketching && blankPage, panel, zooming, unfolded: unfolded(), chips, chipped: !lens.open && !live && ((tool === 'pen' && !sketching) || tool === 'hand'), peeking: peeking && !lens.open && Boolean(reading.latex), full: full && !lens.open, barred: !full || lens.open, isMenu: panel === 'menu' || panel === 'paper' || panel === 'layers', isShaping: panel === 'shapes' || tool === 'text' || SHAPES.some((name) => name === tool), neat, cleaned, printed: isPrinted(store.state.page, picked.size ? pickedOnes() : current()), ...layerRows(book), kind: paper.kind, gap: paper.gap, ruled: paper.kind !== 'blank', magnet: paper.magnet, look: paper.notebook ? 'notebook' : 'plain', aid, zoom: `${Math.round(eye().zoom * 100)} %`, paper: !lens.open, choosing: chosen !== undefined, typing: typing && filled && !lens.open, editable: current().length > 0 && !lens.open, latex: typed() ?? reading.latex,
       choices: chosen === undefined ? none : choicesFor(reading.options(chosen)), status: status && i18n.t(status), reader: watcher.ready ? 'image' : 'strokes',
     });
     if (peeking && cardFormula.firstElementChild) settle(cardFormula);
@@ -324,9 +331,9 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   /** Lo seleccionado tal como va quedando, con su recuadro y sus asas. */
   function pickedNow(): Sheet['picked'] {
     if (!picked.size && !pickedFigures.size) return null;
-    const { strokes } = store.state.page, change = drag?.change ?? still, figures = new Map([...pickedFigures].map((figure) => [figure, figureNow(figure)])), ones = strokes.flatMap((stroke, i) => (picked.has(stroke) ? [i] : []));
-    const box = lifted ? null : aired(joined([...ones.map((i) => frameOf([changeStroke(change, strokes[i]!)])), ...[...figures.values()].map(frameOfFigure)]));
-    return { figures, strokes: new Set(ones), change, box, handles: box ? handlesOf(box, [...figures.values()]).flatMap(({ x, y }) => [x, y]) : [], lifted: lifted?.frame ?? null };
+    const { strokes } = store.state.page, change = drag?.change ?? still, figures = figuresNow(), ones = strokes.flatMap((stroke, i) => (picked.has(stroke) ? [i] : []));
+    const box = lifted ? null : aired(joined([...ones.map((i) => frameOf([changeStroke(change, strokes[i]!)])), ...[...pickedFigures].map((figure) => frameOfFigure(figureNow(figure)))]));
+    return { figures, strokes: new Set(ones), change, box, handles: box ? handlesOf(box, [...pickedFigures].map(figureNow)).flatMap(({ x, y }) => [x, y]) : [], lifted: lifted?.frame ?? null };
   }
   const aired = ({ left, top, right, bottom }: Frame): Frame => { const air = AIR / eye().zoom; return { left: left - air, top: top - air, right: right + air, bottom: bottom + air }; };
   /** La única figura seleccionada, si no hay nada más. */
@@ -334,8 +341,39 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   const figureNow = (figure: Figure): Figure => {
     if (drag?.point === undefined) return changeFigure(figure, drag?.change ?? still);
     const points = pointsOfFigure(figure), { dx, dy } = drag.change;
-    return withPoint(figure, drag.point, points[drag.point * 2]! + dx, points[drag.point * 2 + 1]! + dy);
+    const [x, y] = [points[drag.point * 2]! + dx, points[drag.point * 2 + 1]! + dy];
+    return withPoint(figure, drag.point, ...(figure.kind === 'vector' ? snapped(planesHere(), x, y) : [x, y] as [number, number]));
   };
+  const planesHere = (): Plane[] => planesOf(store.state.page.figures ?? []);
+  /** Lo que cambia con lo seleccionado: también los vectores de un plano, que van con él. */
+  function figuresNow(): Map<Figure, Figure> {
+    const now = new Map([...pickedFigures].map((figure) => [figure, figureNow(figure)] as const));
+    for (const [figure, next] of [...now]) if (figure.kind === 'plane') for (const [vector, moved] of ridersOf(figure, next as Plane)) if (!now.has(vector)) now.set(vector, moved);
+    return now;
+  }
+  const ridersOf = (before: Plane, after: Plane): [Figure, Figure][] => (store.state.page.figures ?? []).flatMap((each) => (each.kind === 'vector' && planeUnder(planesHere(), each) === before ? [[each, carriedBy(before, after, each)] as [Figure, Figure]] : []));
+  /** Cambia una opción de la figura seleccionada. */
+  function reshape<K extends Figure['kind']>(kinds: readonly K[], how: (figure: Extract<Figure, { kind: K }>) => Figure): void {
+    const figure = alone();
+    if (!figure || !(kinds as readonly string[]).includes(figure.kind)) return;
+    const next = how(figure as Extract<Figure, { kind: K }>);
+    pickedFigures = new Set([next]);
+    store.dispatch({ type: 'move', strokes: [], to: [], figures: new Map([[figure, next], ...(figure.kind === 'plane' ? ridersOf(figure, next as Plane) : [])]) });
+  }
+  /** Lo que enseña el panel de la figura seleccionada. */
+  function options(): Record<string, unknown> {
+    const figure = alone(), corners = figure?.kind === 'triangle' || figure?.kind === 'angle' ? figure : undefined, plane = figure?.kind === 'plane' ? figure : undefined, vector = figure?.kind === 'vector' ? figure : undefined;
+    const under = vector && planeUnder(planesHere(), vector), round = (value: number): number => Math.round(value * 100) / 100 + 0;
+    const [ax, ay] = under ? inPlane(under, vector.x, vector.y).map(round) : [], [bx, by] = under ? inPlane(under, vector.x + vector.width, vector.y + vector.height).map(round) : [];
+    return {
+      isCorners: corners !== undefined, lettered: corners?.marks === 'letters', isTriangle: corners?.kind === 'triangle', marks: corners?.marks, letter0: corners?.letters[0], letter1: corners?.letters[1], letter2: corners?.letters[2],
+      isPlane: plane !== undefined, across: plane?.across, up: plane?.up, nameX: plane?.names[0], nameY: plane?.names[1], grid: plane?.grid, numbers: plane?.numbers, positive: plane?.positive,
+      isVector: vector !== undefined, vectorName: vector?.name, onPlane: under !== undefined, parts: vector?.parts, ax, ay, bx, by, greeked: vector !== undefined || corners?.marks === 'letters',
+    };
+  }
+  /** La casilla a la que va una letra griega: la última que se tocó. */
+  let letterAt = 0;
+  const setLetter = (at: number, text: string): void => reshape(['triangle', 'angle'], (figure) => ({ ...figure, letters: figure.letters.map((old, i) => (i === at ? text.slice(0, LETTERS) : old)) }));
   /** De dónde se puede tirar: las puntas de una flecha, o las esquinas del recuadro. */
   function handlesOf(box: Frame, figures: readonly Figure[]): { x: number; y: number; corner?: number; point?: number }[] {
     const points = !picked.size && figures.length === 1 ? pointsOfFigure(figures[0]!) : [];
@@ -545,12 +583,12 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   function dropPicked(): void {
     if (!drag) return;
     const { strokes } = store.state.page, chosenNow = pickedOnes(), { change } = drag, before = chosenNow.map((i) => strokes[i]!), after = before.map((stroke) => changeStroke(change, stroke));
-    const figures = new Map([...pickedFigures].map((figure) => [figure, figureNow(figure)]));
+    const figures = figuresNow(), chosenFigures = [...pickedFigures].map((figure) => figures.get(figure)!);
     drag = null;
     if (Math.hypot(change.dx, change.dy) * eye().zoom < 3 && change.wide === 1 && change.high === 1) return;
     relocate(before, after);
     picked = new Set(after);
-    pickedFigures = new Set(figures.values());
+    pickedFigures = new Set(chosenFigures);
     anchor = after[0] ?? anchor;
     store.dispatch({ type: 'move', strokes: chosenNow, to: after, figures, grows: growth(change), ...(loose && { together: loose }) });
   }
@@ -691,12 +729,15 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   }
 
   const isShape = (name: string): name is Shape => SHAPES.some((shape) => shape === name);
-  const sketched = (kind: Shape, { points }: Trail): Figure => drawn(kind, toPaper(eye(), points.slice(0, 2)) as [number, number], toPaper(eye(), points.slice(-2)) as [number, number], (size * 0.7) / eye().zoom);
+  const sketched = (kind: Shape, { points }: Trail): ReturnType<typeof drawn> => {
+    const [from, to] = [points.slice(0, 2), points.slice(-2)].map((point) => { const [x, y] = toPaper(eye(), point) as [number, number]; return kind === 'vector' ? snapped(planesHere(), x, y) : [x, y] as [number, number]; }) as [[number, number], [number, number]];
+    return drawn(kind, from, to, (size * 0.7) / eye().zoom);
+  };
 
   const stopCarry = bindCarry(host.parentElement!, host, {
     find(x, y, pointer) {
       // Con un lápiz, quedarse quieto es pensar: solo se levanta con la mano.
-      if (lens.open || groupedFor !== store.state.page || !(tool === 'hand' || (tool === 'pen' && pointer !== 'pen'))) return undefined;
+      if (lens.open || groupedFor !== store.state.page || !(tool === 'hand' || (tool === 'pen' && !sketching && pointer !== 'pen'))) return undefined;
       const [px, py] = toPaper(eye(), [x, y]) as [number, number], at = groups.findIndex((group) => { const { left, right, top, bottom } = boundsOf(store.state.page.strokes, group); return px >= left && px <= right && py >= top && py <= bottom; });
       return at < 0 ? undefined : at;
     },
@@ -760,14 +801,20 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
       sketch.live(null);
       if (tool === 'select' && !trail.erases) return choose(trail, true);
       if (tool === 'text' && !trail.erases) {
-        const [x, y] = toPaper(eye(), trail.points.slice(0, 2)) as [number, number], old = (store.state.page.figures ?? []).findLast((figure) => figure.kind === 'text' && touchesFigure(figure, x, y, 4 / eye().zoom, touched));
+        const [x, y] = toPaper(eye(), trail.points.slice(0, 2)) as [number, number], old = (store.state.page.figures ?? []).findLast((figure): figure is Text => figure.kind === 'text' && touchesFigure(figure, x, y, 4 / eye().zoom, touched));
         return old ? write(old.x, old.y, old) : write(x, y - (size * LETTER) / eye().zoom / 2);
       }
       if (isShape(tool) && !trail.erases) {
         const figure = sketched(tool, trail);
         sketch.shape(null);
         // Un toque sin arrastrar no dibuja nada.
-        if (Math.hypot(figure.width, figure.height) * eye().zoom > 8) store.dispatch({ type: 'figure', figure });
+        const { left, top, right, bottom } = frameOfFigure(figure);
+        if (Math.hypot(right - left, bottom - top) * eye().zoom <= 8) return paint();
+        store.dispatch({ type: 'figure', figure });
+        if (hasOptions(figure.kind)) {
+          take('select');
+          select([], [figure]);
+        }
         return paint();
       }
       if (tool === 'eraser' || trail.erases) {
@@ -777,6 +824,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
         store.dispatch({ type: 'erase', gone, figures });
         return paint();
       }
+      if (sketching) return store.dispatch({ type: 'figure', figure: freehand(toPaper(eye(), trail.points), trail.force, size, neat, 1 / eye().zoom) });
       store.dispatch({ type: 'draw', stroke: toPaper(eye(), trail.points), nib: { size, force: trail.force }, neat, pixel: 1 / eye().zoom });
       anchor = store.state.page.strokes.at(-1);
       settleSoon();
@@ -858,6 +906,39 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     },
     drop: () => dropAway(),
     adjust: (on) => adjust(on === 'on'),
+    marks: (marks) => reshape(['triangle', 'angle'], (figure) => ({ ...figure, marks: MARKS.find((name) => name === marks) ?? 'none' })),
+    letter(at, text) { letterAt = Number(at); setLetter(letterAt, text); },
+    greek(text) {
+      if (alone()?.kind === 'vector') return reshape(['vector'], (figure) => ({ ...figure, name: text }));
+      setLetter(letterAt, text);
+    },
+    divide: (side, text) => {
+      const count = Number(text);
+      if (Number.isInteger(count) && count >= 1 && count <= DIVISIONS) reshape(['plane'], (plane) => ({ ...plane, [side]: count }));
+    },
+    axis: (at, text) => reshape(['plane'], (plane) => ({ ...plane, names: at === '0' ? [text.slice(0, NAMED), plane.names[1]] : [plane.names[0], text.slice(0, NAMED)] })),
+    flip: (what) => reshape(['plane'], (plane) => ({ ...plane, [what]: !plane[what as 'grid'] })),
+    vectorName: (_, text) => reshape(['vector'], (vector) => ({ ...vector, name: text.slice(0, NAMED) })),
+    parts: () => reshape(['vector'], (vector) => ({ ...vector, parts: !vector.parts })),
+    // Una coordenada escrita, en el plano que tiene debajo.
+    end(which, text) {
+      const value = Number(text.replace(',', '.'));
+      if (text.trim() && Number.isFinite(value) && Math.abs(value) <= 10 * DIVISIONS) reshape(['vector'], (vector) => {
+        const plane = planeUnder(planesHere(), vector);
+        if (!plane) return vector;
+        const at = which.startsWith('b') ? 1 : 0, now = inPlane(plane, vector.x + at * vector.width, vector.y + at * vector.height);
+        now[which.endsWith('y') ? 1 : 0] = value;
+        return withPoint(vector, at, ...onPaper(plane, ...now));
+      });
+    },
+    // Del origen hacia dentro, para moverlo después.
+    addVector() {
+      const plane = alone();
+      if (plane?.kind !== 'plane') return;
+      const [x, y] = onPaper(plane, 0, 0), [ex, ey] = onPaper(plane, Math.min(2, plane.across), Math.min(3, plane.up)), vector = drawn('vector', [x, y], [ex, ey], plane.size);
+      store.dispatch({ type: 'figure', figure: vector });
+      select([], [vector]);
+    },
     unite() {
       const ones = pickedOnes();
       anchor = store.state.page.strokes[ones[0]!];
@@ -915,6 +996,14 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
       peeking = !same;
       sketch.redraw();
       present();
+    },
+    // Pasa de escribir fórmulas a dibujar, siempre con el lápiz en la mano.
+    mode() {
+      storage.set('sketching', sketching = !sketching);
+      peeking = false;
+      take(size);
+      status = sketching ? 'mode.draw' : 'mode.write';
+      paint();
     },
     shut: () => peek(false),
     // Corregir se hace abajo, así que se despliega.

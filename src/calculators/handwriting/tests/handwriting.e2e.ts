@@ -598,6 +598,80 @@ for (const printed of [false, true]) test(`ajustar un trazo suelto cambia lo que
   await expect(page.getByRole('button', { name: 'Ajustar trazos' })).toBeVisible();
 });
 
+test('en modo dibujo lo trazado no se lee, y se vuelve a escribir cuando se quiera', async ({ page }) => {
+  await write(page, seven(60, 60), ...plus(115, 64));
+  await expect(formula(page)).toHaveText('7+');
+  const mode = page.getByRole('button', { name: 'Modo dibujo' });
+  await mode.click();
+  await expect(page.locator('.ink-status')).toHaveText(/no se lee/);
+  await write(page, seven(180, 60), [[60, 250], [90, 200], [120, 250], [150, 200]]); // al lado de la fórmula, y lejos
+  await expect.poll(async () => (await page0(page)).figures?.map(({ kind }) => kind)).toEqual(['free', 'free']);
+  await page.waitForTimeout(300);
+  await expect(formula(page)).toHaveText('7+');
+  expect((await page0(page)).strokes).toHaveLength(3);
+  await page.reload(); // se recuerda
+  await expect(mode).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Goma' }).click(); // la goma sirve para las dos cosas
+  await write(page, [[85, 225], [100, 228], [125, 225]]);
+  await expect.poll(async () => (await page0(page)).figures?.length).toBe(1);
+  await mode.click();
+  await expect(mode).toHaveAttribute('aria-pressed', 'false');
+  await write(page, seven(60, 330));
+  await expect(formula(page)).toHaveText('7');
+});
+
+/** Coge una figura del panel y la arrastra. */
+async function shape(page: Page, name: string, ...stroke: [number, number][]): Promise<void> {
+  await page.getByRole('button', { name: 'Texto y figuras' }).click();
+  await page.locator('.ink-shapes').getByRole('button', { name, exact: true }).click();
+  await write(page, stroke);
+}
+test('un ángulo lleva una letra griega o sus grados, y se abre por sus puntas', async ({ page }) => {
+  await shape(page, 'Ángulo', [100, 200], [130, 170], [170, 130]);
+  const angle = async () => (await page0(page)).figures![0] as unknown as { marks: string; letters: string[]; points: number[] };
+  expect(await angle()).toMatchObject({ marks: 'letters', letters: ['θ'] });
+  await page.getByRole('button', { name: 'φ' }).click(); // ya está seleccionado, con sus opciones
+  await expect.poll(async () => (await angle()).letters).toEqual(['φ']);
+  await page.getByRole('textbox', { name: 'Letra' }).fill('A');
+  await page.getByRole('button', { name: 'Grados' }).click();
+  await expect.poll(angle).toMatchObject({ marks: 'degrees', letters: ['A'] });
+  await write(page, [[170, 130], [140, 110], [102, 100]]); // casi recto: lo es
+  await expect.poll(async () => { const [vx, , , , bx] = (await angle()).points; return Math.abs(bx! - vx!); }).toBeLessThan(0.1);
+});
+
+test('en un plano se ponen divisiones, nombres y vectores que van con él', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 900 });
+  await page.getByRole('button', { name: 'Fórmula y sus botones' }).click();
+  await shape(page, 'Plano cartesiano', [60, 40], [150, 150], [260, 240]);
+  const figures = async () => (await page0(page)).figures as unknown as Record<string, unknown>[];
+  await page.getByRole('textbox', { name: 'Divisiones →' }).fill('4');
+  await page.getByRole('textbox', { name: 'Divisiones ↑' }).fill('4');
+  await page.getByRole('textbox', { name: 'Eje →' }).fill('t');
+  await page.getByRole('button', { name: 'Números' }).click();
+  await expect.poll(async () => (await figures())[0]).toMatchObject({ across: 4, up: 4, names: ['t', 'y'], numbers: true, grid: true });
+  await page.getByRole('button', { name: '+ Vector' }).click();
+  await page.getByRole('textbox', { name: 'Nombre del vector' }).fill('AB');
+  await page.getByRole('textbox', { name: 'Desde x' }).fill('-2');
+  await page.getByRole('textbox', { name: 'Hasta y' }).fill('1');
+  await page.getByRole('button', { name: 'Componentes' }).click();
+  // Origen en (160, 140) y 25 por división: de (-2, 0) a (2, 1).
+  await expect.poll(async () => (await figures())[1]).toMatchObject({ kind: 'vector', name: 'AB', parts: true, x: 110, y: 140, width: 100, height: -25 });
+  await write(page, [[210, 115], [200, 100], [186, 91]]); // la punta, cerca de (1, 2)
+  await expect(page.getByRole('textbox', { name: 'Hasta x' })).toHaveValue('1');
+  await expect(page.getByRole('textbox', { name: 'Hasta y' })).toHaveValue('2');
+  // Se dibuja otro con el dedo, y también se ajusta.
+  await shape(page, 'Vector', [161, 142], [180, 150], [209, 164]);
+  await expect.poll(async () => (await figures())[2]).toMatchObject({ x: 160, y: 140, width: 50, height: 25 });
+  const before = await figures();
+  await page.getByRole('button', { name: 'Seleccionar rodeando' }).click();
+  await write(page, [[160, 60]]); // el eje
+  await write(page, [[160, 60], [180, 60], [200, 70]]);
+  await expect.poll(async () => (await figures()).map(({ x, y }, i) => [Math.round((x as number) - (before[i]!['x'] as number)), Math.round((y as number) - (before[i]!['y'] as number))])).toEqual([[40, 10], [40, 10], [40, 10]]);
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect.poll(figures).toEqual(before);
+  await expect(formula(page)).toHaveText(''); // nada de esto se lee
+});
+
 test('en papel rayado lo escrito se apoya en la línea al parar', async ({ page }) => {
   await more(page, 'Papel');
   await page.getByRole('button', { name: 'Líneas' }).click();
