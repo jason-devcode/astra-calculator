@@ -45,6 +45,15 @@ async function tap(name) {
   await wait(250);
 }
 
+/** Pasa a otra calculadora. Detrás del menú sigue el título de la abierta: si se llama igual, la entrada del menú es la de más abajo. */
+async function open(title) {
+  await tap('Switch calculator');
+  const isOpen = named('Sheets and notes');
+  const entry = await until(`«${title}» en el menú`, (nodes) => isOpen(nodes) && nodes.filter((node) => node.name === title && node.right > node.left).sort((a, b) => b.top - a.top)[0]);
+  shell('input', 'tap', String((entry.left + entry.right) >> 1), String((entry.top + entry.bottom) >> 1));
+  await until('la calculadora sin el menú delante', (nodes) => !isOpen(nodes) && named(title)(nodes));
+}
+
 /** Alto de las barras del sistema, según Android. */
 function bars() {
   const dump = shell('dumpsys', 'window', 'displays') + shell('dumpsys', 'window');
@@ -57,8 +66,7 @@ function bars() {
 
 /** Con la letra del sistema ampliada, el número no puede invadir lo que tiene debajo. */
 async function checkLargeText() {
-  await tap('Switch calculator');
-  await tap('Programmer');
+  await open('Programmer');
   const binary = await until('la fila BIN', (nodes) => nodes.find(({ name }) => /^BIN\b/.test(name)));
   shell('input', 'tap', String((binary.left + binary.right) >> 1), String((binary.top + binary.bottom) >> 1));
   for (const digit of '10100110') await tap(digit);
