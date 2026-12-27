@@ -11,12 +11,20 @@ const AROUND = 1 / 14;
 const INKED = 0.0006;
 /** Oscurecer menos que esto es papel vacío. */
 const FAINT = 0.12;
+/** Lo que mide más que esto, como parte del lado mayor, no es una raya de boli: es una sombra, una mancha o la mesa. */
+const BROAD = 0.04;
 /** Desde qué parte del tono del boli cuenta como tinta. Una cuadrícula impresa queda por debajo. */
-const INK = 0.45;
+const INK = 0.4;
 /** Y cuánto llega a oscurecer lo más marcado de un trozo escrito. */
 const FIRM = 0.7;
 /** El papel cambia despacio: basta mirarlo reducido. */
 const SHRINK = 4;
+/** Donde hay sombra o desenfoque el boli oscurece menos, pero no menos que esta parte de lo que llega a oscurecer. */
+const WEAKEST = 0.5;
+/** Lado de las zonas en que se mira, como parte del lado mayor. */
+const ZONE = 1 / 24;
+/** Hasta qué parte del grosor del boli un pelo es sobrante del adelgazado. */
+const SPUR = 0.6;
 /** Una mancha es tantas veces más ancha que el boli; una mota, tantas veces menor que un punto. */
 const BLOT = 3.5, SPECK = 0.35;
 
@@ -54,23 +62,50 @@ function shrink({ width, height, light }: Gray): Gray {
   return { ...small, light: Uint8Array.from(sums, (sum, i) => sum / counts[i]!) };
 }
 
-/** Cuánto oscurece la tinta en cada punto, de 0 a 1, sin contar luces ni sombras. En una pizarra, cuánto aclara. */
-function darkness({ width, height, light }: Gray): Float32Array {
+/** El mayor (o el menor) valor alrededor de cada punto. */
+function extreme({ width, height }: Gray, values: ArrayLike<number>, reach: number, pick: (a: number, b: number) => number): Float32Array {
+  const across = new Float32Array(values.length), result = new Float32Array(values.length);
+  for (let at = 0; at < values.length; at++) {
+    const x = at % width;
+    let best = values[at]!;
+    for (let u = Math.max(-reach, -x); u <= Math.min(reach, width - 1 - x); u++) best = pick(best, values[at + u]!);
+    across[at] = best;
+  }
+  for (let at = 0; at < values.length; at++) {
+    const y = Math.floor(at / width);
+    let best = across[at]!;
+    for (let v = Math.max(-reach, -y); v <= Math.min(reach, height - 1 - y); v++) best = pick(best, across[at + v * width]!);
+    result[at] = best;
+  }
+  return result;
+}
+
+/**
+ * Cuánto oscurece la tinta en cada punto, de 0 a 1, sin contar luces ni sombras. En una pizarra, cuánto aclara.
+ * `dark` compara con el papel de alrededor; `line`, con el que hay a los dos lados: el borde de una sombra solo lo tiene a uno.
+ */
+function darkness({ width, height, light }: Gray): { dark: Float32Array; line: Float32Array } {
   const small = shrink({ width, height, light }), reach = Math.max(Math.round(Math.max(small.width, small.height) * AROUND / 2), 2);
   const first = around(small, (at) => small.light[at]!, () => true, reach);
   // La tinta se aleja mucho del papel, y el papel poco de la media: al cubo manda ella. Si aclara, es tiza.
   const chalk = small.light.reduce((sum, value, at) => sum + (value - first[at]!) ** 3, 0) > 0;
   const isPaper = (at: number): boolean => (chalk ? small.light[at]! < first[at]! * 1.08 : small.light[at]! > first[at]! * 0.92);
-  const paper = around(small, (at) => small.light[at]!, isPaper, reach);
-  const result = new Float32Array(light.length);
+  const mean = around(small, (at) => small.light[at]!, isPaper, reach);
+  // Rellenar lo estrecho borra las rayas y deja las sombras.
+  const [lighter, darker] = chalk ? [Math.min, Math.max] : [Math.max, Math.min], half = Math.max(Math.round((Math.max(small.width, small.height) * BROAD) / 2), 1);
+  const filled = extreme(small, extreme(small, small.light, half, lighter), half, darker);
+  const paper = mean.map((value, at) => value || first[at]!), beside = paper.map((value, at) => darker(value, filled[at]!));
+  const dark = new Float32Array(light.length), line = new Float32Array(light.length);
+  const contrast = (behind: number, value: number): number => Math.max(1 - (chalk ? behind / value : value / behind), 0);
   for (let y = 0, at = 0; y < height; y++) {
     const row = Math.floor(y / SHRINK) * small.width;
     for (let x = 0; x < width; x++, at++) {
-      const cell = row + Math.floor(x / SHRINK), behind = Math.max(paper[cell]! || first[cell]!, 1), value = Math.max(light[at]!, 1);
-      result[at] = Math.max(1 - (chalk ? behind / value : value / behind), 0);
+      const cell = row + Math.floor(x / SHRINK), value = Math.max(light[at]!, 1);
+      dark[at] = contrast(Math.max(paper[cell]!, 1), value);
+      line[at] = contrast(Math.max(beside[cell]!, 1), value);
     }
   }
-  return result;
+  return { dark, line };
 }
 
 /** Media con los ocho vecinos: el grano de la foto se va y el boli se queda. */
@@ -95,6 +130,20 @@ function topOf(values: ArrayLike<number>, part: number): number {
   let level = 100;
   for (let left = values.length * part - bins[100]!; left > 0 && level > 0; left -= bins[level]!) level--;
   return level / 100;
+}
+
+/** Lo que oscurece el boli cerca de cada zona. */
+function penOf(dark: Float32Array, width: number, height: number, pen: number): (at: number) => number {
+  const side = Math.max(Math.round(Math.max(width, height) * ZONE), 8), across = Math.ceil(width / side), down = Math.ceil(height / side);
+  const zones = Array.from({ length: across * down }, (): number[] => []);
+  for (let y = 0; y < height; y += 2) for (let x = 0; x < width; x += 2) zones[Math.floor(y / side) * across + Math.floor(x / side)]!.push(dark[y * width + x]!);
+  const tops = zones.map((zone) => topOf(zone, 0.02));
+  const levels = tops.map((_, zone) => {
+    const x = zone % across, y = Math.floor(zone / across);
+    const near = Math.max(...tops.filter((_, other) => Math.abs((other % across) - x) <= 1 && Math.abs(Math.floor(other / across) - y) <= 1));
+    return near < pen * WEAKEST ? pen : Math.min(near, pen); // sin boli cerca no hay con qué comparar
+  });
+  return (at) => levels[Math.floor(Math.floor(at / width) / side) * across + Math.floor((at % width) / side)]!;
 }
 
 /** Trozos de tinta unidos: sus píxeles y su grosor aproximado. */
@@ -124,8 +173,8 @@ function piecesOf({ width, height, on }: Mask): Piece[] {
 }
 
 /** Quita motas, manchas y lo que sigue fuera de la foto: el borde del papel, la mesa. */
-function clean(mask: Mask, dark: Float32Array, firm: number): { mask: Mask; thick: number } {
-  const isWritten = ({ pixels }: Piece): boolean => pixels.length > 5 && topOf(pixels.map((at) => dark[at]!), 0.2) >= firm;
+function clean(mask: Mask, line: Float32Array, penAt: (at: number) => number): { mask: Mask; thick: number } {
+  const isWritten = ({ pixels }: Piece): boolean => pixels.length > 5 && topOf(pixels.map((at) => line[at]!), 0.2) >= penAt(pixels[0]!) * FIRM;
   const all = piecesOf(mask).filter(isWritten);
   const inside = all.filter(({ edge }) => !edge), pieces = inside.length ? inside : all;
   // El grosor del boli es el de la mayoría de la tinta, sin que una mancha enorme cuente por muchas.
@@ -185,8 +234,8 @@ function follow({ width, on }: Mask, thick: number): number[][] {
       line.push(onward);
     }
     const ends = [line[0]!, line.at(-1)!].map((end) => links.get(end)!.length);
-    // Un pelo que sale de un cruce, más corto que el grosor del boli, lo inventa el adelgazado.
-    if (line.length <= thick && Math.min(...ends) === 1 && Math.max(...ends) > 2) return;
+    // Un pelo que sale de un cruce, más corto que medio grosor del boli, lo inventa el adelgazado.
+    if (line.length <= thick * SPUR && Math.min(...ends) === 1 && Math.max(...ends) > 2) return;
     lines.push(line);
   }
   const start = (at: number): void => { for (const next of links.get(at)!) if (!used.has(key(at, next))) walk(at, next); };
@@ -197,11 +246,11 @@ function follow({ width, on }: Mask, thick: number): number[][] {
 
 /** Los trazos de la foto, en sus píxeles y de izquierda a derecha. Vacío si no se ve nada escrito. */
 export function strokesOf(photo: Gray): Stroke[] {
-  const { width, height } = photo, dark = smooth(darkness(photo), width), pen = topOf(dark, INKED);
+  const { width, height } = photo, seen = darkness(photo), dark = smooth(seen.dark, width), pen = topOf(dark, INKED);
   if (pen < FAINT) return [];
-  const on = new Uint8Array(dark.length);
-  for (let at = 0; at < on.length; at++) on[at] = Number(dark[at]! > pen * INK);
-  const { mask, thick } = clean({ width, height, on }, dark, pen * FIRM);
+  const penAt = penOf(dark, width, height, pen), on = new Uint8Array(dark.length);
+  for (let at = 0; at < on.length; at++) on[at] = Number(dark[at]! > penAt(at) * INK);
+  const { mask, thick } = clean({ width, height, on }, smooth(seen.line, width), penAt);
   return follow(thin(mask), thick)
     .map((line) => simplify(line.flatMap((at) => [at % width, Math.floor(at / width)]), 0.8))
     .sort((a, b) => Math.min(...a.filter((_, i) => i % 2 === 0)) - Math.min(...b.filter((_, i) => i % 2 === 0)));
@@ -210,10 +259,11 @@ export function strokesOf(photo: Gray): Stroke[] {
 /** Lo que se deja libre alrededor, en píxeles de la hoja. */
 const MARGIN = 24;
 
-/** Lo mismo, centrado en una hoja de ese tamaño y tan grande como quepa. */
+/** Lo mismo, centrado en una hoja de esa forma. Si no cabe sin encogerlo, la hoja es mayor: al dibujarla se ajusta, y no se pierde detalle. */
 export function placed(strokes: readonly Stroke[], width: number, height: number): Stroke[] {
   const frame = frameOf(strokes);
-  const scale = Math.min(Math.max(width - 2 * MARGIN, 1) / Math.max(widthOf(frame), 1), Math.max(height - 2 * MARGIN, 1) / Math.max(heightOf(frame), 1));
-  const left = (width - (frame.left + frame.right) * scale) / 2, top = (height - (frame.top + frame.bottom) * scale) / 2;
+  const fit = Math.min(Math.max(width - 2 * MARGIN, 1) / Math.max(widthOf(frame), 1), Math.max(height - 2 * MARGIN, 1) / Math.max(heightOf(frame), 1));
+  const scale = Math.max(fit, 1), larger = scale / fit;
+  const left = (width * larger - (frame.left + frame.right) * scale) / 2, top = (height * larger - (frame.top + frame.bottom) * scale) / 2;
   return strokes.map((stroke) => stroke.map((value, i) => value * scale + (i % 2 ? top : left)));
 }

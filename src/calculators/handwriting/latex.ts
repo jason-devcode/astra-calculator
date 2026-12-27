@@ -1,6 +1,6 @@
 import type { Box } from '@/ui/math';
 import type { Glyph, Node, Row } from './layout';
-import { FUNCTIONS, hasLimits, isBig, textOf } from './symbols';
+import { commandOf, FUNCTIONS, hasLimits, isBig, textOf } from './symbols';
 import { glue } from './tex';
 
 const plain = (node: Node | undefined): string => (node?.type === 'symbol' && /^[a-z]$/.test(node.label) ? node.label : '');
@@ -31,7 +31,7 @@ export function latexOf(row: Row): string {
     if (name) {
       i += name.length - 1;
       const last = row[i]!;
-      parts.push(`\\${name}${last.type === 'scripts' ? scripts(last.below, last.above) : ''}`);
+      parts.push(`${commandOf(name)}${last.type === 'scripts' ? scripts(last.below, last.above) : ''}`);
     } else parts.push(nodeLatex(row[i]!));
   }
   return glue(parts);

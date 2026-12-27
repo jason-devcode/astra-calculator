@@ -39,7 +39,9 @@ export const largeOf = (small: string): string => cased.get(small)!;
 
 /** Funciones que llevan lo suyo debajo: el límite cuando n tiende a algo, el máximo en x. */
 export const goesBelow = (name: string): boolean => ['lim', 'max', 'min', 'sup', 'inf'].includes(name);
-export const FUNCTIONS = list('arcsin arccos arctan sinh cosh tanh sin cos tan cot sec csc log exp lim max min sup inf det dim ker arg gcd deg ln');
+export const FUNCTIONS = list('arcsin arccos arctan sinh cosh tanh sin cos tan cot sec csc log exp lim max min sup inf det dim ker arg gcd deg ln sen');
+/** Cómo se escribe en LaTeX el nombre de una función. «sen» no existe allí. */
+export const commandOf = (name: string): string => (name === 'sen' ? '\\operatorname{sen}' : `\\${name}`);
 
 const shown = new Map(Object.entries({
   '-': '−', '\\times': '×', '\\cdot': '·', '\\pm': '±', '\\mp': '∓', '\\div': '÷', '\\le': '≤', '\\ge': '≥', '\\ne': '≠', '\\approx': '≈', '\\sim': '∼', '\\simeq': '≃', '\\equiv': '≡', '\\cong': '≅',

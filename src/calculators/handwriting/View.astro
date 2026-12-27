@@ -18,8 +18,15 @@ const t = texts(manifest.id, es);
     <div class="ink-photo" data-show="empty">
       <button type="button" class="key ink-camera" data-do="photo:camera" {...mark({ text: t('camera') })}>{textOf(t('camera'))}</button>
       <button type="button" class="key" data-do="photo:file" {...mark({ text: t('photo') })}>{textOf(t('photo'))}</button>
+      <button type="button" class="key" data-do="again" data-show="again" {...mark({ text: t('again') })} hidden>{textOf(t('again'))}</button>
       <input type="file" accept="image/*" hidden />
     </div>
+    <canvas class="ink-shot" data-show="picking" role="img" {...mark({ label: t('photo.view') })} hidden></canvas>
+  </div>
+  <div class="ink-pick" data-show="picking" hidden>
+    <p {...mark({ text: t('photo.pick') })}>{textOf(t('photo.pick'))}</p>
+    <button type="button" class="key" data-do="whole" {...mark({ text: t('whole') })}>{textOf(t('whole'))}</button>
+    <button type="button" class="icon-button" data-do="cancel" {...mark({ label: t('photo.cancel'), title: t('photo.cancel') })}><Icon name="close" /></button>
   </div>
   <div class="ink-choices" data-show="choosing" role="group" {...mark({ label: t('choices') })} hidden>
     <div data-each="choices"><template><button type="button" class="key math" data-text="text" data-set="do=action"></button></template></div>

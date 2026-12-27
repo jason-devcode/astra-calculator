@@ -15,7 +15,9 @@
     <tr><td><code>engine.ts</code>, <code>codecs.ts</code></td><td>Trazos y correcciones, deshacer y guardado.</td></tr>
     <tr><td><code>ink.ts</code></td><td>Geometría de los trazos: caja, simplificar, cortes y tachones.</td></tr>
     <tr><td><code>picture.ts</code>, <code>vision.ts</code></td><td>Lector de imagen: lo que ve y cómo escribe el LaTeX. Corre en <code>vision.worker.ts</code>, y <code>watcher.ts</code> habla con él.</td></tr>
-    <tr><td><code>snapshot.ts</code>, <code>photo.ts</code></td><td>Abre una foto y la convierte en trazos.</td></tr>
+    <tr><td><code>snapshot.ts</code>, <code>photo.ts</code></td><td>Abre una foto, o una parte, y la convierte en trazos.</td></tr>
+    <tr><td><code>chooser.ts</code></td><td>Rodear en la foto la fórmula que se quiere.</td></tr>
+    <tr><td><code>spans.ts</code></td><td>Parte en tramos una línea demasiado larga para verla entera.</td></tr>
     <tr><td><code>closer.ts</code></td><td>Vuelve a leer ampliado un numerador o denominador que se veía diminuto.</td></tr>
     <tr><td><code>tex.ts</code></td><td>Del LaTeX que escribe a la fórmula dibujada y al texto que se copia.</td></tr>
     <tr><td><code>said.ts</code></td><td>Correcciones que se conservan al volver a leer.</td></tr>
@@ -35,7 +37,9 @@
     <li>Lee el modelo de imagen, en segundo plano. Si se escribe algo más mientras piensa, deja lo viejo y empieza con lo nuevo; la fórmula anterior sigue a la vista.</li>
     <li>La hoja entera se lee reducida a 128 píxeles de alto. Si una parte de una fracción se vería tres veces mayor ella sola y tiene algo dudoso, se lee también ampliada; el lector de trazos dice cuáles son sus trazos.</li>
     <li>Una foto se convierte en trazos y sustituye a la hoja: desde ahí se tacha, se completa a mano, se deshace y se guarda igual. Solo la lee el modelo de imagen, porque sus trazos no van en orden de escritura.</li>
-    <li>En la foto, el papel es lo que cambia despacio, y tinta lo que lo oscurece casi tanto como el boli; una cuadrícula impresa se queda corta. Se quitan motas, manchas y lo que toca el borde. Lo que queda se adelgaza y se sigue. En una pizarra, al revés.</li>
+    <li>Primero se ve la foto y se rodea una fórmula, o se lee entera. Lo que no queda dentro del lazo no cuenta, y lo rodeado se mira a toda resolución. La foto sigue en memoria para leer otra; no se guarda.</li>
+    <li>Una línea más de nueve veces más ancha que alta se endereza, se corta por los huecos mayores y se lee por tramos.</li>
+    <li>En la foto, el papel es lo que cambia despacio, y tinta lo que lo oscurece casi tanto como el boli; una cuadrícula impresa se queda corta. Cada zona se compara con el boli de su alrededor, que con sombra o desenfoque se aclara. Una raya tiene papel a los dos lados; el borde de una sombra o de una mancha, a uno, y por eso no cuenta. Se quitan motas, manchas y lo que toca el borde. Lo que queda se adelgaza y se sigue. En una pizarra, al revés.</li>
     <li>«Cargar foto» sale con la hoja vacía; «Sacar foto», además, solo si hay pantalla táctil.</li>
     <li>Mientras carga, o si no puede, lee el de trazos: suyas son las reglas de agrupar y colocar que siguen.</li>
     <li>Los trazos se agrupan en orden de escritura, de uno a cuatro, eligiendo el reparto que la red ve más probable en conjunto. Un trazo que cruza otro anterior va con él.</li>
@@ -51,7 +55,7 @@
 </section>
 <section id="handwriting-limits" data-kind="rules">
   <h2>Lo que no hace</h2>
-  <p>Varias fórmulas en una hoja o en una foto, ni recortar la foto: lo que sobre se tacha. Tampoco aprende todavía de las correcciones. Lo pendiente está en <a href="../../../docs/tasks.html#task-handwriting">tareas</a>.</p>
+  <p>Leer varias fórmulas a la vez: en una foto, se rodean de una en una. Tampoco aprende todavía de las correcciones. Lo pendiente está en <a href="../../../docs/tasks.html#task-handwriting">tareas</a>.</p>
 </section>
 </main>
 </body>

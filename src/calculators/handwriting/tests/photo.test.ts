@@ -42,17 +42,21 @@ describe('lo que no es tinta', () => {
   });
   it('la mesa que asoma detrás del papel no cuenta', () => near(strokesOf(shot({ marks: plus, light: (x) => (x < 0.12 ? 0.25 : 1) })), [200, 100, 400, 300]));
   it('una mancha tampoco', () => near(strokesOf(shot({ marks: [...plus, [500, 60, 501, 60, 30]] })), [200, 100, 400, 300]));
+  it('la letra clara, donde la foto está desenfocada, tampoco se pierde', () => {
+    // Cinco rayas cada vez más tenues: la última oscurece algo más de la mitad que la primera.
+    const marks = [0.75, 0.68, 0.6, 0.52, 0.45].map((tone, i): Mark => [60 + i * 60, 150, 60 + i * 60, 250, 3, tone]);
+    expect(strokesOf(shot({ marks }))).toHaveLength(5);
+  });
   it('la tiza en una pizarra se lee igual', () => near(strokesOf(shot({ marks: plus, chalk: true })), [200, 100, 400, 300]));
 });
 
-it('en la hoja queda centrada, entera y sin deformar', () => fc.assert(fc.property(
+it('en la hoja queda centrada y sin deformar ni perder detalle', () => fc.assert(fc.property(
   fc.array(fc.array(fc.integer({ min: 0, max: 1600 }), { minLength: 4, maxLength: 4 }), { minLength: 1, maxLength: 5 }), fc.integer({ min: 200, max: 1200 }), fc.integer({ min: 200, max: 900 }),
   (strokes, width, height) => {
     const [left, top, right, bottom] = frame(placed(strokes, width, height)) as [number, number, number, number], [l, t, r, b] = frame(strokes) as [number, number, number, number];
-    expect(left).toBeGreaterThanOrEqual(23.9);
-    expect(top).toBeGreaterThanOrEqual(23.9);
-    expect(left + right).toBeCloseTo(width, 3);
-    expect(top + bottom).toBeCloseTo(height, 3);
+    expect(Math.min(left, top)).toBeGreaterThan(23.9);
+    expect((left + right) / (top + bottom)).toBeCloseTo(width / height, 3);
     expect((right - left) * (b - t)).toBeCloseTo((bottom - top) * (r - l), 1);
+    expect(right - left).toBeGreaterThanOrEqual(r - l - 1e-6);
   },
 )));
