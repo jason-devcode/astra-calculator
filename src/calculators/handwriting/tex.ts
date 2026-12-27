@@ -4,7 +4,7 @@ import { FUNCTIONS, hasLimits, isBig, textOf } from './symbols';
 
 type Shape = Extract<Box, { parts: unknown }>['kind'];
 
-const accents: Readonly<Record<string, string>> = { '\\hat': 'ˆ', '\\widehat': 'ˆ', '\\tilde': '˜', '\\widetilde': '˜', '\\vec': '→', '\\dot': '˙', '\\ddot': '¨', '\\underline': '_' };
+const accents: Readonly<Record<string, string>> = { '\\hat': 'ˆ', '\\widehat': 'ˆ', '\\tilde': '˜', '\\widetilde': '˜', '\\vec': '→', '\\dot': '˙', '\\ddot': '¨' };
 
 const box = (kind: Shape, ...parts: Box[]): Box => ({ kind, parts, from: -1, to: -1 });
 
@@ -75,6 +75,7 @@ export function boxOf(tokens: readonly string[]): Box {
       return [box('power', box('row'), degree), box('root', argument())];
     }
     if (token === '\\overline') return [box('over', argument())];
+    if (token === '\\underline') return [box('under', argument())];
     if (token === '\\begin') return [table()];
     if (token === '\\mathbb' || token === '\\mathcal') {
       const letter = at + (tokens[at] === '{' ? 1 : 0);

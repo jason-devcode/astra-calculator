@@ -119,6 +119,30 @@ test.describe('la fórmula limpia se compone como en LaTeX', () => {
     const [a, , x, , , , inRoot, , last] = texts.map(({ bottom }) => bottom);
     for (const other of [x, inRoot, last]) expect(Math.abs(other! - a!)).toBeLessThan(0.02);
   });
+  test('un acento queda igual de cerca de una letra baja que de una alta', async ({ page }) => {
+    for (const accent of ['\\hat', '\\vec', '\\dot', '\\tilde']) {
+      for (const letter of ['x', 'b', 'A', 'y']) {
+        await measure(page, `${accent} { ${letter} } + 1`);
+        // De la tinta de la letra a la del acento.
+        const gap = await page.evaluate(() => {
+          const pen = document.createElement('canvas').getContext('2d')!;
+          const [base, mark] = [...document.querySelectorAll<HTMLElement>('.ink-formula .math-accent .math-text')].map((element) => {
+            const { fontStyle, fontSize, fontFamily } = getComputedStyle(element);
+            pen.font = `${fontStyle} 200px ${fontFamily}`;
+            const { actualBoundingBoxAscent, actualBoundingBoxDescent } = pen.measureText(element.textContent!);
+            const range = document.createElement('span');
+            range.style.cssText = 'display:inline-block;width:0;height:0';
+            element.append(range);
+            const baseline = range.getBoundingClientRect().bottom, size = parseFloat(fontSize) / 200;
+            return { top: baseline - actualBoundingBoxAscent * size, bottom: baseline + actualBoundingBoxDescent * size };
+          });
+          return (base!.top - mark!.bottom) / parseFloat(getComputedStyle(document.querySelector('.ink-formula')!).fontSize);
+        });
+        expect(gap, `${accent} ${letter}`).toBeGreaterThan(0.04);
+        expect(gap, `${accent} ${letter}`).toBeLessThan(0.12);
+      }
+    }
+  });
   test('las cursivas no se meten en los paréntesis', async ({ page }) => {
     for (const letter of ['f', 'x', 'V', 'd', 'g', 'y', 'j']) {
       await measure(page, `( ${letter} ) ( x )`);

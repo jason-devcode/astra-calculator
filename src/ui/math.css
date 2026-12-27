@@ -61,6 +61,7 @@
 .math-display .math-root > span { display: inline-block; padding: 0.02em 0.1em 0 0.05em; border-top: 0; }
 .math-display .math-root::after { content: ''; position: absolute; top: 0; right: 0; left: 0.7em; border-top: max(1.25px, 0.05em) solid; }
 .math-over { display: inline-block; border-top: max(1.25px, 0.05em) solid; line-height: 1.05; }
+.math-under { display: inline-block; border-bottom: max(1.25px, 0.05em) solid; line-height: 1.1; }
 .math-accent { position: relative; display: inline-block; }
 .math-accent > span + span { position: absolute; inset: -0.32em 0 auto; line-height: 1; text-align: center; }
 .math-table { display: inline-table; margin: 0 0.1em; }

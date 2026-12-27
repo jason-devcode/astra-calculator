@@ -3,7 +3,7 @@
 /** Una forma con sus partes, o un texto. No sabe de HTML: así se prueba sin navegador. `from` y `to` dicen de qué parte del original sale. */
 export type Box = { readonly from: number; readonly to: number } & (
   | { readonly kind: 'text' | 'upright' | 'big'; readonly text: string }
-  | { readonly kind: 'row' | 'fraction' | 'power' | 'index' | 'scripts' | 'limits' | 'root' | 'cube-root' | 'over' | 'accent' | 'table' | 'cells' | 'hole'; readonly parts: readonly Box[] }
+  | { readonly kind: 'row' | 'fraction' | 'power' | 'index' | 'scripts' | 'limits' | 'root' | 'cube-root' | 'over' | 'under' | 'accent' | 'table' | 'cells' | 'hole'; readonly parts: readonly Box[] }
 );
 
 const isOperator = (part: Box | undefined): boolean => part?.kind === 'text' && /^[+−=·×÷±∓<>≤≥≠≈∼≃≡≅→←⇒⇔↔↦∈∉∋⊂⊃⊆⊇∪∩∧∨⊕⊗∝≪≫]$/.test(part.text);
@@ -100,8 +100,43 @@ function spaceItalics(root: HTMLElement): void {
   }
 }
 
+/** Hueco entre una letra y su acento. */
+const ACCENT = 0.08;
+
+/** Dónde está la línea base de un texto en la ventana. */
+function baselineOf(element: HTMLElement): number {
+  const mark = document.createElement('span');
+  mark.style.cssText = 'display:inline-block;width:0;height:0';
+  element.append(mark);
+  const { bottom } = mark.getBoundingClientRect();
+  mark.remove();
+  return bottom;
+}
+
+/** Baja o sube cada acento hasta dejarlo cerca de su letra: una x es mucho más baja que una b. */
+function placeAccents(root: HTMLElement): void {
+  const pen = document.createElement('canvas').getContext('2d');
+  if (!pen) return;
+  const ink = (element: HTMLElement): { size: number; baseline: number; ascent: number; descent: number } => {
+    const { fontStyle, fontSize, fontFamily } = getComputedStyle(element);
+    pen.font = `${fontStyle} ${PROBE}px ${fontFamily}`;
+    const { actualBoundingBoxAscent, actualBoundingBoxDescent } = pen.measureText(element.textContent!);
+    const size = parseFloat(fontSize);
+    return { size, baseline: baselineOf(element), ascent: (actualBoundingBoxAscent / PROBE) * size, descent: (actualBoundingBoxDescent / PROBE) * size };
+  };
+  for (const accent of root.querySelectorAll('.math-accent')) {
+    const [base, mark] = [...accent.children] as [HTMLElement, HTMLElement];
+    const letters = [...base.querySelectorAll<HTMLElement>('.math-text, .math-upright')];
+    if (!letters.length || base.querySelector('.math-fraction, .math-root, .math-table')) continue;
+    const top = Math.min(...letters.map(ink).map(({ baseline, ascent }) => baseline - ascent));
+    const { size, baseline, descent } = ink(mark.firstElementChild as HTMLElement);
+    mark.style.translate = `0 ${((top - ACCENT * size - baseline - descent) / size).toFixed(3)}em`;
+  }
+}
+
 /** Últimos retoques, con la fórmula ya en la página: dependen de lo que mida cada letra. */
 export function settle(root: HTMLElement): void {
   spaceItalics(root);
   growFences(root);
+  placeAccents(root);
 }
