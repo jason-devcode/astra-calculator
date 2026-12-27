@@ -136,10 +136,12 @@ describe('documentación', () => {
     for (const job of jobs) expect(job).toContain("if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))");
   });
 
-  it('las descargas del README son de la versión actual', () => {
-    const { version } = JSON.parse(read('package.json')), links = [...read('README.md').matchAll(/releases\/download\/(\S+?)[)"]/g)].map((m) => m[1]!);
-    expect(new Set(links).size).toBe(7); // los siete archivos de cada versión
-    expect(links.filter((link) => !link.startsWith(`v${version}/astra-calculator-${version}-`))).toEqual([]);
+  it('las descargas del README llevan a la última versión, y son los archivos que se publican', () => {
+    const readme = read('README.md'), links = [...readme.matchAll(/releases\/latest\/download\/astra-calculator-([\w.-]+?)[)"]/g)].map((m) => m[1]!);
+    const workflow = read('.github/workflows/tests.yml'), desktop = [...workflow.matchAll(/name=((?:linux|windows)\S+)/g)].map((m) => m[1]!);
+    const phones = /for pair in (.+); do/.exec(workflow)![1]!.split(' ').map((pair) => `android-${pair.split(':')[1]}.apk`);
+    expect([...new Set(links)].sort()).toEqual([...desktop, ...phones].sort());
+    expect(readme).not.toMatch(/releases\/download\/v/); // una versión fija se quedaría atrás
   });
 
   it('la versión visible coincide con el atributo', () => {

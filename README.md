@@ -10,10 +10,10 @@
 
 Free. Click your system and the download starts:
 
-<a href="https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-windows-x64-setup.exe"><img src="https://img.shields.io/badge/%E2%AC%87%20Download%20for-Windows-2563eb?style=for-the-badge" alt="Download for Windows" height="40"></a>
-<a href="https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-android-arm64-v8a.apk"><img src="https://img.shields.io/badge/%E2%AC%87%20Download%20for-Android-2563eb?style=for-the-badge&logo=android&logoColor=white" alt="Download for Android" height="40"></a><br>
-<a href="https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-linux-x64.AppImage"><img src="https://img.shields.io/badge/%E2%AC%87%20Download%20for-Linux-2563eb?style=for-the-badge&logo=linux&logoColor=white" alt="Download for Linux" height="40"></a>
-<a href="https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-linux-x64.deb"><img src="https://img.shields.io/badge/%E2%AC%87%20Download%20for-Debian%20%2F%20Ubuntu-2563eb?style=for-the-badge&logo=debian&logoColor=white" alt="Download for Debian / Ubuntu" height="40"></a>
+<a href="https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-windows-x64-setup.exe"><img src="https://img.shields.io/badge/%E2%AC%87%20Download%20for-Windows-2563eb?style=for-the-badge" alt="Download for Windows" height="40"></a>
+<a href="https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-android-arm64-v8a.apk"><img src="https://img.shields.io/badge/%E2%AC%87%20Download%20for-Android-2563eb?style=for-the-badge&logo=android&logoColor=white" alt="Download for Android" height="40"></a><br>
+<a href="https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-linux-x64.AppImage"><img src="https://img.shields.io/badge/%E2%AC%87%20Download%20for-Linux-2563eb?style=for-the-badge&logo=linux&logoColor=white" alt="Download for Linux" height="40"></a>
+<a href="https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-linux-x64.deb"><img src="https://img.shields.io/badge/%E2%AC%87%20Download%20for-Debian%20%2F%20Ubuntu-2563eb?style=for-the-badge&logo=debian&logoColor=white" alt="Download for Debian / Ubuntu" height="40"></a>
 
 [Older phones, requirements and how to check the files](#download) · [All releases](https://github.com/jason-devcode/astra-calculator/releases)
 
@@ -153,16 +153,16 @@ Everyday sums with exact decimals. After `+` or `−`, a percentage applies to t
 
 ### Download
 
-These links download version 0.1.0 directly:
+These links always download the latest version:
 
 | System | File |
 | --- | --- |
-| Windows 10 and 11 | [`astra-calculator-0.1.0-windows-x64-setup.exe`](https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-windows-x64-setup.exe) |
-| Any recent Linux distribution | [`astra-calculator-0.1.0-linux-x64.AppImage`](https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-linux-x64.AppImage) (make it executable and open it) |
-| Debian, Ubuntu and derivatives | [`astra-calculator-0.1.0-linux-x64.deb`](https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-linux-x64.deb) |
-| Android, most devices since about 2017 (ARMv8-A) | [`astra-calculator-0.1.0-android-arm64-v8a.apk`](https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-android-arm64-v8a.apk) |
-| Android, older devices (ARMv7-A) | [`astra-calculator-0.1.0-android-armeabi-v7a.apk`](https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-android-armeabi-v7a.apk) |
-| Android on x86: Chromebooks and emulators | [`astra-calculator-0.1.0-android-x86_64.apk`](https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-android-x86_64.apk), or [`astra-calculator-0.1.0-android-x86.apk`](https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-android-x86.apk) on old 32-bit systems |
+| Windows 10 and 11 | [`astra-calculator-windows-x64-setup.exe`](https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-windows-x64-setup.exe) |
+| Any recent Linux distribution | [`astra-calculator-linux-x64.AppImage`](https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-linux-x64.AppImage) (make it executable and open it) |
+| Debian, Ubuntu and derivatives | [`astra-calculator-linux-x64.deb`](https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-linux-x64.deb) |
+| Android, most devices since about 2017 (ARMv8-A) | [`astra-calculator-android-arm64-v8a.apk`](https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-android-arm64-v8a.apk) |
+| Android, older devices (ARMv7-A) | [`astra-calculator-android-armeabi-v7a.apk`](https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-android-armeabi-v7a.apk) |
+| Android on x86: Chromebooks and emulators | [`astra-calculator-android-x86_64.apk`](https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-android-x86_64.apk), or [`astra-calculator-android-x86.apk`](https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-android-x86.apk) on old 32-bit systems |
 
 Every push that passes the tests also publishes a [nightly build](https://github.com/jason-devcode/astra-calculator/releases/tag/nightly) with the latest code, which may change or break.
 

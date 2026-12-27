@@ -97,9 +97,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: rm -rf src-tauri/target/release/bundle # la caché podría traer paquetes viejos
       - run: pnpm tauri build --ci --bundles ${{ matrix.bundles }} -- --locked
+      # Sin la versión en el nombre: así los enlaces del README llevan siempre a la última.
       - name: Collect with plain names
         run: |
-          version=$(node -p "require('./package.json').version")
           mkdir out
           cd src-tauri/target/release/bundle
           for file in */*.AppImage */*.deb */*-setup.exe; do
@@ -109,7 +109,7 @@ jobs:
               *.deb) name=linux-x64.deb ;;
               *.exe) name=windows-x64-setup.exe ;;
             esac
-            cp "$file" "$GITHUB_WORKSPACE/out/astra-calculator-$version-$name"
+            cp "$file" "$GITHUB_WORKSPACE/out/astra-calculator-$name"
           done
           ls -l "$GITHUB_WORKSPACE/out"
 
@@ -248,11 +248,10 @@ jobs:
             echo "::warning title=Android signature::Signed with a temporary key: each nightly has to be installed from scratch"
           fi
           export PASSWORD
-          version=$(node -p "require('./package.json').version")
           mkdir out
           find src-tauri/gen/android/app/build/outputs/apk -name '*.apk'
           for pair in arm64:arm64-v8a arm:armeabi-v7a x86:x86 x86_64:x86_64; do
-            apk="out/astra-calculator-$version-android-${pair#*:}.apk"
+            apk="out/astra-calculator-android-${pair#*:}.apk"
             zipalign -P 16 4 "$(find "src-tauri/gen/android/app/build/outputs/apk/${pair%%:*}/release" -name '*.apk')" "$apk"
             apksigner sign --ks "$RUNNER_TEMP/astra.jks" --ks-pass env:PASSWORD "$apk"
             apksigner verify "$apk"
