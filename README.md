@@ -10,10 +10,10 @@
 
 Free. Click your system and the download starts:
 
-<a href="https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-windows-x64-setup.exe"><img src="https://img.shields.io/badge/%E2%AC%87%20Download%20for-Windows-2563eb?style=for-the-badge" alt="Download for Windows" height="40"></a>
-<a href="https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-android-arm64-v8a.apk"><img src="https://img.shields.io/badge/%E2%AC%87%20Download%20for-Android-2563eb?style=for-the-badge&logo=android&logoColor=white" alt="Download for Android" height="40"></a><br>
-<a href="https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-linux-x64.AppImage"><img src="https://img.shields.io/badge/%E2%AC%87%20Download%20for-Linux-2563eb?style=for-the-badge&logo=linux&logoColor=white" alt="Download for Linux" height="40"></a>
-<a href="https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-linux-x64.deb"><img src="https://img.shields.io/badge/%E2%AC%87%20Download%20for-Debian%20%2F%20Ubuntu-2563eb?style=for-the-badge&logo=debian&logoColor=white" alt="Download for Debian / Ubuntu" height="40"></a>
+<a href="https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-windows-x64-setup.exe"><img src="https://img.shields.io/badge/%E2%AC%87%20Download%20for-Windows-2563eb?style=for-the-badge" alt="Download for Windows" height="40"></a>
+<a href="https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-android-arm64-v8a.apk"><img src="https://img.shields.io/badge/%E2%AC%87%20Download%20for-Android-2563eb?style=for-the-badge&logo=android&logoColor=white" alt="Download for Android" height="40"></a><br>
+<a href="https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-linux-x64.AppImage"><img src="https://img.shields.io/badge/%E2%AC%87%20Download%20for-Linux-2563eb?style=for-the-badge&logo=linux&logoColor=white" alt="Download for Linux" height="40"></a>
+<a href="https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-linux-x64.deb"><img src="https://img.shields.io/badge/%E2%AC%87%20Download%20for-Debian%20%2F%20Ubuntu-2563eb?style=for-the-badge&logo=debian&logoColor=white" alt="Download for Debian / Ubuntu" height="40"></a>
 
 [Older phones, requirements and how to check the files](#download) · [All releases](https://github.com/jason-devcode/astra-calculator/releases)
 
@@ -96,11 +96,24 @@ The pen is smooth and follows your speed or your stylus pressure, with three wid
 
 Write a formula by hand and get its LaTeX. It is read on your device, with nothing sent anywhere. The clean formula appears under your writing; tap any symbol to pick another reading. Scratch something out to erase it.
 
+The page has no edges: zoom from 10% to 3000% and write as many formulas as you like, each in its own place.
+
+- **Room to write.** One row of tools; everything else unfolds when you need it. Fold the formula away, or go full screen and keep writing.
+- **Several formulas.** The app works out which strokes belong together. If it gets it wrong, circle them and say so.
+- **LaTeX at a glance.** Every formula has a small `TeX` button that previews it, copies it or lets you correct it.
+- **LaTeX on the page.** Turn any formula into LaTeX right where you wrote it, move it, correct it, and go back to your handwriting whenever you want. Download the page as an image.
+- **Notebook paper.** Squares or ruled lines at the spacing you choose, with a magnet that settles each formula on its line.
+- **Select and move.** Circle what you wrote to move, duplicate or delete it. Undo and redo everything.
+- **Text and shapes.** Add notes, arrows, boxes, circles and speech bubbles around your formulas. They are never read as math.
+- **Layers.** Name them, hide them, group them in folders, and export or import them.
+- **Sessions.** Everything is saved as you go and comes back as you left it. Export the whole session to a file and open it on another device.
+- **Your finger does not get in the way.** A loupe shows what it covers, or the ink can come out just above it.
+
 It also reads paper:
 
 - **Photo.** Load one and circle the formula you want.
 - **Camera.** Read live or take a picture, with an optional focus box and brightness, contrast and, where the camera allows it, exposure. Your settings are remembered.
-- **Correct it.** Pick another reading for a symbol, or press the pencil and type the LaTeX yourself.
+- **Correct it.** Pick another reading for a symbol, or press the keyboard button and type the LaTeX yourself.
 - **Keep it.** Save the formula to your sheets with the piece of image it came from, and export every sheet as a `.zip` with the text, the data and the images.
 
 Short, sharp formulas read well. Long or blurry lines still come out with many mistakes, and the camera has not been tried on many phones yet.
@@ -140,18 +153,18 @@ Everyday sums with exact decimals. After `+` or `−`, a percentage applies to t
 
 ### Download
 
-These links download version 0.1.0 directly:
+These links always download the latest version:
 
 | System | File |
 | --- | --- |
-| Windows 10 and 11 | [`astra-calculator-0.1.0-windows-x64-setup.exe`](https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-windows-x64-setup.exe) |
-| Any recent Linux distribution | [`astra-calculator-0.1.0-linux-x64.AppImage`](https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-linux-x64.AppImage) (make it executable and open it) |
-| Debian, Ubuntu and derivatives | [`astra-calculator-0.1.0-linux-x64.deb`](https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-linux-x64.deb) |
-| Android, most devices since about 2017 (ARMv8-A) | [`astra-calculator-0.1.0-android-arm64-v8a.apk`](https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-android-arm64-v8a.apk) |
-| Android, older devices (ARMv7-A) | [`astra-calculator-0.1.0-android-armeabi-v7a.apk`](https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-android-armeabi-v7a.apk) |
-| Android on x86: Chromebooks and emulators | [`astra-calculator-0.1.0-android-x86_64.apk`](https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-android-x86_64.apk), or [`astra-calculator-0.1.0-android-x86.apk`](https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-android-x86.apk) on old 32-bit systems |
+| Windows 10 and 11 | [`astra-calculator-windows-x64-setup.exe`](https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-windows-x64-setup.exe) |
+| Any recent Linux distribution | [`astra-calculator-linux-x64.AppImage`](https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-linux-x64.AppImage) (make it executable and open it) |
+| Debian, Ubuntu and derivatives | [`astra-calculator-linux-x64.deb`](https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-linux-x64.deb) |
+| Android, most devices since about 2017 (ARMv8-A) | [`astra-calculator-android-arm64-v8a.apk`](https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-android-arm64-v8a.apk) |
+| Android, older devices (ARMv7-A) | [`astra-calculator-android-armeabi-v7a.apk`](https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-android-armeabi-v7a.apk) |
+| Android on x86: Chromebooks and emulators | [`astra-calculator-android-x86_64.apk`](https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-android-x86_64.apk), or [`astra-calculator-android-x86.apk`](https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-android-x86.apk) on old 32-bit systems |
 
-Every push that passes the tests also publishes a [nightly build](https://github.com/jason-devcode/astra-calculator/releases/tag/nightly) with the latest code, which may change or break.
+Every change that passes the tests becomes a new version. Install it over the one you have: your sheets and settings stay.
 
 On Android you need version 7.0 or later, with *Android System WebView* 114 or later; it updates itself from the Play Store. Android asks for permission to install apps from outside the store. The Windows and Linux files are not digitally signed, so Windows may show a warning before opening the installer. Each release lists the SHA-256 hash of every file. To check a download on Linux, run this in the folder with the file and `SHA256SUMS.txt`:
 

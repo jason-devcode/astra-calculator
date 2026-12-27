@@ -13,6 +13,8 @@ export interface Watcher {
   read(strokes: readonly Stroke[]): Promise<readonly Token[] | null>;
   /** Lo escrito en una foto. Se busca en el worker para no parar la página. */
   strokes(photo: Gray): Promise<readonly Stroke[] | null>;
+  /** Deja lo que esté leyendo: ya no hace falta. */
+  cancel(): void;
   dispose: Dispose;
 }
 
@@ -49,6 +51,7 @@ export function createWatcher(onSettled: () => void): Watcher {
       worker.postMessage({ id, photo } satisfies Question, [photo.light.buffer]);
       return new Promise((resolve) => { looking.set(id, resolve); });
     },
+    cancel() { worker.postMessage({ id: ++count, cancel: true } satisfies Question); },
     dispose() {
       worker.terminate();
       for (const resolve of waiting.values()) resolve(null);

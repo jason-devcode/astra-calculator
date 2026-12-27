@@ -1,20 +1,89 @@
 /* La hoja ocupa todo lo que sobra; la fórmula y los botones van abajo, al alcance del pulgar. */
 .ink {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 .ink-page { position: relative; flex: 1; min-height: 0; background: var(--digit); }
-.ink-canvas { position: absolute; inset: 0; color: var(--on-surface); touch-action: none; cursor: crosshair; }
+.ink-page { --picked: var(--primary); --rule: color-mix(in srgb, var(--on-surface) 16%, transparent); --margin: transparent; color: var(--on-surface); }
+/* Un cuaderno es claro también de noche: sus colores no dependen del tema. */
+.ink-page[data-look='notebook'] { --rule: #a9c4e4; --margin: #e08a8a; --picked: #c2410c; background: #fdfaf0; color: #1c2f6b; }
+.ink-page[data-look='notebook'] .ink-hint { color: #4c5a86; }
+.ink-canvas { position: absolute; inset: 0; touch-action: none; cursor: crosshair; }
 .ink-canvas canvas { position: absolute; inset: 0; }
 /* En su franja, sin tapar el papel. */
 .ink-pens { display: flex; flex-shrink: 0; justify-content: center; height: 40px; }
-.ink-pens[hidden] { display: none; }
 .ink-pens .icon-button { width: 44px; height: 40px; }
 .ink-pens [aria-pressed='true'] { color: var(--primary); }
+/* Lo desplegado va encima del papel, que así no se mueve ni cambia de tamaño. */
+.ink-head { position: relative; z-index: 2; flex-shrink: 0; }
+/* A pantalla completa, las herramientas flotan sobre el papel. */
+.ink-head[data-float='true'] { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: 8px; left: 8px; width: auto; max-width: 480px; margin: 0 auto; border-radius: var(--corner); background: var(--surface); box-shadow: 0 2px 8px rgb(0 0 0 / 0.3); }
+.ink-head[data-float='true'] ~ .ink-page .ink-status { top: 60px; }
+.ink-head[hidden] { display: none; }
+.ink-panel { position: absolute; top: 100%; right: 0; left: 0; max-width: 560px; max-height: 55vh; margin: 0 auto; padding: 8px; overflow-y: auto; border-radius: 0 0 var(--corner) var(--corner); background: var(--surface); box-shadow: 0 8px 16px rgb(0 0 0 / 0.3); }
+.ink-shapes { display: flex; justify-content: center; }
+.ink-shapes .icon-button { flex: 1; min-width: 0; max-width: 64px; height: 44px; }
+.ink-shapes [aria-pressed='true'], .ink-sizes [aria-pressed='true'], .ink-corner [aria-pressed='true'] { color: var(--primary); }
+.ink-sizes { display: flex; flex: 1; }
+.ink-sizes .icon-button { flex: 1; height: 44px; }
+.ink-menu { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.ink-menu .key { height: 64px; }
+.ink-menu small { font-size: 12px; }
+/* Una esquina avisa de que hay opciones debajo. */
+.ink-more { position: relative; }
+.ink-more::after { content: ''; position: absolute; right: 4px; bottom: 4px; border: 3px solid; border-top-color: transparent; border-left-color: transparent; opacity: 0.6; }
 .ink-hint { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; color: var(--on-variant); text-align: center; pointer-events: none; }
-.ink-photo { position: absolute; inset: auto 0 16px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; pointer-events: none; }
+.ink-pens .icon-button { flex: 1; width: auto; min-width: 0; max-width: 48px; }
+.ink-picked { position: absolute; bottom: 56px; left: 50%; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; width: max-content; max-width: calc(100% - 16px); translate: -50%; }
+/* A las figuras no les toca nada de LaTeX. */
+.ink-picked[data-ink='false'] .ink-only { display: none; }
+.ink-text { position: absolute; z-index: 1; padding: 0; overflow: hidden; border: 0; outline: 1px dashed currentColor; outline-offset: 4px; background: transparent; color: inherit; resize: none; white-space: pre; user-select: text; }
+.ink-text[hidden] { display: none; }
+.ink-picked .key[hidden] { display: none; }
+.ink-picked[hidden] { display: none; }
+.ink-picked .key { width: auto; height: 40px; padding: 0 12px; white-space: nowrap; background: var(--container-high); color: var(--on-surface); font-size: 14px; }
+/* El panel ya se desplaza entero. */
+.ink-rows { margin-top: 6px; }
+.ink-layer { margin-bottom: 4px; border-radius: var(--corner); background: var(--container); }
+.ink-layer[data-row='nested'] { margin-left: 24px; }
+.ink-layer > div { display: flex; align-items: center; }
+.ink-layer > div[hidden], .ink-layer [hidden] { display: none; }
+.ink-layer > div + div { justify-content: flex-end; }
+.ink-layer .icon-button { width: 40px; height: 40px; }
+.ink-layer [aria-pressed='true'] { color: var(--primary); }
+.ink-layer [aria-pressed='false'] { opacity: 0.45; }
+.ink-layer input { flex: 1; min-width: 0; height: 40px; padding: 0 8px; background: transparent; font-size: 16px; text-overflow: ellipsis; }
+.ink-folder { display: grid; width: 40px; place-items: center; }
+.ink-paper { display: grid; gap: 6px; }
+.ink-paper label[hidden] { display: none; }
+.ink-paper > :is(div, label) { display: flex; align-items: center; gap: 12px; min-height: 40px; }
+.ink-paper > :is(div, label) > span { width: 92px; flex-shrink: 0; padding-left: 8px; }
+.ink-paper .segmented { flex: 1; height: 40px; }
+.ink-paper input { flex: 1; min-width: 0; accent-color: var(--primary); }
+.ink-toggles { display: flex; gap: 4px; }
+.ink-toggles .key { display: flex; flex: 1; align-items: center; justify-content: center; width: auto; height: 40px; background: var(--container-high); font-size: 14px; }
+.ink-toggles [aria-pressed='true'] { color: var(--primary); }
+.ink-toggles [aria-pressed='true']::before { content: '✓'; margin-right: 6px; }
+/* El botón de cada expresión y su vista previa. */
+.ink-chips[hidden], .ink-peek[hidden], .ink-peek [hidden] { display: none; }
+.ink-chips button { position: absolute; top: 0; left: 0; width: 36px; height: 24px; border-radius: var(--corner); background: var(--container); color: var(--on-variant); font-size: 12px; }
+.ink-peek { position: absolute; top: 0; left: 0; z-index: 1; display: grid; gap: 8px; width: max-content; max-width: min(420px, calc(100% - 16px)); padding: 12px; border-radius: var(--corner); background: var(--surface); color: var(--on-surface); box-shadow: 0 4px 16px rgb(0 0 0 / 0.35); }
+.ink-peek .math { max-height: 30vh; overflow: auto; font-size: 26px; }
+.ink-peek code { max-height: 72px; overflow: auto; color: var(--on-variant); font: 14px/20px ui-monospace, monospace; overflow-wrap: anywhere; user-select: text; }
+.ink-peek > div:last-child { display: flex; flex-wrap: wrap; gap: 4px; }
+.ink-peek .key { width: auto; height: 40px; padding: 0 12px; background: var(--container-high); font-size: 14px; white-space: nowrap; }
+.ink-corner { position: absolute; right: 8px; bottom: 8px; display: flex; align-items: center; border-radius: var(--corner); background: var(--container); color: var(--on-surface); }
+.ink-left { right: auto; left: 8px; }
+.ink-corner[hidden], .ink-corner [hidden] { display: none; }
+.ink-corner .icon-button { width: 40px; height: 40px; }
+.ink-percent { min-width: 56px; height: 40px; color: var(--on-variant); font-size: 13px; font-variant-numeric: tabular-nums; }
+.ink-status { position: absolute; top: 8px; left: 50%; width: max-content; max-width: calc(100% - 16px); padding: 6px 12px; border-radius: var(--corner); background: var(--container-high); color: var(--on-surface); font-size: 13px; translate: -50%; pointer-events: none; }
+.ink-status:empty { padding: 0; }
+.ink-latex[hidden] { display: none; }
+.ink-photo { position: absolute; inset: auto 0 60px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; pointer-events: none; }
 .ink-photo .key { width: auto; height: 48px; padding: 0 20px; background: var(--container-high); font-size: 16px; pointer-events: auto; }
 .ink-photo .key[hidden] { display: none; }
 .ink-shot, .ink-film, .ink-film video { position: absolute; inset: 0; width: 100%; height: 100%; background: var(--digit); }
@@ -47,13 +116,10 @@
 .ink-formula .math-variable { font-style: italic; }
 .ink-formula button[data-doubt='true'] { text-decoration: underline 2px dotted var(--primary); text-underline-offset: 6px; }
 .ink-formula button[aria-pressed='true'] { background: var(--container-high); color: var(--primary); }
-.ink-read { display: flex; align-items: center; gap: 4px; }
-.ink-read .ink-formula { flex: 1; min-width: 0; }
-.ink-read .icon-button[hidden], .ink-latex[hidden] { display: none; }
-.ink-read [aria-pressed='true'].icon-button { color: var(--primary); }
 .ink-latex { display: block; width: 100%; margin-top: 4px; padding: 8px 12px; border-radius: var(--corner); background: var(--digit); font: 16px/24px ui-monospace, monospace; resize: none; user-select: text; }
-.ink-status { min-height: 20px; padding-top: 4px; color: var(--on-variant); font-size: 13px; }
+.ink-paper[hidden], .ink-shapes[hidden], .ink-menu[hidden] { display: none; }
 .ink-keys { display: grid; flex-shrink: 0; grid-template-columns: 1fr 1fr 1fr 2fr; gap: 4px; height: 64px; padding: 0 8px 8px; }
+.ink-keys[hidden] { display: none; }
 .ink-copy { font-size: 16px; font-weight: 500; }
 
 @media (max-height: 520px) {
@@ -61,5 +127,4 @@
   .ink-pens, .ink-pens .icon-button { height: 32px; }
   .ink-formula { min-height: 52px; }
   .ink-keys { height: 52px; }
-  .ink-status { min-height: 0; }
 }

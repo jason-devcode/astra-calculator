@@ -1,5 +1,5 @@
 /** De la página escrita a la fórmula leída. */
-import { fixOf, type Page } from './engine';
+import { fixOf, type Fix } from './engine';
 import type { Stroke } from './ink';
 import { layout, type Relation, type Row } from './layout';
 import { run, type Model } from './network';
@@ -8,6 +8,7 @@ import { relate } from './relation';
 import { segment, type Found, type Recognize, type Seen } from './segment';
 import { isBar } from './symbols';
 
+export interface Written { readonly strokes: readonly Stroke[]; readonly fixes: readonly Fix[] }
 export interface StrokeReading { readonly row: Row; readonly glyphs: readonly Found[] }
 
 /** Lo que la red devuelve cuando esos trazos juntos no forman un símbolo. */
@@ -36,13 +37,13 @@ export function createRecognizer({ symbols, labels }: Pick<Model, 'symbols' | 'l
 }
 
 /** Prepara un lector de páginas con ese modelo. */
-export function createReader(model: Model): (page: Page) => StrokeReading {
+export function createReader(model: Model): (page: Written) => StrokeReading {
   const recognize = createRecognizer(model);
   const relation = relate(model.relation);
   return (page) => read(page, recognize, model, relation);
 }
 
-function read({ strokes, fixes }: Page, recognize: Recognize, { pair }: Model, relation: Relation): StrokeReading {
+function read({ strokes, fixes }: Written, recognize: Recognize, { pair }: Model, relation: Relation): StrokeReading {
   const place = new Map(strokes.map((stroke, i) => [stroke, i]));
   const glyphs = segment(strokes, (group) => {
     const { options, apart } = recognize(group);

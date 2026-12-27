@@ -20,6 +20,17 @@ async function write(page: Page, ...strokes: [number, number][][]): Promise<void
 }
 const seven = (x: number, y: number): [number, number][] => [[x, y], [x + 30, y], [x + 12, y + 48]];
 const plus = (x: number, y: number): [number, number][][] => [[[x, y + 20], [x + 40, y + 20]], [[x + 20, y], [x + 20, y + 40]]];
+/** Pulsa algo del panel «Más» o de las opciones del lápiz. */
+async function more(page: Page, name: string): Promise<void> {
+  await page.getByRole('button', { name: 'Más', exact: true }).click();
+  await page.locator('.ink-menu').getByRole('button', { name }).click();
+}
+async function pen(page: Page, name: string): Promise<void> {
+  const option = page.getByRole('button', { name });
+  await page.getByRole('button', { name: 'Lápiz', exact: true }).click();
+  if (!await option.isVisible()) await page.getByRole('button', { name: 'Lápiz', exact: true }).click();
+  await option.click();
+}
 const formula = (page: Page) => page.locator('.ink-formula');
 
 test('lo escrito se lee debajo y se copia como LaTeX', async ({ page, context }) => {
@@ -42,17 +53,17 @@ const inked = (page: Page) => page.locator('.ink-canvas canvas').first().evaluat
 });
 
 test('el grosor cambia el trazo y se recuerda', async ({ page }) => {
-  await page.getByRole('button', { name: 'Trazo fino' }).click();
+  await pen(page, 'Trazo fino');
   await write(page, seven(60, 90));
   await expect.poll(() => inked(page)).toBeGreaterThan(0);
   const thin = await inked(page);
-  await page.getByRole('button', { name: 'Borrar todo' }).click();
-  await page.getByRole('button', { name: 'Trazo grueso' }).click();
+  await more(page, 'Borrar todo');
+  await pen(page, 'Trazo grueso');
   await write(page, seven(60, 90));
   await expect.poll(() => inked(page)).toBeGreaterThan(thin * 1.6);
   await expect(formula(page)).toHaveText('7');
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Trazo grueso' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-do="tool:9"]')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('la goma borra trazos enteros al pasar por encima, y se deshace y se rehace', async ({ page }) => {
@@ -72,9 +83,383 @@ test('el trazo inteligente endereza al levantar el lápiz, y se puede apagar', a
   const heights = () => page.evaluate(() => (JSON.parse(localStorage.getItem('astra.handwriting.page')!).strokes as number[][]).map((stroke) => { const ys = stroke.filter((_, i) => i % 2); return Math.max(...ys) - Math.min(...ys); }));
   await write(page, wavy);
   await expect.poll(heights).toEqual([0]);
-  await page.getByRole('button', { name: 'Trazo inteligente' }).click();
+  await pen(page, 'Trazo inteligente');
   await write(page, wavy.map(([x, y]) => [x, y + 60]));
   await expect.poll(async () => (await heights())[1]).toBeGreaterThan(1);
+});
+
+const zoom = (page: Page) => page.locator('.ink-percent');
+
+test('se acerca y se aleja sin perder el sitio, y lo escrito de cerca queda donde se escribió', async ({ page }) => {
+  await write(page, seven(60, 90));
+  await expect(formula(page)).toHaveText('7');
+  await zoom(page).click(); // los botones se despliegan
+  await page.getByRole('button', { name: 'Acercar' }).click();
+  await page.getByRole('button', { name: 'Acercar' }).click();
+  await expect(zoom(page)).toHaveText('156 %');
+  const box = (await page.locator('.ink-canvas').boundingBox())!;
+  await page.mouse.move(box.x + 100, box.y + 100);
+  await page.mouse.wheel(0, 600); // la rueda mueve el papel
+  await write(page, seven(60, 90));
+  const tops = await page.evaluate(() => new Promise<number[]>((resolve) => setTimeout(() => resolve((JSON.parse(localStorage.getItem('astra.handwriting.page')!).strokes as number[][]).map((stroke) => stroke[1]!)), 100)));
+  expect(tops[1]! - tops[0]!).toBeGreaterThan(150);
+  await page.getByRole('button', { name: 'Verlo todo' }).click();
+  await page.waitForTimeout(400);
+  await page.reload();
+  await expect(zoom(page)).not.toHaveText('156 %'); // la vista se recuerda
+});
+
+test('solo hay un panel desplegado, y se recoge al elegir o al volver al papel', async ({ page }) => {
+  const panels = page.locator('.ink-panel:visible'), size = async () => (await page.locator('.ink-canvas').boundingBox())!.height;
+  const height = await size();
+  await page.getByRole('button', { name: 'Lápiz', exact: true }).click();
+  await expect(panels).toHaveCount(1);
+  await page.getByRole('button', { name: 'Texto y figuras' }).click();
+  await expect(page.getByRole('button', { name: 'Flecha' })).toBeVisible();
+  await expect(panels).toHaveCount(1);
+  expect(await size()).toBe(height); // va encima: el papel no se mueve
+  await page.getByRole('button', { name: 'Flecha' }).click();
+  await expect(panels).toHaveCount(0);
+  await page.getByRole('button', { name: 'Lápiz', exact: true }).click(); // coge el lápiz, sin opciones
+  await expect(panels).toHaveCount(0);
+  await more(page, 'Papel');
+  await write(page, seven(60, 300));
+  await expect(panels).toHaveCount(0);
+  await expect(formula(page)).toHaveText('7');
+});
+
+test('lo de abajo se recoge para dejar sitio al papel, y se recuerda', async ({ page }) => {
+  await write(page, seven(60, 90));
+  await expect(formula(page)).toHaveText('7');
+  const height = async () => (await page.locator('.ink-canvas').boundingBox())!.height, before = await height();
+  const fold = page.getByRole('button', { name: 'Fórmula y sus botones' });
+  await fold.click();
+  await expect(formula(page)).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Copiar LaTeX' })).toBeHidden();
+  expect(await height()).toBeGreaterThan(before + 100);
+  await write(page, ...plus(115, 94)); // se sigue escribiendo y leyendo
+  await page.reload();
+  await expect(fold).toHaveAttribute('aria-pressed', 'false');
+  await fold.click();
+  await expect(formula(page)).toHaveText('7+');
+});
+
+test('a pantalla completa se sigue escribiendo, y al salir todo vuelve a su sitio', async ({ page }) => {
+  await write(page, seven(60, 90));
+  await expect(formula(page)).toHaveText('7');
+  const top = () => page.evaluate(() => { // dónde se ve lo escrito, en la ventana
+    const { y, zoom } = JSON.parse(localStorage.getItem('astra.handwriting.view') ?? '{}'), [stroke] = JSON.parse(localStorage.getItem('astra.handwriting.page')!).strokes;
+    return document.querySelector('.ink-canvas')!.getBoundingClientRect().top + (stroke[1] - y) * zoom;
+  });
+  const before = (await page.locator('.ink-canvas').boundingBox())!, full = page.getByRole('button', { name: 'Pantalla completa' });
+  await full.click();
+  const { height } = page.viewportSize()!;
+  await expect.poll(async () => (await page.locator('.ink-canvas').boundingBox())!.y).toBe(0);
+  await expect.poll(async () => (await page.locator('.ink-canvas').boundingBox())!.height).toBeGreaterThanOrEqual(height);
+  await expect(page.getByRole('heading', { name: 'Escritura' })).toBeHidden();
+  await expect.poll(top).toBeCloseTo(before.y + 90, 0);
+  await write(page, ...plus(115, before.y + 94));
+  await page.getByRole('button', { name: 'Fórmula y sus botones' }).click(); // también se puede pedir aquí
+  await expect(formula(page)).toHaveText('7+');
+  await page.getByRole('button', { name: 'Goma' }).click(); // las herramientas siguen a mano
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: 'Escritura' })).toBeVisible();
+  await expect.poll(top).toBeCloseTo(before.y + 90, 0);
+  await expect(formula(page)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Copiar LaTeX' })).toBeVisible();
+});
+
+test('cada expresión tiene un botón con la vista previa de su LaTeX', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await write(page, seven(30, 60), ...plus(85, 64), seven(150, 60));
+  await expect(formula(page)).toHaveText('7+7');
+  await write(page, seven(60, 260));
+  await expect(formula(page)).toHaveText('7');
+  await page.getByRole('button', { name: 'Fórmula y sus botones' }).click(); // también con lo de abajo recogido
+  const chips = page.getByRole('button', { name: 'Vista previa del LaTeX' }), card = page.getByRole('group', { name: 'LaTeX de esta expresión' });
+  await expect(chips).toHaveCount(2);
+  await chips.first().click();
+  await expect(card.locator('code')).toHaveText('7+7');
+  await expect(card.locator('.math')).toHaveText('7+7');
+  const [paper, box] = [(await page.locator('.ink-page').boundingBox())!, (await card.boundingBox())!];
+  expect([box.x >= paper.x, box.x + box.width <= paper.x + paper.width, box.y > paper.y + 108]).toEqual([true, true, true]); // cabe, y no tapa su expresión
+  await card.getByRole('button', { name: 'Copiar' }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('7+7');
+  await card.getByRole('button', { name: 'Pasar a LaTeX' }).click();
+  await expect(card.getByRole('button', { name: 'Volver a mi letra' })).toBeVisible();
+  await chips.first().click(); // otra vez, la quita
+  await expect(card).toBeHidden();
+  await chips.last().click();
+  await expect(card.locator('code')).toHaveText('7');
+  await chips.last().click();
+  await expect(card).toBeHidden();
+  await chips.last().click();
+  await card.getByRole('button', { name: 'Corregir' }).click();
+  await expect(card).toBeHidden();
+  await page.getByRole('textbox', { name: 'LaTeX de la fórmula' }).fill('x^2');
+  await chips.last().click();
+  await expect(card.locator('code')).toHaveText('x^2');
+  await write(page, seven(230, 260)); // al volver al papel, se quita
+  await expect(card).toBeHidden();
+});
+
+test('al volver, todo está como se dejó, hasta un texto a medias', async ({ page }) => {
+  await write(page, seven(60, 90));
+  await zoom(page).click();
+  await page.getByRole('button', { name: 'Acercar' }).click();
+  await page.getByRole('button', { name: 'Texto y figuras' }).click();
+  await page.getByRole('button', { name: 'Texto', exact: true }).click();
+  await write(page, [[60, 260]]);
+  await page.keyboard.type('sin acabar');
+  await page.reload(); // sin cerrar el texto ni esperar
+  await expect(zoom(page)).toHaveText('125 %');
+  await expect(page.getByRole('button', { name: 'Acercar' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Texto y figuras' })).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('astra.handwriting.page')!).figures[0].text)).toBe('sin acabar');
+});
+
+test('la sesión se exporta entera y se importa en otro sitio tal como estaba', async ({ page, browser }) => {
+  await write(page, seven(60, 90));
+  await expect(formula(page)).toHaveText('7');
+  await more(page, 'Papel');
+  await page.getByRole('button', { name: 'Líneas' }).click();
+  await page.getByRole('button', { name: 'Cuaderno' }).click();
+  await page.keyboard.press('Escape'); // recoge el panel
+  await page.getByRole('button', { name: 'Fórmula y sus botones' }).click();
+  const download = page.waitForEvent('download');
+  await more(page, 'Exportar la sesión');
+  const file = await (await download).path();
+  const kept = () => Object.fromEntries(Object.entries(localStorage).filter(([key]) => key.startsWith('astra.handwriting.')));
+  const before = await page.evaluate(kept);
+
+  const other = await (await browser.newContext()).newPage(); // sin nada guardado, y con otro tamaño
+  await other.goto(page.url());
+  await expect(other.locator('.ink')).toHaveAttribute('data-reader', 'image', { timeout: 20_000 });
+  await write(other, ...plus(100, 200));
+  await other.locator('.ink-open').setInputFiles(file);
+  await expect(other.locator('.ink-status')).toHaveText(/^Sesión abierta/);
+  await expect(other.locator('.ink-page')).toHaveAttribute('data-look', 'notebook');
+  await expect(formula(other)).toBeHidden();
+  await expect(other.locator('.ink-chips button')).toHaveCount(1);
+  const after = await other.evaluate(kept);
+  for (const name of ['page', 'book', 'paper', 'folded', 'view']) expect([name, after[`astra.handwriting.${name}`]]).toEqual([name, before[`astra.handwriting.${name}`]]);
+  await other.getByRole('button', { name: 'Deshacer' }).click(); // vuelve lo que había
+  await expect.poll(() => other.evaluate(() => JSON.parse(localStorage.getItem('astra.handwriting.page')!).strokes.length)).toBe(2);
+  await other.context().close();
+});
+
+test('dos fórmulas separadas se leen cada una por su lado', async ({ page }) => {
+  await write(page, seven(30, 40), ...plus(85, 44), seven(150, 40));
+  await expect(formula(page)).toHaveText('7+7');
+  await write(page, seven(60, 240));
+  await expect(formula(page)).toHaveText('7'); // la última es la que se ve
+  await page.getByRole('button', { name: 'Mover y elegir' }).click();
+  const box = (await page.locator('.ink-canvas').boundingBox())!;
+  await page.mouse.click(box.x + 45, box.y + 42);
+  await expect(formula(page)).toHaveText('7+7');
+  await page.getByRole('button', { name: 'Escribir el LaTeX' }).click();
+  await page.getByRole('textbox', { name: 'LaTeX de la fórmula' }).fill('14');
+  await page.mouse.click(box.x + 75, box.y + 242);
+  await expect(formula(page)).toHaveText('7'); // corregir una no toca la otra
+  await page.mouse.click(box.x + 45, box.y + 42);
+  await expect(formula(page)).toHaveText('14');
+});
+
+test('se rodea lo escrito y se arrastra a otro sitio, y se puede deshacer', async ({ page }) => {
+  await write(page, seven(30, 60), seven(150, 60));
+  await page.getByRole('button', { name: 'Seleccionar rodeando' }).click();
+  await write(page, [[15, 45], [75, 45], [75, 125], [15, 125], [15, 50]]);
+  const lefts = () => page.evaluate(() => (JSON.parse(localStorage.getItem('astra.handwriting.page')!).strokes as number[][]).map((stroke) => Math.min(...stroke.filter((_, i) => i % 2 === 0))));
+  const [first, second] = await lefts();
+  await expect(page.getByRole('group', { name: 'Lo seleccionado' })).toBeVisible();
+  await write(page, [[45, 80], [100, 180], [105, 220]]); // desde dentro: arrastra
+  await expect.poll(async () => (await lefts())[0]! - first!).toBeCloseTo(60, 0);
+  expect((await lefts())[1]).toBe(second); // lo que quedó fuera no se mueve
+  await page.getByRole('button', { name: 'Duplicar' }).click();
+  await expect.poll(async () => (await lefts()).length).toBe(3);
+  await page.getByRole('button', { name: 'Borrar', exact: true }).click();
+  await expect.poll(async () => (await lefts()).length).toBe(2);
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect.poll(lefts).toEqual([first, second]);
+});
+
+test('en limpio, la fórmula ocupa el sitio de la letra, y se descarga como imagen', async ({ page }) => {
+  await write(page, seven(30, 60), ...plus(85, 64), seven(150, 60));
+  await expect(formula(page)).toHaveText('7+7');
+  await expect.poll(() => inked(page)).toBeGreaterThan(0);
+  const written = await inked(page);
+  await more(page, 'Ver las fórmulas de imprenta');
+  await expect.poll(async () => Math.abs(await inked(page) - written) / written).toBeGreaterThan(0.1);
+  const download = page.waitForEvent('download');
+  await more(page, 'Descargar como imagen');
+  const file = await download, bytes = readFileSync(await file.path());
+  expect(file.suggestedFilename()).toMatch(/\.png$/);
+  // El ancho va en la cabecera del PNG: lo escrito mide unos 150, más los márgenes, a cuatro píxeles por unidad.
+  expect([bytes.subarray(1, 4).toString(), bytes.readUInt32BE(16) > 700]).toEqual(['PNG', true]);
+  await more(page, 'Ver las fórmulas de imprenta');
+  await expect.poll(async () => Math.abs(await inked(page) - written) / written).toBeLessThan(0.02);
+});
+
+test('una fórmula pintada en el lienzo es igual que la compuesta con HTML', async ({ page }) => {
+  const gap = await page.evaluate(async () => {
+    const load = (path: string) => import(/* @vite-ignore */ path);
+    const [{ boxOf }, { draw, settle }, { printOf }, { tokensOf }] = await Promise.all([load('/src/calculators/handwriting/tex.ts'), load('/src/ui/math.ts'), load('/src/ui/math-print.ts'), load('/src/calculators/handwriting/typed.ts')]);
+    const box = boxOf(tokensOf('\\sum_{k=0}^{n}\\frac{\\sqrt{x_k^2}}{\\hat{y}}\\left(\\frac{a}{b}\\right)'));
+    const html = document.createElement('div');
+    html.className = 'math math-display';
+    html.style.cssText = 'position:absolute;left:0;top:0;font-size:100px';
+    html.append(draw(box));
+    document.body.append(html);
+    settle(html);
+    const from = html.getBoundingClientRect(), print = printOf(box);
+    const letters = [...html.querySelectorAll<HTMLElement>('.math-text')].map((letter) => letter.getBoundingClientRect().left - from.left);
+    const painted = print.marks.filter((mark: { kind: string }) => mark.kind === 'text').map((mark: { x: number }) => mark.x * 100);
+    return { count: [letters.length, painted.length], worst: Math.max(...letters.map((left, i) => Math.abs(left - painted[i]))), signs: print.marks.filter((mark: { kind: string }) => mark.kind === 'shape').length, bars: print.marks.filter((mark: { kind: string }) => mark.kind === 'bar').length };
+  });
+  expect(gap.count[0]).toBe(gap.count[1]);
+  expect(gap.worst).toBeLessThan(1); // de una letra de 100 píxeles
+  expect([gap.signs, gap.bars]).toEqual([2, 3]); // sumatorio y raíz; dos fracciones y la raya de la raíz
+});
+
+test('lo rodeado se puede leer aparte aunque esté pegado', async ({ page }) => {
+  await write(page, seven(30, 60), ...plus(85, 64), seven(150, 60));
+  await expect(formula(page)).toHaveText('7+7');
+  await page.getByRole('button', { name: 'Seleccionar rodeando' }).click();
+  await write(page, [[142, 45], [195, 45], [195, 125], [142, 125], [142, 50]]);
+  await page.getByRole('button', { name: 'Una expresión' }).click();
+  await expect(formula(page)).toHaveText('7');
+});
+
+test('una expresión pasa a LaTeX en el papel, se corrige allí y vuelve a la letra', async ({ page }) => {
+  await write(page, seven(30, 60), ...plus(85, 64), seven(150, 60));
+  await expect(formula(page)).toHaveText('7+7');
+  await expect.poll(() => inked(page)).toBeGreaterThan(0);
+  const written = await inked(page), differs = async () => Math.abs(await inked(page) - written) / written;
+  await page.getByRole('button', { name: 'Seleccionar rodeando' }).click();
+  await write(page, [[60, 62]]); // un toque la selecciona entera
+  await page.getByRole('button', { name: 'Pasar a LaTeX' }).click();
+  await expect.poll(differs).toBeGreaterThan(0.1);
+  // Lo que se escribe al lado es otra: no la cambia.
+  await pen(page, 'Trazo medio');
+  await write(page, seven(210, 60));
+  await expect(formula(page)).toHaveText('7');
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect(formula(page)).toHaveText('7+7');
+  await page.reload();
+  await expect.poll(differs, { timeout: 20_000 }).toBeGreaterThan(0.1);
+  await page.getByRole('button', { name: 'Ver esta expresión en LaTeX o en mi letra' }).click();
+  await expect.poll(differs).toBeLessThan(0.02);
+});
+
+test('cada capa tiene lo suyo: se oculta, se nombra, se exporta y se importa', async ({ page }) => {
+  await write(page, seven(60, 60));
+  await expect(formula(page)).toHaveText('7');
+  await expect.poll(() => inked(page)).toBeGreaterThan(0);
+  const one = await inked(page);
+  await more(page, 'Capas');
+  await page.getByRole('button', { name: '+ Capa', exact: true }).click();
+  const rows = page.locator('.ink-layer');
+  await expect(rows).toHaveCount(2);
+  await rows.first().getByRole('textbox', { name: 'Nombre' }).fill('Borrador');
+  await page.getByRole('button', { name: 'Más', exact: true }).click(); // recoge el panel
+  await write(page, ...plus(150, 64));
+  await expect.poll(() => inked(page)).toBeGreaterThan(one * 1.3); // se ven las dos
+  await more(page, 'Capas');
+  await rows.last().getByRole('button', { name: 'Mostrar' }).click();
+  const download = page.waitForEvent('download');
+  await rows.first().getByRole('button', { name: 'Exportar esta' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('astra-Borrador.json');
+  await rows.first().getByRole('button', { name: 'Quitar' }).click();
+  await expect(rows).toHaveCount(1);
+  await page.locator('.ink-open').setInputFiles(await file.path());
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first().getByRole('textbox', { name: 'Nombre' })).toHaveValue('Borrador');
+  await page.locator('.ink-open').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+  await expect(page.locator('.ink-status')).toHaveText('Ese archivo no tiene capas de Escritura');
+  await page.reload();
+  await more(page, 'Capas');
+  await expect(rows).toHaveCount(2);
+  await rows.last().getByRole('button', { name: 'Mostrar' }).click();
+  await rows.last().getByRole('button', { name: 'Escribir en esta capa' }).click();
+  await expect(formula(page)).toHaveText('7');
+});
+
+test('texto y figuras acompañan a la fórmula sin que el lector los mire', async ({ page }) => {
+  await write(page, seven(30, 60), ...plus(85, 64), seven(150, 60));
+  await expect(formula(page)).toHaveText('7+7');
+  const figures = () => page.evaluate(() => (JSON.parse(localStorage.getItem('astra.handwriting.page')!).figures ?? []) as { kind: string; text?: string; x: number }[]);
+  await page.getByRole('button', { name: 'Texto y figuras' }).click();
+  await page.getByRole('button', { name: 'Caja' }).click();
+  await write(page, [[15, 40], [120, 90], [205, 125]]); // alrededor de la fórmula
+  await page.getByRole('button', { name: 'Texto y figuras' }).click();
+  await page.getByRole('button', { name: 'Flecha' }).click();
+  await write(page, [[60, 200], [100, 160], [110, 130]]);
+  await page.getByRole('button', { name: 'Texto y figuras' }).click();
+  await page.getByRole('button', { name: 'Texto', exact: true }).click();
+  await write(page, [[40, 220]]);
+  await page.keyboard.type('sale catorce');
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await figures()).map(({ kind, text }) => text ?? kind)).toEqual(['box', 'arrow', 'sale catorce']);
+  await page.waitForTimeout(400);
+  await expect(formula(page)).toHaveText('7+7');
+  // Se vuelve a abrir tocándolo, y se cambia.
+  await write(page, [[60, 222]]);
+  await page.keyboard.press('End');
+  await page.keyboard.type('!');
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await figures())[2]!.text).toBe('sale catorce!');
+  // Se selecciona y se arrastra como lo demás; sin trazos no se ofrece LaTeX.
+  await page.getByRole('button', { name: 'Seleccionar rodeando' }).click();
+  await write(page, [[60, 222]]);
+  await expect(page.getByRole('button', { name: 'Duplicar' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pasar a LaTeX' })).toBeHidden();
+  const { x } = (await figures())[2]!;
+  await write(page, [[60, 222], [90, 222], [100, 222]]);
+  await expect.poll(async () => (await figures())[2]!.x - x).toBeCloseTo(40, 0);
+  await page.getByRole('button', { name: 'Goma' }).click();
+  await write(page, [[10, 80], [20, 82]]);
+  await expect.poll(async () => (await figures()).map(({ kind }) => kind)).toEqual(['arrow', 'text']);
+  await expect(formula(page)).toHaveText('7+7');
+});
+
+test('en papel rayado lo escrito se apoya en la línea al parar', async ({ page }) => {
+  await more(page, 'Papel');
+  await page.getByRole('button', { name: 'Líneas' }).click();
+  await page.getByRole('button', { name: 'Cuaderno' }).click();
+  await expect(page.locator('.ink-page')).toHaveCSS('background-color', 'rgb(253, 250, 240)');
+  await page.getByRole('button', { name: 'Más', exact: true }).click();
+  await write(page, seven(60, 40));
+  // Las líneas van de 48 en 48.
+  const off = () => page.evaluate(() => { const [stroke] = JSON.parse(localStorage.getItem('astra.handwriting.page')!).strokes as number[][]; const bottom = Math.max(...stroke!.filter((_, i) => i % 2)); return Math.abs(bottom - Math.round(bottom / 48) * 48); });
+  await expect.poll(off, { timeout: 4000 }).toBeLessThan(0.1);
+  await expect(formula(page)).toHaveText('7');
+  await page.reload();
+  await expect(page.locator('.ink-page')).toHaveAttribute('data-look', 'notebook');
+});
+
+test('con dos dedos se amplía y no se escribe; con uno, la tinta puede salir por encima', async ({ page }) => {
+  const box = (await page.locator('.ink-canvas').boundingBox())!;
+  const touch = (type: string, id: number, x: number, y: number) => page.locator('.ink-canvas').dispatchEvent(type, { pointerId: id, pointerType: 'touch', clientX: box.x + x, clientY: box.y + y, button: type === 'pointermove' ? -1 : 0, bubbles: true, cancelable: true });
+  await page.evaluate(() => { Element.prototype.setPointerCapture = () => undefined; });
+  await touch('pointerdown', 1, 100, 200);
+  await touch('pointerdown', 2, 200, 200);
+  await touch('pointermove', 2, 300, 200);
+  await touch('pointerup', 1, 100, 200);
+  await touch('pointerup', 2, 300, 200);
+  await expect(zoom(page)).toHaveText('200 %');
+  await expect(page.getByText('Escribe una fórmula aquí')).toBeVisible();
+  await zoom(page).click();
+  await page.getByRole('button', { name: 'Tamaño natural' }).click();
+  await pen(page, 'Tinta arriba');
+  await touch('pointerdown', 3, 100, 200);
+  for (let i = 1; i <= 8; i++) await touch('pointermove', 3, 100 + i * 10, 200);
+  await touch('pointerup', 3, 180, 200);
+  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('astra.handwriting.page') ?? '{"strokes":[]}').strokes[0] as number[] | undefined);
+  await expect.poll(stored).toBeTruthy();
+  await page.waitForTimeout(500); // la vista se guarda al parar
+  const view = await page.evaluate(() => JSON.parse(localStorage.getItem('astra.handwriting.view') ?? '{"y":0}').y as number);
+  expect((await stored())![1]! - view).toBeCloseTo(200 - 56, 0);
 });
 
 /** Un PNG de papel con sombra y un 7 + 7 a boli, o vacío. */
@@ -104,7 +489,7 @@ test('una foto pasa a la hoja, se lee y se puede completar a mano', async ({ pag
   await expect(page.getByRole('button', { name: 'Cargar foto' })).toBeHidden();
   await page.reload();
   await expect(formula(page)).toHaveText('7+7', { timeout: 20_000 });
-  await page.getByRole('button', { name: 'Borrar todo' }).click();
+  await more(page, 'Borrar todo');
   await expect(page.getByRole('button', { name: 'Cargar foto' })).toBeVisible();
 });
 
@@ -122,7 +507,7 @@ test('de una foto con varias cosas se lee lo que se rodea, y luego otra', async 
   };
   await circle(400, 900);
   await expect(formula(page)).toHaveText('7');
-  await page.getByRole('button', { name: 'Borrar todo' }).click();
+  await more(page, 'Borrar todo');
   await page.getByRole('button', { name: 'Misma foto' }).click();
   await circle(400, 1400);
   await expect(formula(page)).toHaveText('7+');
@@ -149,7 +534,7 @@ const filming = (page: Page) => page.evaluate(() => (window as unknown as { film
 
 test('la cámara lee en vivo lo que hay en el recuadro, y se pasa a la hoja', async ({ page }) => {
   await fakeCamera(page);
-  await page.getByRole('button', { name: 'Cámara' }).click();
+  await page.getByRole('button', { name: 'Cámara', exact: true }).click();
   await expect(formula(page)).toHaveText('7+7', { timeout: 15_000 });
   // Con el teclado se baja el recuadro hasta la otra línea.
   const focus = page.getByRole('group', { name: 'Recuadro de enfoque' });
@@ -164,7 +549,7 @@ test('la cámara lee en vivo lo que hay en el recuadro, y se pasa a la hoja', as
 
 test('lo leído en vivo se guarda en las notas sin cerrar la cámara, y se vuelve a abrir', async ({ page }) => {
   await fakeCamera(page);
-  await page.getByRole('button', { name: 'Cámara' }).click();
+  await page.getByRole('button', { name: 'Cámara', exact: true }).click();
   await expect(formula(page)).toHaveText('7+7', { timeout: 15_000 });
   await page.getByRole('button', { name: 'Guardar en las notas' }).click();
   await expect(page.locator('.ink-film')).toBeVisible();
@@ -179,7 +564,7 @@ test('lo leído en vivo se guarda en las notas sin cerrar la cámara, y se vuelv
   await entry.getByRole('button', { name: 'Abrir' }).click();
   await expect(page.locator('.ink-film')).toBeHidden();
   await expect(formula(page)).toHaveText('7+7');
-  await expect(page.getByRole('button', { name: 'Borrar todo' })).toBeEnabled();
+  await expect(page.locator('[data-do=clear]')).toBeEnabled();
   await page.reload();
   await page.locator('[data-open-sheets]').first().evaluate((button: HTMLElement) => button.click());
   await expect(entry.getByRole('textbox')).toHaveValue('de la pizarra');
@@ -232,30 +617,30 @@ test('una mala lectura se arregla escribiendo el LaTeX, y su nota queda revisada
 
 test('en modo foto se saca y se lee, y la app recuerda modo y ajustes', async ({ page }) => {
   await fakeCamera(page);
-  await page.getByRole('button', { name: 'Cámara' }).click();
+  await page.getByRole('button', { name: 'Cámara', exact: true }).click();
   await page.getByRole('button', { name: 'Foto', exact: true }).click();
   await page.getByRole('button', { name: 'Ajustes de imagen' }).click();
   await page.getByLabel('Contraste').fill('1.5');
   await expect(page.locator('.ink-film video')).toHaveCSS('filter', 'brightness(1) contrast(1.5)');
   await page.getByRole('button', { name: 'Sacar foto' }).click();
   await expect(formula(page)).toHaveText('7+7', { timeout: 15_000 });
-  await page.getByRole('button', { name: 'Borrar todo' }).click();
+  await more(page, 'Borrar todo');
   await page.reload();
   await fakeCamera(page);
-  await page.getByRole('button', { name: 'Cámara' }).click();
+  await page.getByRole('button', { name: 'Cámara', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Sacar foto' })).toBeVisible();
   await expect(page.locator('.ink-film video')).toHaveCSS('filter', 'brightness(1) contrast(1.5)');
 });
 
 test('al ir a otra calculadora la cámara se apaga, y sin permiso lo dice', async ({ page }) => {
   await fakeCamera(page);
-  await page.getByRole('button', { name: 'Cámara' }).click();
+  await page.getByRole('button', { name: 'Cámara', exact: true }).click();
   await expect(page.locator('.ink-film video')).toBeVisible();
   await page.evaluate(() => { location.hash = 'standard'; });
   await expect.poll(() => filming(page)).toBe(false);
   await page.evaluate(() => { location.hash = 'handwriting'; });
   await fakeCamera(page, false);
-  await page.getByRole('button', { name: 'Cámara' }).click();
+  await page.getByRole('button', { name: 'Cámara', exact: true }).click();
   await expect(page.locator('.ink-status')).toHaveText('No se pudo abrir la cámara');
   await expect(page.getByRole('button', { name: 'Cargar foto' })).toBeVisible();
 });
@@ -430,7 +815,7 @@ test.describe('la fórmula limpia se compone como en LaTeX', () => {
     }
   });
   test('las barras de un determinante cubren la matriz, y las de un valor absoluto no crecen', async ({ page }) => {
-    const { texts: [bar, ...inside] } = await measure(page, '| \\begin { m a t r i x } a & b \\\\ c & d \\end { m a t r i x } |');
+    const { texts: [bar, ...inside] } = await measure(page, '| \\begin { m a t r i x } a & b \\ c & d \\end { m a t r i x } |');
     expect(bar!.height).toBeGreaterThan(inside[2]!.bottom - inside[0]!.top - 0.6);
     expect(inside.at(-1)!.height).toBeCloseTo(bar!.height, 1);
     const { texts: [plain] } = await measure(page, '| x |');
@@ -536,7 +921,7 @@ test('se deshace, se tacha y se borra', async ({ page }) => {
   await write(page, seven(75, 40));
   await write(page, Array.from({ length: 9 }, (_, i): [number, number] => [i % 2 ? 120 : 65, 40 + i * 6]));
   await expect(formula(page)).toHaveText('7');
-  await page.getByRole('button', { name: 'Borrar todo' }).click();
+  await more(page, 'Borrar todo');
   await expect(formula(page)).toBeEmpty();
   await expect(page.getByRole('button', { name: 'Copiar LaTeX' })).toBeDisabled();
 });
@@ -570,6 +955,14 @@ for (const [width, height] of [[320, 568], [390, 780], [780, 360], [1280, 800]] 
     await page.setViewportSize({ width, height });
     const canvas = (await page.locator('.ink-canvas').boundingBox())!;
     expect(canvas.height).toBeGreaterThan(height * 0.4);
+    // En la barra y en cada panel, todo cabe a lo ancho.
+    for (const name of ['pen', 'shapes', 'menu', 'paper', 'layers']) {
+      if (name === 'paper' || name === 'layers') await more(page, name === 'paper' ? 'Papel' : 'Capas');
+      else await page.locator(`[data-do="${name === 'pen' ? 'pen' : `panel:${name}`}"]`).first().click();
+      const wide = await page.locator('.ink-head button:visible').evaluateAll((all) => all.filter((each) => { const { left, right, width } = each.getBoundingClientRect(); return left < 0 || right > innerWidth || width < 24; }).length);
+      expect([name, wide, await page.locator('.ink-panel:visible').evaluate((panel) => panel.scrollWidth - panel.clientWidth)]).toEqual([name, 0, 0]);
+      if (name === 'menu' || name === 'paper') await page.getByRole('button', { name: 'Más', exact: true }).click();
+    }
     const copy = (await page.getByRole('button', { name: 'Copiar LaTeX' }).boundingBox())!;
     expect(copy.y + copy.height).toBeLessThanOrEqual(height);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
@@ -580,11 +973,13 @@ test('escribir y borrar muchas veces no acumula nodos', async ({ page }) => {
   const count = () => page.locator('[data-calculator=handwriting] *').count();
   await write(page, seven(30, 40));
   await expect(formula(page)).toHaveText('7');
+  await expect(page.locator('.ink-chips button')).toHaveCount(1);
   const before = await count();
   for (let i = 0; i < 10; i++) {
-    await page.getByRole('button', { name: 'Borrar todo' }).click();
+    await more(page, 'Borrar todo');
     await write(page, seven(30, 40));
   }
   await expect(formula(page)).toHaveText('7');
+  await expect(page.locator('.ink-chips button')).toHaveCount(1);
   expect(await count()).toBe(before);
 });

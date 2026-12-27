@@ -1,51 +1,109 @@
 import type { Calculation, Mount, Replace } from '@/core/contracts';
-import { persist, restore } from '@/core/persist';
 import { createStore } from '@/core/store';
-import { bindActions, bindView } from '@/ui/hyper';
-import { draw, settle } from '@/ui/math';
+import { bindActions, bindView, isEditing } from '@/ui/hyper';
+import { draw, settle, type Box } from '@/ui/math';
 import { packBox } from '@/ui/math-pack';
-import { lookCloser } from './closer';
-import { pageCodec } from './codecs';
-import { initialState, reduce, type Page, type State } from './engine';
-import { frameOf, type Stroke } from './ink';
+import { printOf, type Print } from '@/ui/math-print';
+import { pageCodec, PHOTO } from './codecs';
+import { blockOf, currentOf, exportItems, exportSession, importFile, isLayer, reduce, restoreBook, saveBook, visibleOf, type Action, type State } from './book';
+import { emptyPage, isPrinted, pick, wordOf, type Page } from './engine';
+import { circled } from './chooser';
+import { drawn, frameOfFigure, LEADING, moveFigure, SHAPES, TEXT, touchesFigure, type Figure, type Shape } from './figures';
+import { bindGestures } from './gestures';
+import { boundsOf, groupsOf, letterOf } from './group';
+import { frameOf, heightOf, joined, middleOf, widthOf, type Frame, type Stroke } from './ink';
 import { createLens, type Notice } from './lens';
 import modelUrl from './model/symbols.bin?url';
 import { readModel } from './network';
+import { magnet } from './magnet';
+import { readPaper, type Paper } from './paper';
 import { bindPen, touched, type Trail } from './pen';
 import { placed } from './photo';
 import { createReader } from './reader';
-import { blank, fromImage, fromStrokes, fromText, type Reading } from './reading';
-import { spansOf } from './spans';
+import { blank, fromImage, type Reading } from './reading';
+import { createScribe, lookAlong } from './scribe';
+import { createSketch, fontOf, type Inked, type Typeset } from './sketch';
+import { placeOf } from './typeset';
 import { choicesFor, isDoubtful } from './view-model';
+import { fitted, meets, panned, plainView, readView, seen, toPaper, zoomed, type View } from './view';
 import type { Token } from './vision';
-import { createSketch } from './sketch';
 import { createWatcher } from './watcher';
 
 /** Fino, medio y grueso. */
 const SIZES = [3, 5, 9];
-/** Radio de la goma en la pantalla. */
-const ERASER = 10;
+/** Radio de la goma en la pantalla, y hasta dónde vale tocar cerca de un trazo o de un símbolo. */
+const ERASER = 10, NEAR = 24;
 const NOTE = 50_000;
-const codecs = { page: pageCodec };
-/** Hasta dónde vale tocar cerca de un símbolo. */
-const NEAR = 24;
+/** Lado mayor de una imagen descargada, en píxeles. */
+const LARGEST = 6000;
+/** Lo que amplía cada pulsación. */
+const STEP = 1.25;
+/** Hueco entre lo que ya hay y lo que se añade. */
+const APART = 120;
+/** Alto de la letra de un texto por cada unidad de grosor del lápiz. */
+const LETTER = 4.8;
+const TOOLS = ['pen', 'eraser', 'hand', 'select', 'text', ...SHAPES] as const;
+/** Lo que se guarda además de lo escrito, y viaja con la sesión. */
+const DESK = ['size', 'tool', 'neat', 'view', 'paper', 'zooming', 'folded', 'full', 'fullFormula', 'clean', 'aid'] as const;
+const PANELS = ['pen', 'shapes', 'menu', 'paper', 'layers'] as const;
+const AIDS = ['none', 'loupe', 'offset'] as const;
+/** Con la tinta separada, cuánto sale por encima del dedo. */
+const LIFT = 56;
+/** Pausa tras la que el imán coloca la expresión, en milisegundos. */
+const REST = 900;
 
 const mount: Mount = (root, { storage, i18n, sheets }) => {
-  const store = createStore<State, Parameters<typeof reduce>[1]>({ ...initialState, ...restore<State>(storage, codecs) }, reduce);
+  const store = createStore<State, Action>(restoreBook(storage), reduce);
   const host = root.querySelector<HTMLElement>('.ink-canvas')!;
   const formula = root.querySelector<HTMLElement>('.ink-formula')!;
   const update = bindView(root);
   let disposed = false;
   /** Si hay un trazo a medias. */
   let live = false;
-  let size = SIZES.find((value) => value === storage.get('size')) ?? SIZES[1]!;
-  let erasing = false, neat = storage.get('neat') !== false;
+  let size = SIZES[1]!;
+  let tool: (typeof TOOLS)[number] = 'pen', neat = true;
   /** Lo que lleva tocado la goma desde que se apoyó. */
-  let fading: ReadonlySet<number> = new Set();
+  let fading: ReadonlySet<number> = new Set(), rubbed: ReadonlySet<Figure> = new Set();
+  /** Los trazos seleccionados, y lo que se llevan arrastrados. */
+  let picked: ReadonlySet<Stroke> = new Set(), pickedFigures: ReadonlySet<Figure> = new Set(), drag: { x: number; y: number; dx: number; dy: number } | null = null;
   let read: ReturnType<typeof createReader> | undefined;
   let reading: Reading = blank;
-  /** Lo último que leyó el modelo de imagen y para qué trazos: al corregir no hace falta volver a mirar. */
-  let looked: { strokes: readonly Stroke[]; tokens: readonly Token[] } | undefined;
+  let view: View | undefined;
+  let paper = readPaper(undefined);
+  /** El panel desplegado bajo las herramientas: solo uno a la vez. */
+  let panel: (typeof PANELS)[number] | '' = '', zooming = false;
+  /** Si la fórmula y sus botones, abajo, están recogidos. */
+  let folded = false;
+  /** A pantalla completa solo quedan el papel y las herramientas; la fórmula, si se pide. */
+  let full = false, fullFormula = false;
+  /** Si se enseña la vista previa de la expresión actual, junto a ella. */
+  let peeking = false;
+  /** Dónde está cada expresión ya leída, para poner su botón. */
+  let tags: readonly { readonly at: number; readonly frame: Frame }[] = [];
+  const chipBox = root.querySelector<HTMLElement>('.ink-chips')!, card = root.querySelector<HTMLElement>('.ink-peek')!, cardFormula = card.querySelector<HTMLElement>('.math')!;
+  let chips: readonly { action: string }[] = [];
+  const unfolded = (): boolean => lens.open || (full ? fullFormula : !folded);
+  /** Si se ven las fórmulas en limpio en vez de la letra. */
+  let cleaned = false;
+  /** Cómo se ve lo que tapa el dedo. */
+  let aid: (typeof AIDS)[number] = 'loupe';
+  /** Deja la mesa como estaba guardada. Lo que no se entienda, como al principio. */
+  function arrange(): void {
+    size = SIZES.find((value) => value === storage.get('size')) ?? SIZES[1]!;
+    tool = TOOLS.find((name) => name === storage.get('tool')) ?? 'pen';
+    neat = storage.get('neat') !== false;
+    view = storage.get('view') ? readView(storage.get('view')) : undefined;
+    paper = readPaper(storage.get('paper'));
+    zooming = storage.get('zooming') === true;
+    folded = storage.get('folded') === true;
+    full = storage.get('full') === true;
+    fullFormula = storage.get('fullFormula') === true;
+    cleaned = storage.get('clean') === true;
+    aid = AIDS.find((name) => name === storage.get('aid')) ?? 'loupe';
+  }
+  arrange();
+  /** Las expresiones de la hoja, y un trazo de la que se está usando. */
+  let groups: readonly (readonly number[])[] = [], groupedFor: Page | undefined, anchor: Stroke | undefined;
   /** Símbolo que se está corrigiendo. */
   let chosen: number | undefined;
   /** Si se está escribiendo el LaTeX. */
@@ -55,19 +113,65 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   /** La imagen de la que salieron esos trazos, y la nota donde ya están guardados. */
   let origin: { strokes: ReadonlySet<Stroke>; picture: Blob } | undefined, kept: { strokes: ReadonlySet<Stroke>; replace: Replace } | undefined;
   /** Clave del aviso, para que cambie con el idioma. */
-  let status: '' | 'loading' | 'load.failed' | 'copied' | 'copy.failed' | Notice = 'loading';
-  /** Si lo guardado se escribió en una pantalla mayor, se ve más pequeño en vez de cortado. */
-  let scale = 1;
+  let status: '' | 'loading' | 'load.failed' | 'copied' | 'copy.failed' | 'saved' | 'save.failed' | 'full' | 'opened' | 'import.failed' | Notice = 'loading';
+
+  /** La expresión con la que se trabaja: la última escrita o tocada. */
+  function current(): readonly number[] {
+    const at = anchor ? store.state.page.strokes.indexOf(anchor) : -1;
+    return groups.find((group) => group.includes(at)) ?? groups.at(-1) ?? [];
+  }
+  const typed = (): string | undefined => wordOf(store.state.page.words, current())?.typed;
+  const eye = (): View => view ??= store.state.page.strokes.length ? fitted(boundsOf(store.state.page.strokes, store.state.page.strokes.map((_, i) => i)), host.clientWidth, host.clientHeight) : plainView;
 
   function paint(): void {
-    const { page, past, next } = store.state;
-    const filled = page.strokes.length > 0;
+    const { page, past, next, book } = store.state;
+    const filled = page.strokes.length > 0, any = filled || Boolean(page.figures?.length);
     update({
-      ...lens.view, empty: !filled && !live && !lens.open, filled: filled && !lens.open, readable: Boolean(reading.latex) && (filled || lens.open), canUndo: past.length > 0 && !lens.open, canRedo: next.length > 0 && !lens.open, tool: erasing ? 'eraser' : size, neat, paper: !lens.open, choosing: chosen !== undefined, typing: typing && filled && !lens.open, editable: filled && !lens.open, latex: store.state.page.typed ?? reading.latex,
+      ...lens.view, empty: !any && !live && !writing && !lens.open, filled: any && !lens.open, readable: Boolean(reading.latex) && (filled || lens.open), canUndo: past.length > 0 && !lens.open, canRedo: next.length > 0 && !lens.open, tool: tool === 'pen' ? size : tool, hasPicked: picked.size + pickedFigures.size > 0 && !lens.open, hasInk: picked.size > 0, isPen: tool === 'pen', panel, zooming, unfolded: unfolded(), chips, chipped: !lens.open && !live && (tool === 'pen' || tool === 'hand'), peeking: peeking && !lens.open && Boolean(reading.latex), full: full && !lens.open, barred: !full || lens.open, isMenu: panel === 'menu' || panel === 'paper' || panel === 'layers', isShaping: panel === 'shapes' || tool === 'text' || SHAPES.some((name) => name === tool), neat, cleaned, printed: isPrinted(store.state.page, picked.size ? pickedOnes() : current()), ...layerRows(book), kind: paper.kind, gap: paper.gap, ruled: paper.kind !== 'blank', magnet: paper.magnet, look: paper.notebook ? 'notebook' : 'plain', aid, zoom: `${Math.round(eye().zoom * 100)} %`, paper: !lens.open, choosing: chosen !== undefined, typing: typing && filled && !lens.open, editable: current().length > 0 && !lens.open, latex: typed() ?? reading.latex,
       choices: chosen === undefined ? none : choicesFor(reading.options(chosen)), status: status && i18n.t(status), reader: watcher.ready ? 'image' : 'strokes',
     });
+    if (peeking && cardFormula.firstElementChild) settle(cardFormula);
+    placeChips();
+  }
+  /** Cada botón, encima de su expresión, y la vista previa, donde quepa. Solo se mueven: no se rehacen. */
+  function placeChips(): void {
+    const { zoom, x, y } = eye(), buttons = [...chipBox.querySelectorAll('button')], wide = host.clientWidth, high = host.clientHeight;
+    const onScreen = ({ left, top, right, bottom }: Frame): Frame => ({ left: (left - x) * zoom, top: (top - y) * zoom, right: (right - x) * zoom, bottom: (bottom - y) * zoom });
+    tags.forEach(({ frame }, i) => {
+      const button = buttons[i], { left, top, right, bottom } = onScreen(frame);
+      if (!button) return;
+      // Muy lejos o fuera de la vista, sobra.
+      button.hidden = right < 0 || left > wide || bottom < 0 || top > high || bottom - top < 16;
+      button.style.translate = `${Math.max(4, left - 8)}px ${Math.max(4, top - 34)}px`;
+    });
+    if (!card.offsetWidth) return;
+    const { strokes } = store.state.page, group = current();
+    if (!group.length || !group.every((i) => i < strokes.length)) return;
+    const { left, top, bottom } = onScreen(boundsOf(strokes, group)), { offsetWidth, offsetHeight } = card, under = bottom + 12;
+    const place = under + offsetHeight < high - 8 ? under : top - 12 - offsetHeight;
+    card.style.translate = `${Math.max(8, Math.min(left - 8, wide - offsetWidth - 8))}px ${Math.max(8, Math.min(place, high - offsetHeight - 8))}px`;
+  }
+  /** Enseña la vista previa de la expresión actual, o la quita. */
+  function peek(on: boolean): void {
+    peeking = on;
+    show();
+    paint();
   }
   const none: readonly never[] = [];
+  /** Las filas del panel de capas. Cambiar un nombre no las rehace: el campo perdería el foco. */
+  let rows: { key: string; items: readonly Record<string, unknown>[] } = { key: '', items: [] };
+  function layerRows({ items, current }: State['book']): { layers: typeof rows.items } {
+    const key = JSON.stringify([i18n.lang, current, items.map((item) => [item.id, item.hidden, isLayer(item) && item.inside, isLayer(item) && item.page.strokes.length > 0])]);
+    if (key !== rows.key) rows = { key, items: items.map((item, at) => {
+      const layer = isLayer(item), nested = layer && item.inside;
+      return {
+        name: item.name || i18n.t(layer ? 'layer.name' : 'folder.name', { number: item.id }), rename: `rename:${item.id}`, use: `use:${item.id}`, hide: `hide:${item.id}`, indent: `indent:${item.id}`, up: `up:${item.id}`, down: `down:${item.id}`, drop: `dropItem:${item.id}`, take: `take:${item.id}`,
+        shown: !item.hidden, isLayer: layer, isFolder: !layer, isCurrent: item.id === current, acts: !layer || item.id === current, row: layer ? (nested ? 'nested' : 'layer') : 'folder', nested,
+        canUp: at > 0, canDown: at < items.length - 1, canIndent: layer && (nested || items.slice(0, at).some((other) => !isLayer(other))),
+      };
+    }) };
+    return { layers: rows.items };
+  }
 
   /** Cada símbolo es un botón: tocarlo ofrece otras lecturas. */
   function show(): void {
@@ -87,6 +191,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     }
     formula.replaceChildren(...content);
     settle(formula);
+    cardFormula.replaceChildren(...(peeking && reading.box ? [draw(reading.box)] : []));
   }
 
   function display(next: Reading): void {
@@ -97,102 +202,450 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     paint();
   }
 
-  /** Una línea larga, tramo a tramo. */
-  async function lookAlong(spans: readonly (readonly Stroke[])[], look: (strokes: readonly Stroke[]) => Promise<readonly Token[] | null>): Promise<readonly Token[] | null> {
-    const tokens: Token[] = [];
-    for (const span of spans) {
-      const part = await look(span);
-      if (!part) return null;
-      tokens.push(...part);
-    }
-    return tokens;
+  /** Enseña lo que se sabe de la expresión actual. */
+  function present(): void {
+    // Debajo de la foto o la cámara no se lee. Y si la hoja acaba de cambiar, los grupos son los de antes: enseguida se rehacen.
+    if (lens.open || groupedFor !== store.state.page) return;
+    const group = current(), next = group.length ? scribe.reading(store.state.page, group) : blank;
+    if (!group.length) typing = false;
+    if (next) return display(next);
+    // Aún se está leyendo: sigue a la vista lo anterior, si era de aquí.
+    if (group.every((i) => store.state.page.nibs[i]?.photo) && status === '') status = watcher.failed ? 'load.failed' : 'photo.reading';
+    paint();
   }
 
-  async function readPage(): Promise<void> {
-    if (lens.open) return; // debajo de la foto o la cámara no se lee
+  /** Las expresiones de una hoja: las que no son la actual cambian poco, y se recuerdan. */
+  const grouped = new WeakMap<Page, readonly (readonly number[])[]>();
+  function groupsIn(page: Page): readonly (readonly number[])[] {
+    let known = grouped.get(page);
+    if (!known) grouped.set(page, known = groupsOf(page.strokes, page.bonds, (bond) => isPrinted(page, bond)));
+    return known;
+  }
+  const others = (): Page[] => { const { book } = store.state; return visibleOf(book).filter(({ id }) => id !== currentOf(book).id).map(({ page }) => page); };
+
+  /** Reparte los trazos en expresiones y pide leer las nuevas. */
+  function readPage(): void {
+    if (lens.open) return scribe.want([]);
     const { page } = store.state;
-    if (!page.strokes.length) {
-      typing = false;
-      return display(blank);
-    }
-    if (page.typed !== undefined) return display(fromText(page.typed));
-    // Sin el orden de escritura, el lector de trazos no sirve: se espera al otro.
-    if (page.photo && !watcher.ready) {
-      display(blank);
-      status = watcher.failed ? 'load.failed' : 'photo.reading';
-      return paint();
-    }
-    if (!watcher.ready) return display(read ? fromStrokes(read(page)) : blank);
-    if (looked?.strokes !== page.strokes) {
-      const fresh = (): boolean => !disposed && !lens.open && store.state.page.strokes === page.strokes;
-      const look = async (strokes: readonly Stroke[]): Promise<readonly Token[] | null> => (fresh() ? watcher.read(strokes) : null);
-      const spans = spansOf(page.strokes), first = await lookAlong(spans, look);
-      const tokens = first && read && !page.photo && spans.length === 1 ? await lookCloser(first, page.strokes, read({ ...page, fixes: [] }).row, look) : first;
-      if (!fresh() || !tokens) return; // ya se está leyendo algo más nuevo
-      looked = { strokes: page.strokes, tokens };
-    }
-    if (looked.strokes === store.state.page.strokes) display(fromImage(looked.tokens, store.state.page.said));
+    groups = groupsIn(page);
+    groupedFor = page;
+    const now = current(), looks = seen(eye(), host.clientWidth, host.clientHeight);
+    const near = (group: readonly number[]): number => (group === now ? 0 : meets(boundsOf(page.strokes, group), looks) ? 1 : 2);
+    const mine = [...groups].sort((a, b) => near(a) - near(b)).map((group) => pick(page, group));
+    // Las demás capas a la vista, por si se ven en limpio.
+    scribe.want([...mine, ...others().flatMap((other) => groupsIn(other).filter((group) => cleaned || isPrinted(other, group)).map((group) => pick(other, group)))]);
+    refresh();
+    present();
   }
 
   // Leer tarda más que un fotograma: primero se ve el trazo, y si ya se está escribiendo otro, se espera a que acabe.
   let waiting = 0;
   function readSoon(): void {
     clearTimeout(waiting);
-    waiting = window.setTimeout(() => (live ? readSoon() : void readPage()), 60);
+    waiting = window.setTimeout(() => (live ? readSoon() : readPage()), 60);
   }
 
-  const watcher = createWatcher(() => void readPage());
+  const watcher = createWatcher(() => readPage());
+  const scribe = createScribe(() => watcher, () => read, () => {
+    if (disposed) return;
+    refresh();
+    present();
+  });
 
-  const unsubscribe = store.subscribe(() => {
+  let savedBook = store.state.book;
+  const unsubscribe = store.subscribe(({ book }) => {
+    const fits = saveBook(storage, savedBook, book);
+    savedBook = book;
+    // Hasta que se vuelva a leer, lo que cambió se ve como se escribió; lo demás sigue en limpio.
+    const { strokes } = store.state.page;
+    cleanNow = cleanNow.filter((formula) => formula.strokes.every((i) => strokes[i] === cleanFor[i]));
+    cleanFor = strokes;
     if (status !== 'loading' && status !== 'load.failed') status = '';
+    if (!fits) status = 'full';
     chosen = undefined;
     paint();
     sketch.redraw();
-    if (store.state.page.typed !== undefined) void readPage();
+    if (typing) readPage();
     else readSoon();
   });
-  const stopSaving = persist(store, storage, codecs);
 
-  const sketch = createSketch(host, (width, height) => {
-    const { strokes, nibs = [] } = store.state.page, { right, bottom } = frameOf(strokes);
-    scale = strokes.length ? Math.min(1, (width - 8) / right, (height - 8) / bottom) : 1;
-    return { strokes, nibs, scale, fading };
+  /** Las fórmulas ya compuestas. Componer una cuesta: se hace una vez por lectura. */
+  const prints = new WeakMap<Box, Print>();
+  function cleanOnes(page: Page, all: readonly (readonly number[])[]): readonly Typeset[] {
+    return all.flatMap((group) => {
+      if (!group.every((i) => i < page.strokes.length) || !(cleaned || isPrinted(page, group))) return [];
+      const box = scribe.reading(page, group)?.box;
+      if (!box) return []; // aún sin leer: se ve la letra
+      const key = JSON.stringify(packBox(box)), known = boxes.get(key) ?? box;
+      boxes.set(key, known);
+      let print = prints.get(known);
+      if (!print) prints.set(known, print = printOf(known));
+      return [{ print, strokes: group, ...placeOf(print, boundsOf(page.strokes, group), letterOf(page.strokes, group)) }];
+    });
+  }
+  const boxes = new Map<string, Box>();
+  /** Se rehace al cambiar algo, no en cada fotograma. */
+  let cleanNow: readonly Typeset[] = [], cleanFor: readonly Stroke[] = [];
+  let under: readonly Inked[] = [], over: readonly Inked[] = [];
+  function refresh(): void {
+    if (groupedFor !== store.state.page) return sketch.redraw();
+    cleanNow = cleanOnes(store.state.page, groups);
+    const { book } = store.state, shown = visibleOf(book), at = shown.findIndex(({ id }) => id === currentOf(book).id);
+    const inked = ({ page }: { page: Page }): Inked => ({ strokes: page.strokes, nibs: page.nibs, figures: page.figures, clean: cleanOnes(page, groupsIn(page)) });
+    // Con la actual oculta, se pinta igual mientras se escriba en ella: si no, no se vería lo que se hace.
+    under = shown.slice(0, Math.max(at, 0)).map(inked);
+    over = shown.slice(at + 1).map(inked);
+    cleanFor = store.state.page.strokes;
+    const { strokes } = store.state.page;
+    tags = groups.flatMap((group, at) => (scribe.reading(store.state.page, group)?.latex ? [{ at, frame: boundsOf(strokes, group) }] : []));
+    if (chips.length !== tags.length || tags.some(({ at }, i) => chips[i]!.action !== `peek:${at}`)) chips = tags.map(({ at }) => ({ action: `peek:${at}` }));
+    sketch.redraw();
+  }
+
+  const sketch = createSketch(host, () => {
+    const { strokes, nibs } = store.state.page, group = current();
+    const whole = group.every((i) => i < strokes.length);
+    return { strokes, nibs, figures: store.state.page.figures?.filter((figure) => !rubbed.has(figure)), under, over, view: eye(), fading, paper, clean: cleanNow, marked: picked.size + pickedFigures.size ? null : groups.length > 1 && group.length && whole ? boundsOf(strokes, group) : null,
+      picked: picked.size + pickedFigures.size ? { figures: pickedFigures, strokes: new Set(strokes.flatMap((stroke, i) => (picked.has(stroke) ? [i] : []))), dx: drag?.dx ?? 0, dy: drag?.dy ?? 0 } : null };
   });
+
+  /** Descarga lo que se ve, letra o limpio, entero o solo lo seleccionado. */
+  async function download(): Promise<void> {
+    const { strokes, nibs } = store.state.page, ones = picked.size + pickedFigures.size ? pickedOnes() : strokes.map((_, i) => i), chosenOnes = new Set(ones), place = new Map(ones.map((old, now) => [old, now]));
+    const mine: Inked = { figures: pickedFigures.size + picked.size ? [...pickedFigures] : store.state.page.figures, strokes: ones.map((i) => strokes[i]!), nibs: ones.map((i) => nibs[i] ?? null), clean: cleanNow.filter((formula) => formula.strokes.every((i) => chosenOnes.has(i))).map((formula) => ({ ...formula, strokes: formula.strokes.map((i) => place.get(i)!) })) };
+    const some = picked.size + pickedFigures.size > 0, layers = some ? [mine] : [...under, mine, ...over];
+    const frames = layers.flatMap((layer) => [...(layer.strokes.length ? [frameOf(layer.strokes)] : []), ...(layer.figures ?? []).map(frameOfFigure), ...layer.clean.map(({ print, x, y, size: letter }) => ({ left: x, top: y, right: x + print.width * letter, bottom: y + print.height * letter }))]);
+    if (!frames.length) return;
+    const around = joined(frames), air = 24, frame = { left: around.left - air, top: around.top - air, right: around.right + air, bottom: around.bottom + air };
+    const scale = Math.min(4, LARGEST / Math.max(widthOf(frame), heightOf(frame)));
+    try {
+      const file = await sketch.picture({ ...mine, under: some ? [] : under, over: some ? [] : over, fading: new Set(), paper, marked: null, picked: null }, frame, scale);
+      await (await import('@/ui/save')).saveFile(file, `astra-${new Intl.DateTimeFormat('sv').format()}.png`);
+      status = 'saved';
+    } catch {
+      status = 'save.failed';
+    }
+    if (!disposed) paint();
+  }
+
+  /** Mueve o amplía el papel. */
+  let saving = 0;
+  function look(next: View): void {
+    view = next;
+    placeField();
+    clearTimeout(saving);
+    saving = window.setTimeout(() => storage.set('view', view), 300);
+    sketch.redraw();
+    paint();
+  }
+  const middle = (): [number, number] => [host.clientWidth / 2, host.clientHeight / 2];
+  function lookAtAll(): void {
+    const pages = [store.state.page, ...others()], strokes = pages.flatMap((page) => page.strokes), frames = [...(strokes.length ? [frameOf(strokes)] : []), ...pages.flatMap((page) => page.figures ?? []).map(frameOfFigure)];
+    look(frames.length ? fitted(joined(frames), host.clientWidth, host.clientHeight) : plainView);
+  }
+
+  const stopGestures = bindGestures(host, {
+    pan: (dx, dy) => look(panned(eye(), dx, dy)),
+    zoom: (factor, x, y) => look(zoomed(eye(), factor, x, y)),
+    holds: () => tool === 'hand',
+    writes: () => live,
+    tap(x, y) {
+      const { strokes } = store.state.page, [px, py] = toPaper(eye(), [x, y]) as [number, number], reach = NEAR / eye().zoom;
+      const [hit] = touched(strokes, px, py, reach), inside = groups.find((group) => { const { left, right, top, bottom } = boundsOf(strokes, group); return px >= left && px <= right && py >= top && py <= bottom; });
+      const found = hit ?? inside?.[0];
+      if (found === undefined) return;
+      anchor = strokes[found];
+      typing = false;
+      sketch.redraw();
+      present();
+    },
+  });
+
+  /** Con otra capa delante, lo elegido en la anterior ya no vale. */
+  function switchTo(act: () => void): void {
+    finish();
+    picked = new Set();
+    pickedFigures = new Set();
+    anchor = undefined;
+    typing = false;
+    cleanNow = [];
+    act();
+    readPage();
+  }
+  const opener = root.querySelector<HTMLInputElement>('.ink-open')!;
+  /** Descarga unas capas, o la sesión, en un archivo. */
+  async function takeOut(content: string, called = ''): Promise<void> {
+    const name = called.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || new Intl.DateTimeFormat('sv').format();
+    try {
+      await (await import('@/ui/save')).saveFile(new Blob([content], { type: 'application/json' }), `astra-${name}.json`);
+      status = 'saved';
+    } catch {
+      status = 'save.failed';
+    }
+    if (!disposed) paint();
+  }
+  async function takeIn(file: File): Promise<void> {
+    const { items, session } = importFile(await file.text());
+    if (disposed) return;
+    if (session) return resume(session);
+    if (items.some(isLayer)) return switchTo(() => { store.dispatch({ type: 'import', items }); lookAtAll(); });
+    status = 'import.failed';
+    paint();
+  }
+
+  /** Entra o sale de pantalla completa. Lo escrito no se mueve de donde se ve. */
+  function fill(on: boolean): void {
+    if (on === full) return;
+    const { top } = host.getBoundingClientRect();
+    full = on;
+    panel = '';
+    typing = false;
+    storage.set('full', full);
+    paint();
+    look(panned(eye(), 0, top - host.getBoundingClientRect().top));
+    // En un ordenador, también sin la ventana. En el móvil la app ya la ocupa toda.
+    if (!matchMedia('(pointer: fine)').matches) return;
+    if (full) void document.documentElement.requestFullscreen?.().catch(() => undefined);
+    else if (document.fullscreenElement) void document.exitFullscreen();
+  }
+  /** Lo que se guarda en un archivo para seguir después, aquí o en otro sitio. */
+  function sessionFile(): string {
+    finish();
+    storage.set('view', eye());
+    return exportSession(store.state.book, Object.fromEntries(DESK.map((name) => [name, storage.get(name)])));
+  }
+  /** Pone una sesión en lugar de la que hay. Deshacer devuelve lo escrito antes. */
+  function resume({ book, desk }: { book: State['book']; desk: Readonly<Record<string, unknown>> }): void {
+    switchTo(() => store.dispatch({ type: 'open', book }));
+    for (const name of DESK) storage.set(name, desk[name] ?? null);
+    arrange();
+    panel = '';
+    status = 'opened';
+    paint();
+    // Puede venir de otra pantalla: si aquí no se ve nada, se busca.
+    const looks = seen(eye(), host.clientWidth, host.clientHeight), { page } = store.state;
+    if ((page.strokes.length || page.figures?.length) && !page.strokes.some((stroke) => meets(frameOf([stroke]), looks)) && !page.figures?.some((figure) => meets(frameOfFigure(figure), looks))) lookAtAll();
+    refresh();
+  }
+  function typeLatex(): void {
+    typing = !typing;
+    chosen = undefined;
+    show();
+    paint();
+    if (typing) root.querySelector<HTMLElement>('.ink-latex')!.focus();
+  }
+  function open(next: typeof panel): void {
+    panel = next;
+    paint();
+  }
+  /** Coge una herramienta. Lo desplegado se recoge: ya se ha elegido. */
+  function take(next: string | number): void {
+    finish();
+    panel = '';
+    tool = TOOLS.find((name) => name === next) ?? 'pen';
+    storage.set('tool', tool);
+    if (tool !== 'select') select([]);
+    if (tool === 'pen') {
+      size = Number(next);
+      storage.set('size', size);
+    }
+    paint();
+  }
+
+  function setPaper(change: Partial<Paper>): void {
+    paper = readPaper({ ...paper, ...change });
+    storage.set('paper', paper);
+    paint();
+    sketch.redraw();
+  }
+
+  /** Añade trazos debajo de lo que ya hay, y los enseña. */
+  function bring(page: Page): readonly Stroke[] {
+    const before = store.state.page.strokes.length;
+    store.dispatch({ type: 'add', page });
+    const { strokes } = store.state.page, added = strokes.slice(before);
+    if (added.length) {
+      anchor = added[0];
+      look(fitted(boundsOf(added, added.map((_, i) => i)), host.clientWidth, host.clientHeight));
+    }
+    return added;
+  }
+  /** Los trazos de una foto, listos para la hoja. */
+  function fromPhoto(strokes: readonly Stroke[]): Page {
+    const { strokes: old } = store.state.page, bounds = old.length ? boundsOf(old, old.map((_, i) => i)) : undefined;
+    return { ...emptyPage, strokes: placed(strokes, bounds?.left ?? 0, bounds ? bounds.bottom + APART : 0), nibs: strokes.map(() => ({ size: PHOTO, photo: true })) };
+  }
 
   /** Lo que va tocando la goma se atenúa; se borra al levantarla, todo de una vez. */
   function rub({ points }: Trail): void {
-    const [x, y] = points.slice(-2) as [number, number], reach = (ERASER + size / 2) / scale;
-    const more = touched(store.state.page.strokes, x / scale, y / scale, reach).filter((i) => !fading.has(i));
-    if (more.length) {
+    const [x, y] = points.slice(-2) as [number, number], reach = (ERASER + size / 2) / eye().zoom, [px, py] = toPaper(eye(), [x, y]) as [number, number];
+    const more = touched(store.state.page.strokes, px, py, reach).filter((i) => !fading.has(i));
+    const figures = (store.state.page.figures ?? []).filter((figure) => !rubbed.has(figure) && touchesFigure(figure, px, py, reach, touched));
+    if (more.length || figures.length) {
       fading = new Set([...fading, ...more]);
+      rubbed = new Set([...rubbed, ...figures]);
       sketch.redraw();
     }
     sketch.live({ x, y, reach: ERASER });
   }
 
+  /** Lo que queda de las expresiones de las que salen esos trazos. */
+  const restOf = (ones: readonly number[]): number[][] => { const out = new Set(ones); return groups.filter((group) => group.some((i) => out.has(i))).map((group) => group.filter((i) => !out.has(i))); };
+  const pickedOnes = (): number[] => store.state.page.strokes.flatMap((stroke, i) => (picked.has(stroke) ? [i] : []));
+  function select(strokes: Iterable<Stroke>, figures: Iterable<Figure> = []): void {
+    picked = new Set(strokes);
+    pickedFigures = new Set(figures);
+    sketch.redraw();
+    paint();
+  }
+  /** Rodea para elegir, o arrastra lo elegido. Un toque elige la expresión entera. */
+  function choose({ points }: Trail, done: boolean): void {
+    const paperPoints = toPaper(eye(), points), [sx, sy] = paperPoints as [number, number], [x, y] = paperPoints.slice(-2) as [number, number];
+    const { strokes } = store.state.page, chosenNow = pickedOnes();
+    if (points.length <= 4 && !drag && chosenNow.length + pickedFigures.size) {
+      const { left, right, top, bottom } = joined([...chosenNow.map((i) => frameOf([strokes[i]!])), ...[...pickedFigures].map(frameOfFigure)]), air = NEAR / eye().zoom;
+      if (sx > left - air && sx < right + air && sy > top - air && sy < bottom + air) drag = { x: sx, y: sy, dx: 0, dy: 0 };
+    }
+    if (drag) {
+      drag = { ...drag, dx: x - drag.x, dy: y - drag.y };
+      if (done) {
+        const { dx, dy } = drag, before = chosenNow.map((i) => strokes[i]!), after = before.map((stroke) => stroke.map((value, i) => value + (i % 2 ? dy : dx)));
+        drag = null;
+        if (Math.hypot(dx, dy) * eye().zoom < 3) return sketch.redraw();
+        relocate(before, after);
+        const figures = new Map([...pickedFigures].map((figure) => [figure, moveFigure(figure, dx, dy)]));
+        picked = new Set(after);
+        pickedFigures = new Set(figures.values());
+        anchor = after[0] ?? anchor;
+        store.dispatch({ type: 'move', strokes: chosenNow, to: after, figures });
+      }
+      return sketch.redraw();
+    }
+    if (!done) return sketch.lasso(points);
+    sketch.lasso(null);
+    const figures = store.state.page.figures ?? [], wide = boundsOf([points], [0]), tap = Math.max(wide.right - wide.left, wide.bottom - wide.top) < 10;
+    if (tap) {
+      const figure = figures.findLast((each) => touchesFigure(each, x, y, NEAR / 2 / eye().zoom, touched));
+      if (figure?.kind === 'text' && pickedFigures.has(figure)) return write(figure.x, figure.y, figure); // otro toque lo abre
+      if (figure) return select([], [figure]);
+      const [hit] = touched(strokes, x, y, NEAR / eye().zoom), group = groups.find((each) => each.includes(hit ?? -1)) ?? [];
+      if (group.length) anchor = strokes[group[0]!];
+      select(group.map((i) => strokes[i]!));
+      return present();
+    }
+    const inside = (frame: Frame): boolean => circled(paperPoints, ...middleOf(frame));
+    select(strokes.filter((stroke) => inside(frameOf([stroke]))), figures.filter((figure) => inside(frameOfFigure(figure))));
+  }
+
+  /** El campo de un texto, en su sitio del papel. Al salir de él, el texto queda en el papel. */
+  const field = root.querySelector<HTMLTextAreaElement>('.ink-text')!;
+  let writing: { x: number; y: number; size: number; old: Figure | undefined } | null = null;
+  function measure(text: string, letter: number): { width: number; height: number } {
+    const pen = document.createElement('canvas').getContext('2d')!, lines = text.split('\n');
+    pen.font = fontOf(letter);
+    return { width: Math.max(...lines.map((line) => pen.measureText(line).width)), height: lines.length * letter * LEADING };
+  }
+  function placeField(): void {
+    if (!writing) return;
+    const { x, y, size: letter } = writing, { zoom, x: left, y: top } = eye(), { width, height } = measure(field.value || ' ', letter);
+    Object.assign(field.style, { left: `${(x - left) * zoom}px`, top: `${(y - top) * zoom}px`, font: `${letter * zoom}px/${LEADING} system-ui, sans-serif`, width: `${(width + letter * 2) * zoom}px`, height: `${(height + letter * 0.4) * zoom}px` });
+  }
+  function write(x: number, y: number, old?: Figure): void {
+    finish();
+    writing = { x, y, size: old?.size ?? (size * LETTER) / eye().zoom, old };
+    field.value = old?.kind === 'text' ? old.text : '';
+    select([]);
+    sketch.hide(old ?? null);
+    field.hidden = false;
+    placeField();
+    paint();
+    field.focus();
+  }
+  function finish(): void {
+    if (!writing) return;
+    const { x, y, size: letter, old } = writing, text = field.value.trimEnd().slice(0, TEXT);
+    writing = null;
+    field.hidden = true;
+    sketch.hide(null);
+    if (text) {
+      if (old?.kind !== 'text' || old.text !== text) store.dispatch({ type: 'figure', figure: { kind: 'text', x, y, size: letter, text, ...measure(text, letter) }, ...(old && { instead: old }) });
+    } else if (old) store.dispatch({ type: 'erase', gone: [], figures: [old] });
+    paint();
+  }
+
+  /** Al parar de escribir, la expresión se apoya en su línea. */
+  let resting = 0;
+  function settleSoon(): void {
+    clearTimeout(resting);
+    if (!paper.magnet || paper.kind === 'blank') return;
+    resting = window.setTimeout(() => {
+      if (live || lens.open) return settleSoon();
+      const group = [...current()], before = group.map((i) => store.state.page.strokes[i]!), dy = magnet(before, paper);
+      if (!dy) return;
+      const at = group.findIndex((i) => store.state.page.strokes[i] === anchor);
+      const after = before.map((stroke) => stroke.map((value, i) => value + (i % 2 ? dy : 0)));
+      relocate(before, after);
+      if (at >= 0) anchor = after[at];
+      store.dispatch({ type: 'move', strokes: group, to: after, quiet: true });
+    }, REST);
+  }
+  /** Lo que se sabía de unos trazos vale para ellos en su nuevo sitio. */
+  function relocate(before: readonly Stroke[], after: readonly Stroke[]): void {
+    scribe.rename(before, after);
+    const place = new Map(before.map((stroke, i) => [stroke, after[i]!])), move = (strokes: ReadonlySet<Stroke>): Set<Stroke> => new Set([...strokes].flatMap((stroke) => [stroke, place.get(stroke) ?? stroke]));
+    if (origin) origin = { ...origin, strokes: move(origin.strokes) };
+    if (kept) kept = { ...kept, strokes: move(kept.strokes) };
+  }
+
+  const isShape = (name: string): name is Shape => SHAPES.some((shape) => shape === name);
+  const sketched = (kind: Shape, { points }: Trail): Figure => drawn(kind, toPaper(eye(), points.slice(0, 2)) as [number, number], toPaper(eye(), points.slice(-2)) as [number, number], (size * 0.7) / eye().zoom);
+
   const stopPen = bindPen(host, {
+    lift: () => (aid === 'offset' && tool === 'pen' ? LIFT : 0),
     move(trail) {
       const began = live !== (trail !== null);
       live = trail !== null;
       if (began) paint();
       if (!trail) {
         fading = new Set();
+        rubbed = new Set();
+        drag = null;
+        sketch.lasso(null);
+        sketch.shape(null);
         sketch.redraw();
         return sketch.live(null);
       }
-      if (erasing || trail.erases) return rub(trail);
-      sketch.live({ stroke: trail.points, nib: { size, force: trail.force } });
+      if (tool === 'select' && !trail.erases) return choose(trail, false);
+      if (tool === 'text') return;
+      if (isShape(tool)) return sketch.shape(sketched(tool, trail));
+      if (tool === 'eraser' || trail.erases) return rub(trail);
+      sketch.live({ stroke: trail.points, nib: { size: size * eye().zoom, force: trail.force }, aid: trail.touch && aid !== 'none' ? aid : undefined });
     },
     end(trail) {
       live = false;
       sketch.live(null);
-      if (erasing || trail.erases) {
-        const gone = [...fading];
-        fading = new Set();
-        store.dispatch({ type: 'erase', gone });
+      if (tool === 'select' && !trail.erases) return choose(trail, true);
+      if (tool === 'text' && !trail.erases) {
+        const [x, y] = toPaper(eye(), trail.points.slice(0, 2)) as [number, number], old = (store.state.page.figures ?? []).findLast((figure) => figure.kind === 'text' && touchesFigure(figure, x, y, 4 / eye().zoom, touched));
+        return old ? write(old.x, old.y, old) : write(x, y - (size * LETTER) / eye().zoom / 2);
+      }
+      if (isShape(tool) && !trail.erases) {
+        const figure = sketched(tool, trail);
+        sketch.shape(null);
+        // Un toque sin arrastrar no dibuja nada.
+        if (Math.hypot(figure.width, figure.height) * eye().zoom > 8) store.dispatch({ type: 'figure', figure });
         return paint();
       }
-      store.dispatch({ type: 'draw', stroke: trail.points.map((value) => value / scale), nib: { size, force: trail.force }, neat });
+      if (tool === 'eraser' || trail.erases) {
+        const gone = [...fading], figures = [...rubbed];
+        fading = new Set();
+        rubbed = new Set();
+        store.dispatch({ type: 'erase', gone, figures });
+        return paint();
+      }
+      store.dispatch({ type: 'draw', stroke: toPaper(eye(), trail.points), nib: { size, force: trail.force }, neat, pixel: 1 / eye().zoom });
+      anchor = store.state.page.strokes.at(-1);
+      settleSoon();
     },
   });
 
@@ -214,11 +667,11 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   /** Guarda en las hojas lo leído, con sus trazos para volver a abrirlo. */
   function save(): void {
     if (!reading.latex || !reading.box) return;
-    const page: Page = lens.open && filmed ? { strokes: placed(filmed.strokes, host.clientWidth, host.clientHeight), fixes: [], photo: true } : store.state.page;
-    const data = pageCodec.encode(page), filming = lens.open && filmed;
+    const filming = lens.open && filmed, page = filming ? fromPhoto(filming.strokes) : pick(store.state.page, current());
+    const data = pageCodec.encode(page), exact = !filming && typed() !== undefined;
     // Si se ha escrito algo más, la imagen ya no enseña lo mismo.
     const picture = filming ? filming.picture : origin && page.strokes.every((stroke) => origin!.strokes.has(stroke)) ? origin.picture : undefined;
-    const calculation: Calculation = { expression: reading.latex, result: '', formula: packBox(reading.box), ...(page.typed !== undefined && { exact: true }), ...(fits(data) && { data }), ...(picture && { image: picture }) };
+    const calculation: Calculation = { expression: reading.latex, result: '', formula: packBox(reading.box), ...(exact && { exact: true }), ...(fits(data) && { data }), ...(picture && { image: picture }) };
     // Lo mismo, corregido: se cambia su nota en vez de añadir otra.
     if (!filming && kept && page.strokes.some((stroke) => kept!.strokes.has(stroke)) && kept.replace(calculation)) return;
     const replace = sheets.add(calculation);
@@ -227,13 +680,12 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   const lens = createLens(root, storage, {
     strokesOf: (gray) => watcher.strokes(gray),
     write(strokes, picture) {
-      store.dispatch({ type: 'photo', strokes: placed(strokes, host.clientWidth, host.clientHeight) });
-      origin = { strokes: new Set(store.state.page.strokes), picture };
+      origin = { strokes: new Set(bring(fromPhoto(strokes))), picture };
       status = 'photo.reading';
       paint();
     },
     async follow(strokes, picture) {
-      const tokens = watcher.ready ? await lookAlong(spansOf(strokes), (span) => watcher.read(span)) : null;
+      const tokens = watcher.ready ? await lookAlong(strokes, (span) => watcher.read(span)) : null;
       if (disposed || !lens.open || !tokens?.length) return false;
       filmed = { strokes, tokens, picture };
       display(fromImage(tokens, undefined));
@@ -241,17 +693,19 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     },
     keep() {
       if (!filmed) return;
-      store.dispatch({ type: 'photo', strokes: placed(filmed.strokes, host.clientWidth, host.clientHeight) });
-      const { strokes } = store.state.page;
-      looked = { strokes, tokens: filmed.tokens };
+      const strokes = bring(fromPhoto(filmed.strokes));
+      scribe.learn(strokes, filmed.tokens);
       origin = { strokes: new Set(strokes), picture: filmed.picture };
     },
     changed(notice, closed) {
       status = notice;
       if (closed) {
         display(blank);
-        void readPage();
-      } else paint();
+        readPage();
+      } else {
+        if (lens.open) scribe.want([]); // el lector, para la cámara
+        paint();
+      }
     },
   });
 
@@ -264,27 +718,103 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
       storage.set('neat', neat);
       paint();
     },
-    tool(next) {
-      erasing = next === 'eraser';
-      if (!erasing) {
-        size = Number(next);
-        storage.set('size', size);
-      }
+    zoom(way) {
+      if (way === 'fit') return lookAtAll();
+      look(zoomed(eye(), way === 'in' ? STEP : way === 'out' ? 1 / STEP : 1 / eye().zoom, ...middle()));
+    },
+    drop() { store.dispatch({ type: 'erase', gone: pickedOnes(), figures: [...pickedFigures] }); select([]); },
+    unite() {
+      const ones = pickedOnes();
+      anchor = store.state.page.strokes[ones[0]!];
+      store.dispatch({ type: 'bond', strokes: ones, rest: restOf(ones) });
+      select([]);
+    },
+    // Lo seleccionado, o la expresión actual, pasa de la letra a LaTeX y al revés.
+    print() {
+      const ones = picked.size ? pickedOnes() : [...current()];
+      if (!ones.length) return;
+      anchor = store.state.page.strokes[ones[0]!];
+      store.dispatch({ type: 'print', strokes: ones, rest: restOf(ones), on: !isPrinted(store.state.page, ones) });
+      select([]);
+      readPage();
+    },
+    twin() {
+      const { strokes, nibs, figures = [] } = store.state.page, ones = pickedOnes(), aside = 24 / eye().zoom, before = strokes.length, copies = [...pickedFigures].map((figure) => moveFigure(figure, aside, aside));
+      store.dispatch({ type: 'add', page: { ...emptyPage, strokes: ones.map((i) => strokes[i]!.map((value) => value + aside)), nibs: ones.map((i) => nibs[i] ?? null), figures: copies } });
+      anchor = store.state.page.strokes[before] ?? anchor;
+      select(store.state.page.strokes.slice(before), store.state.page.figures?.slice(figures.length));
+    },
+    clean() {
+      cleaned = !cleaned;
+      panel = '';
+      storage.set('clean', cleaned);
+      refresh();
       paint();
     },
-    clear: () => store.dispatch({ type: 'clear' }),
-    copy: () => void copy(),
-    typing() {
-      typing = !typing;
+    download() { open(''); void download(); },
+    // Pulsar el que ya está abierto, o «Más» desde uno de los suyos, lo cierra.
+    panel(name) {
+      const same = name === panel || (name === 'menu' && (panel === 'paper' || panel === 'layers'));
+      open(same ? '' : PANELS.find((known) => known === name) ?? '');
+    },
+    // El lápiz, si ya se está usando, enseña sus opciones.
+    pen() {
+      if (tool === 'pen') return open(panel === 'pen' ? '' : 'pen');
+      take(size);
+    },
+    fold() {
+      if (full) storage.set('fullFormula', fullFormula = !fullFormula);
+      else storage.set('folded', folded = !folded);
+      typing = false;
       chosen = undefined;
       show();
       paint();
-      if (typing) root.querySelector<HTMLElement>('.ink-latex')!.focus();
     },
-    type: (_, text) => store.dispatch({ type: 'type', text }),
+    full: () => fill(!full),
+    peek(at) {
+      const [first] = groups[Number(at)] ?? [], stroke = store.state.page.strokes[first ?? -1];
+      if (!stroke) return;
+      const same = peeking && groups[Number(at)] === current();
+      anchor = stroke;
+      typing = false;
+      peeking = !same;
+      sketch.redraw();
+      present();
+    },
+    // Corregir se hace abajo, así que se despliega.
+    correct() {
+      peeking = false;
+      if (full) storage.set('fullFormula', fullFormula = true);
+      else storage.set('folded', folded = false);
+      if (!typing) typeLatex();
+    },
+    zooming() { storage.set('zooming', zooming = !zooming); paint(); },
+    layer: () => switchTo(() => store.dispatch({ type: 'layer', name: '' })),
+    folder: () => store.dispatch({ type: 'folder', name: '' }),
+    use: (id) => switchTo(() => store.dispatch({ type: 'use', id: Number(id) })),
+    hide: (id) => store.dispatch({ type: 'hide', id: Number(id) }),
+    indent: (id) => store.dispatch({ type: 'indent', id: Number(id) }),
+    up: (id) => store.dispatch({ type: 'shift', id: Number(id), by: -1 }),
+    down: (id) => store.dispatch({ type: 'shift', id: Number(id), by: 1 }),
+    dropItem: (id) => switchTo(() => store.dispatch({ type: 'drop', id: Number(id) })),
+    rename: (id, name) => store.dispatch({ type: 'rename', id: Number(id), name }),
+    take(id) { const items = blockOf(store.state.book.items, Number(id)); void takeOut(exportItems(items), items[0]?.name); },
+    session() { open(''); void takeOut(sessionFile()); },
+    bringIn: () => opener.click(),
+    kind: (kind) => setPaper({ kind: kind as Paper['kind'] }),
+    gap: (_, value) => setPaper({ gap: Number(value) }),
+    notebook: () => setPaper({ notebook: !paper.notebook, ...(!paper.notebook && paper.kind === 'blank' && { kind: 'lines' as const }) }),
+    magnet: () => setPaper({ magnet: !paper.magnet }),
+    aid(next) { aid = AIDS.find((name) => name === next) ?? 'none'; storage.set('aid', aid); paint(); },
+    tool: (next) => take(next),
+    clear() { panel = ''; store.dispatch({ type: 'clear' }); },
+    picture: () => { panel = ''; lens.actions[lens.view['canFilm'] ? 'camera' : 'photo']!('', ''); },
+    copy: () => void copy(),
+    typing: () => typeLatex(),
+    type: (_, text) => store.dispatch({ type: 'type', strokes: current(), text }),
     save,
     choose(index) {
-      if (store.state.page.typed !== undefined) return; // ya está escrita a mano
+      if (typed() !== undefined) return; // ya está escrita a mano
       if (lens.open) return; // en vivo la fórmula cambia sola: se corrige ya en la hoja
       const at = Number(index);
       chosen = at === chosen ? undefined : at;
@@ -297,7 +827,10 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
       paint();
     },
     fix(label) {
-      if (chosen !== undefined) store.dispatch(reading.fix(chosen, label));
+      const correction = chosen === undefined ? null : reading.fix(chosen, label), group = current();
+      if (!correction) return;
+      if ('said' in correction) store.dispatch({ type: 'say', strokes: group, said: correction.said });
+      else store.dispatch({ type: 'fix', fix: { ...correction.fix, strokes: correction.fix.strokes.map((i) => group[i]!) } });
     },
   });
 
@@ -317,7 +850,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     read = createReader(readModel(file));
     status = '';
   }, () => { status = 'load.failed'; }).then(() => {
-    if (!disposed) void readPage();
+    if (!disposed) readPage();
   });
 
   // Al final: si la app se abrió desde una nota, se llama ya.
@@ -325,11 +858,54 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     const page = pageCodec.decode(data);
     if (!page?.strokes.length) return;
     if (lens.open) lens.actions['leave']!('', '');
-    store.dispatch({ type: 'open', page });
-    kept = { strokes: new Set(page.strokes), replace };
+    // Si sigue en la hoja, se va a ella; si no, se añade.
+    const { strokes } = store.state.page, first = JSON.stringify(page.strokes[0]), still = strokes.find((stroke) => JSON.stringify(stroke.map((value) => Math.round(value * 100) / 100)) === first);
+    const group = still && groups.find((each) => each.includes(strokes.indexOf(still)) && each.length === page.strokes.length);
+    if (still && group) {
+      anchor = still;
+      look(fitted(boundsOf(strokes, group), host.clientWidth, host.clientHeight));
+      kept = { strokes: new Set(group.map((i) => strokes[i]!)), replace };
+      return readPage();
+    }
+    const bounds = strokes.length ? boundsOf(strokes, strokes.map((_, i) => i)) : undefined, own = boundsOf(page.strokes, page.strokes.map((_, i) => i));
+    const dx = (bounds?.left ?? 0) - own.left, dy = (bounds ? bounds.bottom + APART : 0) - own.top;
+    kept = { strokes: new Set(bring({ ...page, strokes: page.strokes.map((stroke) => stroke.map((value, i) => value + (i % 2 ? dy : dx))) })), replace };
   });
 
-  const theme = new MutationObserver(() => sketch.redraw());
+  // En táctil, el ratón de mentira llega al levantar el dedo y le quitaría el foco al texto recién abierto.
+  // Al volver al papel, lo desplegado se recoge.
+  host.addEventListener('pointerdown', () => { if (peeking) peek(false); if (panel) open(''); }, { signal: stop.signal });
+  host.addEventListener('mousedown', (event) => event.preventDefault(), { signal: stop.signal });
+  field.addEventListener('input', placeField, { signal: stop.signal });
+  field.addEventListener('blur', finish, { signal: stop.signal });
+  field.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.stopPropagation(); field.blur(); } }, { signal: stop.signal });
+  opener.addEventListener('change', () => {
+    const [file] = opener.files ?? [];
+    opener.value = '';
+    if (file) void takeIn(file);
+  }, { signal: stop.signal });
+  document.addEventListener('keydown', (event) => {
+    if ((event.key === 'Delete' || event.key === 'Backspace') && picked.size + pickedFigures.size && host.clientWidth && !isEditing()) {
+      event.preventDefault();
+      store.dispatch({ type: 'erase', gone: pickedOnes(), figures: [...pickedFigures] });
+      return select([]);
+    }
+    if (event.key === 'Escape' && host.clientWidth && !isEditing() && (panel || peeking || full)) return panel ? open('') : peeking ? peek(false) : fill(false);
+    if (!(event.ctrlKey || event.metaKey) || !host.clientWidth || isEditing() || lens.open) return;
+    const act = { z: event.shiftKey ? 'redo' : 'undo', y: 'redo' }[event.key.toLowerCase()] as 'undo' | 'redo' | undefined;
+    if (act) { select([]); event.preventDefault(); store.dispatch({ type: act }); }
+  }, { signal: stop.signal });
+
+  // Al dejar la app no se pierde lo que estaba a medias: un texto abierto, o por dónde se iba.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'hidden') return;
+    finish();
+    if (view) storage.set('view', view);
+  }, { signal: stop.signal });
+  // Salir con Escape o desde el sistema cuenta igual.
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) fill(false); }, { signal: stop.signal });
+
+  const theme = new MutationObserver(refresh);
   theme.observe(document.documentElement, { attributeFilter: ['data-theme'] });
   const stopLanguage = i18n.subscribe(paint);
   paint();
@@ -337,14 +913,16 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   return () => {
     disposed = true;
     clearTimeout(waiting);
+    clearTimeout(saving);
+    clearTimeout(resting);
     theme.disconnect();
     unsubscribe();
-    stopSaving();
     watcher.dispose();
     lens.dispose();
     stopOpening();
     stop.abort();
     stopPen();
+    stopGestures();
     stopActions();
     stopLanguage();
     sketch.dispose();

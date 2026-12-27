@@ -1,7 +1,7 @@
 /** Un trazo: x0, y0, x1, y1… en píxeles del lienzo. */
 export type Stroke = readonly number[];
 /** Con qué se escribió un trazo. Sin `force`, el grosor es siempre el mismo; con él, lo que se aprieta en cada punto, de 0 a 1. */
-export interface Nib { readonly size: number; readonly force?: readonly number[] }
+export interface Nib { readonly size: number; readonly force?: readonly number[]; /** Salió de una foto: no se sabe en qué orden se escribió. */ readonly photo?: true }
 export interface Frame { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number }
 
 export const widthOf = (frame: Frame): number => frame.right - frame.left;

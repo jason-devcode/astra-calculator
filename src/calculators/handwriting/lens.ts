@@ -35,7 +35,7 @@ const LIVE = 1200;
 
 export function createLens(root: HTMLElement, storage: KeyValueStore, desk: Desk): Lens {
   const part = <T extends HTMLElement>(name: string): T => root.querySelector<T>(name)!;
-  const picker = part<HTMLInputElement>('input[type=file]'), shot = part<HTMLCanvasElement>('.ink-shot'), video = part<HTMLVideoElement>('video'), focus = part('.ink-focus'), slider = part('[data-input=expose]');
+  const picker = part<HTMLInputElement>('input[accept^=image]'), shot = part<HTMLCanvasElement>('.ink-shot'), video = part<HTMLVideoElement>('video'), focus = part('.ink-focus'), slider = part('[data-input=expose]');
   const eye = createEye(), stop = new AbortController();
   let stage: 'page' | 'pick' | 'camera' = 'page';
   let photo: ImageBitmap | undefined, camera: Camera | undefined;

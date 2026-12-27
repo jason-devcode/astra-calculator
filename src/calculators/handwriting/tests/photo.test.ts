@@ -1,4 +1,3 @@
-import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { frameOf, type Stroke } from '../ink';
 import { placed, strokesOf } from '../photo';
@@ -50,13 +49,9 @@ describe('lo que no es tinta', () => {
   it('la tiza en una pizarra se lee igual', () => near(strokesOf(shot({ marks: plus, chalk: true })), [200, 100, 400, 300]));
 });
 
-it('en la hoja queda centrada y sin deformar ni perder detalle', () => fc.assert(fc.property(
-  fc.array(fc.array(fc.integer({ min: 0, max: 1600 }), { minLength: 4, maxLength: 4 }), { minLength: 1, maxLength: 5 }), fc.integer({ min: 200, max: 1200 }), fc.integer({ min: 200, max: 900 }),
-  (strokes, width, height) => {
-    const [left, top, right, bottom] = frame(placed(strokes, width, height)) as [number, number, number, number], [l, t, r, b] = frame(strokes) as [number, number, number, number];
-    expect(Math.min(left, top)).toBeGreaterThan(23.9);
-    expect((left + right) / (top + bottom)).toBeCloseTo(width / height, 3);
-    expect((right - left) * (b - t)).toBeCloseTo((bottom - top) * (r - l), 1);
-    expect(right - left).toBeGreaterThanOrEqual(r - l - 1e-6);
-  },
-)));
+it('en la hoja queda en su sitio, con la letra del tamaño de siempre y sin deformar', () => {
+  // Letras de 10 de alto y una raya larga: la raya no cuenta como letra.
+  const strokes = [[100, 50, 105, 60], [120, 50, 125, 60], [140, 50, 145, 60], [90, 70, 200, 70]], result = placed(strokes, 30, 500);
+  expect(frame(result)).toEqual([30, 500, 470, 580]);
+  expect(result[0]).toEqual([70, 500, 90, 540]);
+});
