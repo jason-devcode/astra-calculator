@@ -42,6 +42,7 @@ const STEP = 1.25;
 const APART = 120;
 /** Alto de la letra de un texto por cada unidad de grosor del lápiz. */
 const LETTER = 4.8;
+const PANELS = ['pen', 'shapes', 'menu', 'paper', 'layers'] as const;
 const AIDS = ['none', 'loupe', 'offset'] as const;
 /** Con la tinta separada, cuánto sale por encima del dedo. */
 const LIFT = 56;
@@ -61,11 +62,13 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   /** Lo que lleva tocado la goma desde que se apoyó. */
   let fading: ReadonlySet<number> = new Set(), rubbed: ReadonlySet<Figure> = new Set();
   /** Los trazos seleccionados, y lo que se llevan arrastrados. */
-  let picked: ReadonlySet<Stroke> = new Set(), pickedFigures: ReadonlySet<Figure> = new Set(), shaping = false, drag: { x: number; y: number; dx: number; dy: number } | null = null;
+  let picked: ReadonlySet<Stroke> = new Set(), pickedFigures: ReadonlySet<Figure> = new Set(), drag: { x: number; y: number; dx: number; dy: number } | null = null;
   let read: ReturnType<typeof createReader> | undefined;
   let reading: Reading = blank;
   let view: View | undefined = storage.get('view') ? readView(storage.get('view')) : undefined;
-  let paper = readPaper(storage.get('paper')), papering = false, layering = false;
+  let paper = readPaper(storage.get('paper'));
+  /** El panel desplegado bajo las herramientas: solo uno a la vez. */
+  let panel: (typeof PANELS)[number] | '' = '', zooming = false;
   /** Si se ven las fórmulas en limpio en vez de la letra. */
   let cleaned = storage.get('clean') === true;
   /** Cómo se ve lo que tapa el dedo. */
@@ -95,7 +98,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     const { page, past, next, book } = store.state;
     const filled = page.strokes.length > 0, any = filled || Boolean(page.figures?.length);
     update({
-      ...lens.view, empty: !any && !live && !writing && !lens.open, filled: any && !lens.open, readable: Boolean(reading.latex) && (filled || lens.open), canUndo: past.length > 0 && !lens.open, canRedo: next.length > 0 && !lens.open, tool: tool === 'pen' ? size : tool, hasPicked: picked.size + pickedFigures.size > 0 && !lens.open, hasInk: picked.size > 0, shaping: shaping && !lens.open, isShaping: shaping || tool === 'text' || SHAPES.some((name) => name === tool), neat, cleaned, printed: isPrinted(store.state.page, picked.size ? pickedOnes() : current()), papering: papering && !lens.open, layering: layering && !lens.open, layerName: currentOf(book).name || i18n.t('layer.name', { number: currentOf(book).id }), ...layerRows(book), kind: paper.kind, gap: paper.gap, ruled: paper.kind !== 'blank', magnet: paper.magnet, look: paper.notebook ? 'notebook' : 'plain', aid, zoom: `${Math.round(eye().zoom * 100)} %`, paper: !lens.open, choosing: chosen !== undefined, typing: typing && filled && !lens.open, editable: current().length > 0 && !lens.open, latex: typed() ?? reading.latex,
+      ...lens.view, empty: !any && !live && !writing && !lens.open, filled: any && !lens.open, readable: Boolean(reading.latex) && (filled || lens.open), canUndo: past.length > 0 && !lens.open, canRedo: next.length > 0 && !lens.open, tool: tool === 'pen' ? size : tool, hasPicked: picked.size + pickedFigures.size > 0 && !lens.open, hasInk: picked.size > 0, isPen: tool === 'pen', panel, zooming, isMenu: panel === 'menu' || panel === 'paper' || panel === 'layers', isShaping: panel === 'shapes' || tool === 'text' || SHAPES.some((name) => name === tool), neat, cleaned, printed: isPrinted(store.state.page, picked.size ? pickedOnes() : current()), ...layerRows(book), kind: paper.kind, gap: paper.gap, ruled: paper.kind !== 'blank', magnet: paper.magnet, look: paper.notebook ? 'notebook' : 'plain', aid, zoom: `${Math.round(eye().zoom * 100)} %`, paper: !lens.open, choosing: chosen !== undefined, typing: typing && filled && !lens.open, editable: current().length > 0 && !lens.open, latex: typed() ?? reading.latex,
       choices: chosen === undefined ? none : choicesFor(reading.options(chosen)), status: status && i18n.t(status), reader: watcher.ready ? 'image' : 'strokes',
     });
   }
@@ -327,6 +330,23 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     if (disposed) return;
     if (items.some(isLayer)) return switchTo(() => { store.dispatch({ type: 'import', items }); lookAtAll(); });
     status = 'import.failed';
+    paint();
+  }
+
+  function open(next: typeof panel): void {
+    panel = next;
+    paint();
+  }
+  /** Coge una herramienta. Lo desplegado se recoge: ya se ha elegido. */
+  function take(next: string | number): void {
+    finish();
+    panel = '';
+    tool = next === 'eraser' || next === 'hand' || next === 'select' || next === 'text' || isShape(String(next)) ? next as typeof tool : 'pen';
+    if (tool !== 'select') select([]);
+    if (tool === 'pen') {
+      size = Number(next);
+      storage.set('size', size);
+    }
     paint();
   }
 
@@ -624,14 +644,23 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     },
     clean() {
       cleaned = !cleaned;
+      panel = '';
       storage.set('clean', cleaned);
       refresh();
       paint();
     },
-    download: () => void download(),
-    papering() { papering = !papering; layering = false; paint(); },
-    shaping() { shaping = !shaping; paint(); },
-    layering() { layering = !layering; papering = false; paint(); },
+    download() { open(''); void download(); },
+    // Pulsar el que ya está abierto, o «Más» desde uno de los suyos, lo cierra.
+    panel(name) {
+      const same = name === panel || (name === 'menu' && (panel === 'paper' || panel === 'layers'));
+      open(same ? '' : PANELS.find((known) => known === name) ?? '');
+    },
+    // El lápiz, si ya se está usando, enseña sus opciones.
+    pen() {
+      if (tool === 'pen') return open(panel === 'pen' ? '' : 'pen');
+      take(size);
+    },
+    zooming() { zooming = !zooming; paint(); },
     layer: () => switchTo(() => store.dispatch({ type: 'layer', name: '' })),
     folder: () => store.dispatch({ type: 'folder', name: '' }),
     use: (id) => switchTo(() => store.dispatch({ type: 'use', id: Number(id) })),
@@ -648,18 +677,9 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     notebook: () => setPaper({ notebook: !paper.notebook, ...(!paper.notebook && paper.kind === 'blank' && { kind: 'lines' as const }) }),
     magnet: () => setPaper({ magnet: !paper.magnet }),
     aid(next) { aid = AIDS.find((name) => name === next) ?? 'none'; storage.set('aid', aid); paint(); },
-    tool(next) {
-      finish();
-      tool = next === 'eraser' || next === 'hand' || next === 'select' || next === 'text' || isShape(next) ? next : 'pen';
-      if (tool !== 'select') select([]);
-      if (tool === 'pen') {
-        size = Number(next);
-        storage.set('size', size);
-      }
-      paint();
-    },
-    clear: () => store.dispatch({ type: 'clear' }),
-    picture: () => lens.actions[lens.view['canFilm'] ? 'camera' : 'photo']!('', ''),
+    tool: (next) => take(next),
+    clear() { panel = ''; store.dispatch({ type: 'clear' }); },
+    picture: () => { panel = ''; lens.actions[lens.view['canFilm'] ? 'camera' : 'photo']!('', ''); },
     copy: () => void copy(),
     typing() {
       typing = !typing;
@@ -730,6 +750,8 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   });
 
   // En táctil, el ratón de mentira llega al levantar el dedo y le quitaría el foco al texto recién abierto.
+  // Al volver al papel, lo desplegado se recoge.
+  host.addEventListener('pointerdown', () => { if (panel) open(''); }, { signal: stop.signal });
   host.addEventListener('mousedown', (event) => event.preventDefault(), { signal: stop.signal });
   field.addEventListener('input', placeField, { signal: stop.signal });
   field.addEventListener('blur', finish, { signal: stop.signal });
@@ -745,6 +767,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
       store.dispatch({ type: 'erase', gone: pickedOnes(), figures: [...pickedFigures] });
       return select([]);
     }
+    if (event.key === 'Escape' && panel) return open('');
     if (!(event.ctrlKey || event.metaKey) || !host.clientWidth || isEditing() || lens.open) return;
     const act = { z: event.shiftKey ? 'redo' : 'undo', y: 'redo' }[event.key.toLowerCase()] as 'undo' | 'redo' | undefined;
     if (act) { select([]); event.preventDefault(); store.dispatch({ type: act }); }

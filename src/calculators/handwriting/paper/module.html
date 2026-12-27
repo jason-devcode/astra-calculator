@@ -18,10 +18,19 @@
     <tr><td><code>typeset.ts</code></td><td>Sitio y tamaño de cada fórmula en limpio.</td></tr>
   </table>
 </section>
+<section id="handwriting-screen" data-kind="rules">
+  <h2>La pantalla</h2>
+  <ul>
+    <li>Una sola fila de herramientas. Lo demás se despliega de una en una (<code>panel</code> en <code>client.ts</code>): las opciones del lápiz al pulsarlo otra vez, las figuras, y en «Más», capas, papel, en limpio, foto, imagen y borrar todo. Una esquina marca los botones con opciones.</li>
+    <li>Lo desplegado va encima del papel, que no se mueve ni cambia de tamaño. Se recoge al elegir herramienta, al tocar el papel o con Escape.</li>
+    <li>La ampliación es un solo botón con el tanto por ciento; pulsarlo enseña los demás. Con dos dedos o la rueda no hacen falta.</li>
+    <li>Los avisos flotan arriba y no ocupan sitio cuando no hay.</li>
+  </ul>
+</section>
 <section id="handwriting-canvas" data-kind="rules">
   <h2>Papel y expresiones</h2>
   <ul>
-    <li>El papel no tiene bordes. Se amplía del 10 % al 3000 % con dos dedos, Ctrl y rueda o los botones, y se mueve con dos dedos, la rueda, el botón central, la barra espaciadora o la mano. La vista se recuerda.</li>
+    <li>El papel no tiene bordes. Se amplía del 10 % al 3000 % con dos dedos, Ctrl y rueda o sus botones, y se mueve con dos dedos, la rueda, el botón central, la barra espaciadora o la mano. La vista se recuerda.</li>
     <li>Cada expresión se lee, corrige, copia y guarda por separado. La que se usa es la última escrita o tocada, y va recuadrada si hay varias.</li>
     <li>Qué trazos van juntos lo dicen unas cajas de atracción (<code>group.ts</code>), medidas en alturas de letra: alcanzan 1,7 hacia los lados, 0,6 en vertical y 1,1 sobre una raya de fracción. Un trazo suelto se une a lo más cercano. De 900 fórmulas reales, el 96,6 % queda en un solo grupo; en hojas de seis, separa bien el 79 % con una letra de hueco entre líneas, y el 95 % con tres.</li>
     <li>El orden de escritura no ayuda a separarlas: la última letra de una y la primera de la siguiente también van seguidas.</li>
