@@ -15,9 +15,6 @@ interface Options {
 
 const TOAST_MS = 4000;
 
-/** La app de Android no descarga lo que crea la propia página. */
-const canDownload = (): boolean => !('__TAURI_INTERNALS__' in window && /Android/.test(navigator.userAgent));
-
 /** Conecta el panel de hojas. `add` guarda una cuenta en la hoja abierta sin interrumpir a quien calcula. */
 export function mountSheets(root: HTMLElement, { storage, i18n, titleOf, open: reopen }: Options): { add(calculator: string, calculation: Calculation): Replace | undefined; dispose: Dispose } {
   const panel = root.querySelector<HTMLElement>('#sheets')!;
@@ -33,7 +30,7 @@ export function mountSheets(root: HTMLElement, { storage, i18n, titleOf, open: r
 
   const render = (): void => {
     const view = present(store.state, list);
-    patch({ ...view, unsaved, canExport: view['hasAny'] === true && canDownload(), exportFailed: exporting === 'failed', toast: i18n.t(unsaved ? 'unsaved' : store.state.full ? 'full' : 'added', { title: String(view['name']) }) });
+    patch({ ...view, unsaved, exportFailed: exporting === 'failed', toast: i18n.t(unsaved ? 'unsaved' : store.state.full ? 'full' : 'added', { title: String(view['name']) }) });
     watchEntries();
   };
   /** Al asomar en la pantalla, una nota pone su imagen y su fórmula: una hoja puede tener cientos. */
@@ -86,13 +83,11 @@ export function mountSheets(root: HTMLElement, { storage, i18n, titleOf, open: r
     if (exporting === 'busy') return;
     exporting = 'busy';
     try {
-      const [{ filesOf }, { zip }] = await Promise.all([import('./export'), import('@/core/zip')]);
+      const [{ filesOf }, { zip }, { saveFile }] = await Promise.all([import('./export'), import('@/core/zip'), import('./save')]);
       const date = new Intl.DateTimeFormat(i18n.lang, { dateStyle: 'medium', timeStyle: 'short' });
       const file = zip(await filesOf(store.state.sheets, ({ title }) => title || i18n.t('untitled'), (at) => date.format(at), (id) => images.get(id)));
       // En sueco la fecha va como en ISO, con el día de aquí.
-      const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: `astra-${new Intl.DateTimeFormat('sv').format()}.zip` });
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+      await saveFile(file, `astra-${new Intl.DateTimeFormat('sv').format()}.zip`);
       exporting = '';
     } catch {
       exporting = 'failed';

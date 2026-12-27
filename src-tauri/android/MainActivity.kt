@@ -4,6 +4,7 @@ package dev.jasondevcode.astra
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.View
+import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -21,6 +22,12 @@ class MainActivity : TauriActivity() {
       view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
       WindowInsetsCompat.CONSUMED
     }
+  }
+
+  // Antes de que cargue la página, para que ya lo encuentre.
+  override fun onWebViewCreate(webView: WebView) {
+    super.onWebViewCreate(webView)
+    webView.addJavascriptInterface(Files(this), "AstraFiles")
   }
 
   override fun onConfigurationChanged(newConfig: Configuration) {

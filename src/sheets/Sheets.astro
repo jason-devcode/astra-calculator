@@ -14,7 +14,7 @@ const named = (key: keyof typeof es) => mark({ label: t(key), title: t(key) });
     <div class="app-bar" data-show="list" hidden>
       <h2 class="flex-1 pl-2 font-medium" {...mark({ text: t('sheets') })}>{textOf(t('sheets'))}</h2>
       <button type="button" class="icon-button" data-do="create" {...named('create')}><Icon name="add" /></button>
-      <button type="button" class="icon-button" data-do="export" data-show="canExport" {...named('export')} hidden><Icon drawing={{ d: 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14' }} /></button>
+      <button type="button" class="icon-button" data-do="export" data-show="hasAny" {...named('export')} hidden><Icon drawing={{ d: 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14' }} /></button>
       <button type="button" class="icon-button" popovertarget="sheets" {...named('close')}><Icon name="close" /></button>
     </div>
     <div class="app-bar" data-show="list=false">
