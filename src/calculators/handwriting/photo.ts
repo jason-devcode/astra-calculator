@@ -17,6 +17,10 @@ const BROAD = 0.04;
 const INK = 0.4;
 /** Y cuánto llega a oscurecer lo más marcado de un trozo escrito. */
 const FIRM = 0.7;
+/** Lo más pálido puede ser una raya fina, como un menos, o una cuadrícula. Es cuadrícula si hay muchas para lo escrito o alguna es muy larga. */
+const PALE = 0.45, MANY = 0.3, LONG = 0.3;
+/** Luz que se suma a los fondos oscuros antes de comparar, de 255. */
+const GLOW = 60;
 /** El papel cambia despacio: basta mirarlo reducido. */
 const SHRINK = 4;
 /** Donde hay sombra o desenfoque el boli oscurece menos, pero no menos que esta parte de lo que llega a oscurecer. */
@@ -96,7 +100,8 @@ function darkness({ width, height, light }: Gray): { dark: Float32Array; line: F
   const filled = extreme(small, extreme(small, small.light, half, lighter), half, darker);
   const paper = mean.map((value, at) => value || first[at]!), beside = paper.map((value, at) => darker(value, filled[at]!));
   const dark = new Float32Array(light.length), line = new Float32Array(light.length);
-  const contrast = (behind: number, value: number): number => Math.max(1 - (chalk ? behind / value : value / behind), 0);
+  // Sobre negro, el doble de casi nada sigue siendo casi nada: sin sumar algo de luz, el resplandor de una pantalla parecería tinta.
+  const contrast = (behind: number, value: number): number => Math.max(1 - (chalk ? (behind + GLOW) / (value + GLOW) : value / behind), 0);
   for (let y = 0, at = 0; y < height; y++) {
     const row = Math.floor(y / SHRINK) * small.width;
     for (let x = 0; x < width; x++, at++) {
@@ -172,10 +177,14 @@ function piecesOf({ width, height, on }: Mask): Piece[] {
   return pieces;
 }
 
+const spread = (values: readonly number[]): number => values.reduce((most, value) => Math.max(most, value), -Infinity) - values.reduce((least, value) => Math.min(least, value), Infinity);
 /** Quita motas, manchas y lo que sigue fuera de la foto: el borde del papel, la mesa. */
 function clean(mask: Mask, line: Float32Array, penAt: (at: number) => number): { mask: Mask; thick: number } {
-  const isWritten = ({ pixels }: Piece): boolean => pixels.length > 5 && topOf(pixels.map((at) => line[at]!), 0.2) >= penAt(pixels[0]!) * FIRM;
-  const all = piecesOf(mask).filter(isWritten);
+  const found = piecesOf(mask).filter(({ pixels }) => pixels.length > 5).map((piece) => ({ ...piece, strong: topOf(piece.pixels.map((at) => line[at]!), 0.2) / penAt(piece.pixels[0]!) }));
+  const firm = found.filter(({ strong }) => strong >= FIRM), pale = found.filter(({ strong }) => strong >= PALE && strong < FIRM);
+  const reach = ({ pixels }: Piece): number => { const xs = pixels.map((at) => at % mask.width), ys = pixels.map((at) => Math.floor(at / mask.width)); return Math.max(spread(xs) / mask.width, spread(ys) / mask.height); };
+  const printed = pale.length > firm.length * MANY || pale.some((piece) => reach(piece) > LONG);
+  const all: Piece[] = printed ? firm : [...firm, ...pale];
   const inside = all.filter(({ edge }) => !edge), pieces = inside.length ? inside : all;
   // El grosor del boli es el de la mayoría de la tinta, sin que una mancha enorme cuente por muchas.
   const weigh = ({ pixels }: Piece): number => Math.sqrt(pixels.length);
@@ -262,6 +271,7 @@ const LETTER = 40;
 /** Los trazos de una foto, al tamaño de la letra escrita a mano y con su esquina en ese sitio. */
 export function placed(strokes: readonly Stroke[], left: number, top: number): Stroke[] {
   const frame = frameOf(strokes), tall = strokes.map((stroke) => heightOf(frameOf([stroke]))).sort((a, b) => a - b);
-  const letters = tall.filter((height) => height > tall.at(-1)! * 0.2), scale = LETTER / Math.max(letters[letters.length >> 1] ?? 0, heightOf(frame) / 50, 1);
+  // Ni las motas ni una integral enorme dicen cuánto mide una letra: se compara con lo que es alto pero corriente.
+  const letters = tall.filter((height) => height > tall[Math.floor((tall.length - 1) * 0.75)]! * 0.3), scale = LETTER / Math.max(letters[letters.length >> 1] ?? 0, heightOf(frame) / 50, 1);
   return strokes.map((stroke) => stroke.map((value, i) => (i % 2 ? (value - frame.top) * scale + top : (value - frame.left) * scale + left)));
 }

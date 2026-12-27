@@ -60,3 +60,11 @@ it('si algo falla al avisar, se sigue leyendo', async () => {
   process.off('unhandledRejection', keep);
   expect(scribe.reading(two, [0])?.latex).toBe('b');
 });
+
+it('lo que se recuerda de otro día no se vuelve a leer, ni espera al lector', () => {
+  const one = pageOf([0, 0, 0, 40]), two = pageOf([9, 0, 9, 40]), asked: unknown[] = [];
+  const watcher = { ready: false, failed: false, cancel: () => undefined, dispose: () => undefined, strokes: async () => null, read: async (strokes: unknown) => { asked.push(strokes); return null; } } as unknown as Watcher;
+  const scribe = createScribe(() => watcher, () => undefined, () => undefined, (strokes) => (strokes[0]![0] === 0 ? [{ label: 'a', options: [] }] : undefined));
+  scribe.want([one, two]);
+  expect([scribe.reading(one, [0])?.latex, scribe.reading(two, [0])?.latex, asked]).toEqual(['a', '', []]);
+});

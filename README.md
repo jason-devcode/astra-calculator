@@ -116,13 +116,13 @@ The page has no edges: zoom from 10% to 3000% and write as many formulas as you 
 - **LaTeX on the page.** Turn any formula into LaTeX right where you wrote it, move it, correct it, and go back to your handwriting whenever you want. Download the page as an image, or the whole canvas as a PDF.
 - **Notebook paper.** Squares or ruled lines at the spacing you choose, with a magnet that settles each formula on its line.
 - **Pick it up and move it.** Hold a formula until it lifts, or drag the handle next to it, and drop it anywhere.
-- **Select and resize.** Circle what you wrote to move, resize, duplicate or delete it. Undo and redo everything.
+- **Select and resize.** Tap a shape, or circle what you wrote, to move, resize, duplicate or delete it. Undo and redo everything.
 - **Adjust strokes.** If a formula is misread, move or stretch a single stroke and watch its LaTeX change.
 - **Drawing mode.** One button switches between writing formulas and drawing freely. Drawings are never read as math.
 - **Geometry.** Triangles and angles with letters, Greek ones included, or their degrees. Cartesian planes with your own divisions and axis names. Vectors with a name that snap to the plane and travel with it.
 - **Text and shapes.** Add notes, arrows, boxes, circles and speech bubbles around your formulas. They are never read as math.
 - **Layers.** Name them, hide them, group them in folders, and export or import them.
-- **Sessions.** Everything is saved as you go and comes back as you left it. Export the whole session to a file and open it on another device.
+- **Sessions.** Everything is saved as you go and comes back at once as you left it, LaTeX included. Export the whole session to a file and open it on another device.
 - **Your finger does not get in the way.** A loupe shows what it covers, or the ink can come out just above it.
 
 It also reads paper:

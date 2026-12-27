@@ -6,7 +6,7 @@ import { draw, settle, type Box } from '@/ui/math';
 import { packBox } from '@/ui/math-pack';
 import { printOf, type Print } from '@/ui/math-print';
 import { pageCodec, PHOTO } from './codecs';
-import { blockOf, currentOf, exportItems, exportSession, importFile, isLayer, reduce, restoreBook, saveBook, visibleOf, type Action, type State } from './book';
+import { blockOf, currentOf, exportItems, exportSession, importFile, isLayer, layersOf, reduce, restoreBook, saveBook, visibleOf, type Action, type State } from './book';
 import { emptyPage, isPrinted, pick, wordOf, type Page } from './engine';
 import { bindCarry } from './carry';
 import { circled } from './chooser';
@@ -15,10 +15,12 @@ import { LETTER as LETTERS, MARKS } from './geometry';
 import { bindGestures } from './gestures';
 import { boundsOf, groupsOf, letterOf } from './group';
 import { frameOf, heightOf, joined, middleOf, widthOf, type Frame, type Stroke } from './ink';
+import { likelier } from './likely';
 import { createLens, type Notice } from './lens';
 import modelUrl from './model/symbols.bin?url';
 import { readModel } from './network';
 import { magnet } from './magnet';
+import { createMemory } from './memory';
 import { readPaper, type Paper } from './paper';
 import { carriedBy, DIVISIONS, inPlane, NAMED, onPaper, planeUnder, snapped, type Plane } from './plane';
 import { bindPen, touched, type Trail } from './pen';
@@ -51,7 +53,7 @@ const TOOLS = ['pen', 'eraser', 'hand', 'select', 'text', ...SHAPES] as const;
 /** Aire del recuadro de lo seleccionado, y a cuánto se coge un asa, en píxeles. */
 const AIR = 12, GRAB = 20;
 /** Lo que se guarda además de lo escrito, y viaja con la sesión. */
-const DESK = ['size', 'tool', 'neat', 'sketching', 'view', 'paper', 'zooming', 'folded', 'full', 'fullFormula', 'clean', 'aid'] as const;
+const DESK = ['size', 'tool', 'neat', 'sketching', 'view', 'paper', 'zooming', 'folded', 'full', 'fullFormula', 'clean', 'aid', 'read'] as const;
 const PANELS = ['pen', 'shapes', 'menu', 'paper', 'layers'] as const;
 const AIDS = ['none', 'loupe', 'offset'] as const;
 /** Con la tinta separada, cuánto sale por encima del dedo. */
@@ -268,7 +270,15 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     if (disposed) return;
     refresh();
     present();
-  });
+  }, (strokes) => memory.recall(strokes));
+
+  /** Lo leído en todas las capas, para la próxima vez. Se guarda al parar, no con cada trazo. */
+  let memory = createMemory(storage.get('read')), remembering = 0;
+  function remember(): void {
+    clearTimeout(remembering);
+    const read = layersOf(store.state.book).flatMap(({ page }) => groupsIn(page).flatMap((group) => { const strokes = group.map((i) => page.strokes[i]!), tokens = scribe.tokens(strokes); return tokens?.length ? [[strokes, tokens] as const] : []; }));
+    if (memory.keep(read)) storage.set('read', memory.plain);
+  }
 
   let savedBook = store.state.book;
   const unsubscribe = store.subscribe(({ book }) => {
@@ -300,7 +310,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
       boxes.set(key, known);
       let print = prints.get(known);
       if (!print) prints.set(known, print = printOf(known));
-      return [{ print, strokes: group, ...placeOf(print, boundsOf(page.strokes, group), letterOf(page.strokes, group)) }];
+      return [{ print, strokes: group, ...placeOf(print, boundsOf(page.strokes, group), group.every((i) => page.nibs[i]?.photo) ? Infinity : letterOf(page.strokes, group)) }];
     });
   }
   const boxes = new Map<string, Box>();
@@ -309,6 +319,8 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   let under: readonly Inked[] = [], over: readonly Inked[] = [];
   function refresh(): void {
     if (groupedFor !== store.state.page) return sketch.redraw();
+    clearTimeout(remembering);
+    remembering = window.setTimeout(remember, 800);
     cleanNow = cleanOnes(store.state.page, groups);
     const { book } = store.state, shown = visibleOf(book), at = shown.findIndex(({ id }) => id === currentOf(book).id);
     const inked = ({ page }: { page: Page }): Inked => ({ strokes: page.strokes, nibs: page.nibs, figures: page.figures, clean: cleanOnes(page, groupsIn(page)) });
@@ -432,11 +444,10 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     writes: () => live,
     tap(x, y) {
       if (carrying) return;
-      const { strokes } = store.state.page, [px, py] = toPaper(eye(), [x, y]) as [number, number], reach = NEAR / eye().zoom;
-      const [hit] = touched(strokes, px, py, reach), inside = groups.find((group) => { const { left, right, top, bottom } = boundsOf(strokes, group); return px >= left && px <= right && py >= top && py <= bottom; });
-      const found = hit ?? inside?.[0];
-      if (found === undefined) return;
-      anchor = strokes[found];
+      const thing = thingAt(...toPaper(eye(), [x, y]) as [number, number]);
+      if (!thing) return;
+      if (!isGroup(thing)) return pickFigure(thing);
+      anchor = store.state.page.strokes[thing[0]!];
       typing = false;
       sketch.redraw();
       present();
@@ -494,13 +505,16 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   /** Lo que se guarda en un archivo para seguir después, aquí o en otro sitio. */
   function sessionFile(): string {
     finish();
+    remember();
     storage.set('view', eye());
     return exportSession(store.state.book, Object.fromEntries(DESK.map((name) => [name, storage.get(name)])));
   }
   /** Pone una sesión en lugar de la que hay. Deshacer devuelve lo escrito antes. */
   function resume({ book, desk }: { book: State['book']; desk: Readonly<Record<string, unknown>> }): void {
-    switchTo(() => store.dispatch({ type: 'open', book }));
+    // Lo leído, antes que las capas: así no se vuelve a leer.
     for (const name of DESK) storage.set(name, desk[name] ?? null);
+    memory = createMemory(storage.get('read'));
+    switchTo(() => store.dispatch({ type: 'open', book }));
     arrange();
     panel = '';
     status = 'opened';
@@ -525,6 +539,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   function take(next: string | number): void {
     finish();
     panel = '';
+    back = null;
     tool = TOOLS.find((name) => name === next) ?? 'pen';
     storage.set('tool', tool);
     loose = null;
@@ -554,10 +569,10 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     }
     return added;
   }
-  /** Los trazos de una foto, listos para la hoja. */
-  function fromPhoto(strokes: readonly Stroke[]): Page {
+  /** Los trazos de una foto, listos para la hoja. Con `one`, son una sola fórmula por separados que estén: así la ha señalado el usuario. */
+  function fromPhoto(strokes: readonly Stroke[], one: boolean): Page {
     const { strokes: old } = store.state.page, bounds = old.length ? boundsOf(old, old.map((_, i) => i)) : undefined;
-    return { ...emptyPage, strokes: placed(strokes, bounds?.left ?? 0, bounds ? bounds.bottom + APART : 0), nibs: strokes.map(() => ({ size: PHOTO, photo: true })) };
+    return { ...emptyPage, strokes: placed(strokes, bounds?.left ?? 0, bounds ? bounds.bottom + APART : 0), nibs: strokes.map(() => ({ size: PHOTO, photo: true })), ...(one && { bonds: [strokes.map((_, i) => i)] }) };
   }
 
   /** Lo que va tocando la goma se atenúa; se borra al levantarla, todo de una vez. */
@@ -617,6 +632,27 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     select(on ? [] : (group ?? []).flatMap((i) => (strokes[i] ? [strokes[i]] : [])));
     present();
   }
+  /** Lo que hay en un punto. Primero lo pequeño: un plano, que lo tiene todo dentro, solo si no hay otra cosa. */
+  function thingAt(x: number, y: number): Figure | readonly number[] | undefined {
+    const { strokes, figures = [] } = store.state.page, near = NEAR / eye().zoom, groups = groupsIn(store.state.page), on = (figure: Figure): boolean => touchesFigure(figure, x, y, near / 2, touched);
+    const groupOf = (reach: number): readonly number[] | undefined => { const [hit] = touched(strokes, x, y, reach); return hit === undefined ? undefined : groups.find((group) => group.includes(hit)); };
+    const holds = ({ left, top, right, bottom }: Frame): boolean => x >= left && x <= right && y >= top && y <= bottom;
+    return figures.findLast((figure) => figure.kind !== 'plane' && on(figure)) ?? groupOf(near / 2) ?? figures.findLast(on) ?? groupOf(near)
+      ?? groups.find((group) => holds(boundsOf(strokes, group))) ?? figures.findLast((figure) => figure.kind === 'plane' && holds(frameOfFigure(figure)));
+  }
+  const isGroup = (thing: Figure | readonly number[]): thing is readonly number[] => Array.isArray(thing);
+  /** Con el lápiz solo cuentan las líneas de las figuras: dentro de ellas, y sobre lo trazado, se sigue escribiendo. */
+  function shapeAt(x: number, y: number): Figure | undefined {
+    return store.state.page.figures?.findLast((figure) => figure.kind !== 'free' && figure.kind !== 'text' && touchesFigure(figure, x, y, 8 / eye().zoom, touched));
+  }
+  /** La herramienta a la que se vuelve al tocar fuera, si se seleccionó sin pedir la de seleccionar. */
+  let back: (typeof TOOLS)[number] | null = null;
+  function pickFigure(figure: Figure): void {
+    const from = tool === 'select' ? back : tool === 'hand' ? 'hand' : 'pen';
+    take('select');
+    back = from;
+    select([], [figure]);
+  }
   /** El asa que hay ahí, si hay alguna. */
   function handleAt(x: number, y: number): { corner?: number; point?: number } | undefined {
     if (!picked.size && !pickedFigures.size) return undefined;
@@ -647,13 +683,24 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
       const box = joined([...chosenNow.map((i) => frameOf([strokes[i]!])), ...[...pickedFigures].map(frameOfFigure)]), { left, right, top, bottom } = box, air = NEAR / eye().zoom;
       const near = handleAt(sx, sy);
       if (near) drag = { x: sx, y: sy, change: still, box, ...(near.corner !== undefined ? { corner: near.corner } : { point: near.point! }) };
-      else if (sx > left - air && sx < right + air && sy > top - air && sy < bottom + air) drag = { x: sx, y: sy, change: still, box };
+      else if (sx > left - air && sx < right + air && sy > top - air && sy < bottom + air) {
+        // Dentro del recuadro puede haber otra cosa, como un vector en su plano: si se coge ella, se mueve ella.
+        const thing = loose ? undefined : thingAt(sx, sy), onPicked = [...pickedFigures].some((figure) => touchesFigure(figure, sx, sy, NEAR / 2 / eye().zoom, touched));
+        if (thing && !onPicked && !isGroup(thing) && thing.kind !== 'plane' && !pickedFigures.has(thing)) select([], [thing]);
+        const now = [...[...picked].map((stroke) => frameOf([stroke])), ...[...pickedFigures].map(frameOfFigure)];
+        drag = { x: sx, y: sy, change: still, box: joined(now) };
+      }
     }
     if (drag) {
       const dx = x - drag.x, dy = y - drag.y, only = alone();
       drag = { ...drag, change: drag.corner === undefined ? shifted(dx, dy) : resized(drag.box, drag.corner, dx, dy, (only !== undefined && only.kind !== 'text') || (loose !== null && picked.size === 1)) };
-      if (done) dropPicked();
-      return sketch.redraw();
+      // Un toque sin arrastrar no mueve: elige lo que haya debajo, aunque estuviera dentro de otra cosa.
+      const tapped = done && !loose && drag.corner === undefined && drag.point === undefined && Math.hypot(dx, dy) * eye().zoom < 3;
+      if (!tapped) {
+        if (done) dropPicked();
+        return sketch.redraw();
+      }
+      drag = null;
     }
     if (!done) return sketch.lasso(points);
     sketch.lasso(null);
@@ -664,12 +711,11 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
       return select(strokes.filter((stroke, i) => own.has(i) && circled(paperPoints, ...middleOf(frameOf([stroke])))));
     }
     if (tap) {
-      const figure = figures.findLast((each) => touchesFigure(each, x, y, NEAR / 2 / eye().zoom, touched));
-      if (figure?.kind === 'text' && pickedFigures.has(figure)) return write(figure.x, figure.y, figure); // otro toque lo abre
-      if (figure) return select([], [figure]);
-      const [hit] = touched(strokes, x, y, NEAR / eye().zoom), group = groups.find((each) => each.includes(hit ?? -1)) ?? [];
-      if (group.length) anchor = strokes[group[0]!];
-      select(group.map((i) => strokes[i]!));
+      const thing = thingAt(x, y);
+      if (!thing) return back ? take(back === 'pen' ? size : back) : select([]);
+      if (!isGroup(thing)) return thing.kind === 'text' && pickedFigures.has(thing) ? write(thing.x, thing.y, thing) : select([], [thing]); // otro toque abre un texto
+      anchor = strokes[thing[0]!];
+      select(thing.map((i) => strokes[i]!));
       return present();
     }
     const inside = (frame: Frame): boolean => circled(paperPoints, ...middleOf(frame));
@@ -746,23 +792,26 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   const stopCarry = bindCarry(host.parentElement!, host, {
     find(x, y, pointer) {
       // Con un lápiz, quedarse quieto es pensar: solo se levanta con la mano.
-      if (lens.open || groupedFor !== store.state.page || !(tool === 'hand' || (tool === 'pen' && !sketching && pointer !== 'pen'))) return undefined;
-      const [px, py] = toPaper(eye(), [x, y]) as [number, number], at = groups.findIndex((group) => { const { left, right, top, bottom } = boundsOf(store.state.page.strokes, group); return px >= left && px <= right && py >= top && py <= bottom; });
-      return at < 0 ? undefined : at;
+      if (lens.open || !(tool === 'hand' || (tool === 'pen' && pointer !== 'pen'))) return undefined;
+      const [px, py] = toPaper(eye(), [x, y]) as [number, number], thing = tool === 'hand' ? thingAt(px, py) : shapeAt(px, py);
+      if (thing || sketching) return thing;
+      return groupsIn(store.state.page).find((group) => { const { left, right, top, bottom } = boundsOf(store.state.page.strokes, group); return px >= left && px <= right && py >= top && py <= bottom; });
     },
-    lift(at, x, y) {
-      const group = groups[at], { strokes } = store.state.page, [px, py] = toPaper(eye(), [x, y]) as [number, number];
-      if (!group || groupedFor !== store.state.page) return;
+    lift(what, x, y) {
+      const { strokes } = store.state.page, [px, py] = toPaper(eye(), [x, y]) as [number, number], thing = typeof what === 'number' ? groups[what] : what;
+      if (!thing || (typeof what === 'number' && groupedFor !== store.state.page)) return;
       clearTimeout(resting);
       carrying = true;
       live = false; // lo que empezaba a escribirse no era un trazo
       sketch.live(null);
       peeking = false;
       panel = '';
-      anchor = strokes[group[0]!];
-      lifted = { at, frame: boundsOf(strokes, group) };
-      drag = { x: px, y: py, change: still, box: lifted.frame };
-      select(group.map((i) => strokes[i]!));
+      const frame = isGroup(thing) ? boundsOf(strokes, thing) : frameOfFigure(thing);
+      lifted = { at: isGroup(thing) ? groups.indexOf(thing) : -1, frame };
+      drag = { x: px, y: py, change: still, box: frame };
+      if (!isGroup(thing)) return select([], [thing]);
+      anchor = strokes[thing[0]!];
+      select(thing.map((i) => strokes[i]!));
       present();
     },
     move(x, y) {
@@ -776,7 +825,9 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
       if (done) dropPicked();
       drag = null;
       lifted = null;
-      select([]);
+      const [figure] = pickedFigures;
+      if (figure && done) pickFigure(figure); // queda seleccionada, con sus opciones
+      else select([]);
       readPage();
       settleSoon();
       setTimeout(() => { carrying = false; }); // el lápiz y los gestos aún tienen que enterarse de que se ha soltado
@@ -820,10 +871,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
         const { left, top, right, bottom } = frameOfFigure(figure);
         if (Math.hypot(right - left, bottom - top) * eye().zoom <= 8) return paint();
         store.dispatch({ type: 'figure', figure });
-        if (hasOptions(figure.kind)) {
-          take('select');
-          select([], [figure]);
-        }
+        if (hasOptions(figure.kind)) pickFigure(figure);
         return paint();
       }
       if (tool === 'eraser' || trail.erases) {
@@ -833,6 +881,9 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
         store.dispatch({ type: 'erase', gone, figures });
         return paint();
       }
+      // Un toque en la línea de una figura la selecciona, en vez de dejar un punto.
+      const { left, top, right, bottom } = frameOf([trail.points]), shape = Math.max(right - left, bottom - top) < 6 ? shapeAt(...toPaper(eye(), trail.points.slice(0, 2)) as [number, number]) : undefined;
+      if (shape) return pickFigure(shape);
       if (sketching) return store.dispatch({ type: 'figure', figure: freehand(toPaper(eye(), trail.points), trail.force, size, neat, 1 / eye().zoom) });
       store.dispatch({ type: 'draw', stroke: toPaper(eye(), trail.points), nib: { size, force: trail.force }, neat, pixel: 1 / eye().zoom });
       anchor = store.state.page.strokes.at(-1);
@@ -858,7 +909,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   /** Guarda en las hojas lo leído, con sus trazos para volver a abrirlo. */
   function save(): void {
     if (!reading.latex || !reading.box) return;
-    const filming = lens.open && filmed, page = filming ? fromPhoto(filming.strokes) : pick(store.state.page, current());
+    const filming = lens.open && filmed, page = filming ? fromPhoto(filming.strokes, true) : pick(store.state.page, current());
     const data = pageCodec.encode(page), exact = !filming && typed() !== undefined;
     // Si se ha escrito algo más, la imagen ya no enseña lo mismo.
     const picture = filming ? filming.picture : origin && page.strokes.every((stroke) => origin!.strokes.has(stroke)) ? origin.picture : undefined;
@@ -870,21 +921,22 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   }
   const lens = createLens(root, storage, {
     strokesOf: (gray) => watcher.strokes(gray),
-    write(strokes, picture) {
-      origin = { strokes: new Set(bring(fromPhoto(strokes))), picture };
+    write(strokes, picture, one) {
+      origin = { strokes: new Set(bring(fromPhoto(strokes, one))), picture };
       status = 'photo.reading';
       paint();
     },
     async follow(strokes, picture) {
       const tokens = watcher.ready ? await lookAlong(strokes, (span) => watcher.read(span)) : null;
       if (disposed || !lens.open || !tokens?.length) return false;
-      filmed = { strokes, tokens, picture };
-      display(fromImage(tokens, undefined));
+      const read = likelier(tokens);
+      filmed = { strokes, tokens: read, picture };
+      display(fromImage(read, undefined));
       return true;
     },
     keep() {
       if (!filmed) return;
-      const strokes = bring(fromPhoto(filmed.strokes));
+      const strokes = bring(fromPhoto(filmed.strokes, true));
       scribe.learn(strokes, filmed.tokens);
       origin = { strokes: new Set(strokes), picture: filmed.picture };
     },
@@ -1138,6 +1190,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'hidden') return;
     finish();
+    remember();
     if (view) storage.set('view', view);
   }, { signal: stop.signal });
   // Al abrirse el teclado el papel se encoge: el texto que se escribe sube hasta que se ve.
@@ -1155,9 +1208,16 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   theme.observe(document.documentElement, { attributeFilter: ['data-theme'] });
   const stopLanguage = i18n.subscribe(paint);
   paint();
+  // Sin esperar al lector: lo que ya se leyó otro día se ve enseguida como se dejó.
+  readPage();
+  if (groups.length && groups.every((group) => scribe.reading(store.state.page, group)?.latex)) {
+    status = '';
+    paint();
+  }
 
   return () => {
     disposed = true;
+    clearTimeout(remembering);
     clearTimeout(waiting);
     clearTimeout(saving);
     clearTimeout(resting);

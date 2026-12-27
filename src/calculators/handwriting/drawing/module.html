@@ -17,8 +17,10 @@
 <section id="handwriting-select" data-kind="rules">
   <h2>Seleccionar y cambiar</h2>
   <ul>
+    <li>Un toque basta para seleccionar, sin la herramienta de rodear: con la mano, cualquier cosa; con el lápiz, la línea de una figura, porque dentro de ella se sigue escribiendo. Al tocar fuera se vuelve a la herramienta de antes.</li>
+    <li>Primero se elige lo pequeño: un plano, que lo tiene todo dentro, solo si debajo no hay otra cosa (<code>thingAt</code>). Vale también dentro de lo ya seleccionado: así se coge un vector de su plano.</li>
     <li>Rodear selecciona trazos; arrastrados, se vuelve a decidir de qué expresión son. Un toque selecciona la expresión entera.</li>
-    <li>Una expresión se mueve sin cambiar de herramienta (<code>carry.ts</code>): arrastrando el asa que tiene junto a «TeX», o manteniéndola pulsada 0,45 segundos con el lápiz o la mano. Se levanta con sombra, deja su hueco a trazos y sigue al dedo, en letra o en LaTeX. Con un lápiz de verdad solo vale el asa, o la mano: pararse es pensar.</li>
+    <li>Una expresión se mueve sin cambiar de herramienta (<code>carry.ts</code>): arrastrando el asa que tiene junto a «TeX», o manteniéndola pulsada 0,45 segundos con el lápiz o la mano. Se levanta con sombra, deja su hueco a trazos y sigue al dedo, en letra o en LaTeX. Una figura se levanta igual, por su línea, y queda seleccionada. Con un lápiz de verdad solo vale el asa, o la mano: pararse es pensar.</li>
     <li>Lo seleccionado se cambia de tamaño por sus esquinas (<code>transform.ts</code>). Las expresiones, los textos y las selecciones mezcladas conservan su forma y engordan con ella; una figura sola se deforma sin engordar, y de una flecha o una línea se mueve cada punta. Dentro del recuadro se mueve, aunque sea diminuto.</li>
     <li>«Ajustar trazos» deja mover, estirar o borrar cada trazo de la expresión seleccionada, con su LaTeX a la vista mientras se vuelve a leer. Si estaba en LaTeX, enseña la letra. La expresión sigue siendo una aunque un trazo se aleje, y se olvida lo que se hubiera escrito a mano, que taparía el ajuste.</li>
   </ul>

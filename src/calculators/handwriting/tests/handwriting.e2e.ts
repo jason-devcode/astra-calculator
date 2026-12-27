@@ -22,6 +22,7 @@ const seven = (x: number, y: number): [number, number][] => [[x, y], [x + 30, y]
 const plus = (x: number, y: number): [number, number][][] => [[[x, y + 20], [x + 40, y + 20]], [[x + 20, y], [x + 20, y + 40]]];
 /** Pulsa algo del panel «Más» o de las opciones del lápiz. */
 async function more(page: Page, name: string): Promise<void> {
+  await page.locator('[data-calculator=handwriting][data-mounted]').waitFor(); // recién recargada, aún no responde
   await page.getByRole('button', { name: 'Más', exact: true }).click();
   await page.locator('.ink-menu').getByRole('button', { name }).click();
 }
@@ -689,6 +690,73 @@ test('en un plano se ponen divisiones, nombres y vectores que van con él', asyn
   await expect(formula(page)).toHaveText(''); // nada de esto se lee
 });
 
+test('un toque basta para seleccionar: el plano, su vector, y vuelta a lo que se hacía', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 900 });
+  await page.getByRole('button', { name: 'Fórmula y sus botones' }).click();
+  await shape(page, 'Plano cartesiano', [60, 40], [150, 150], [260, 240]); // centro en (160, 140), a 20 por división
+  await page.getByRole('button', { name: '+ Vector' }).click(); // de (0, 0) a (2, 3): hasta (200, 80)
+  const figures = async () => (await page0(page)).figures!.map(({ kind, x, y, width, height }) => [kind, ...[x, y, width, height].map(Math.round)]);
+  const plane = page.getByRole('textbox', { name: 'Eje →' }), vector = page.getByRole('textbox', { name: 'Nombre del vector' }), pen = page.getByRole('button', { name: 'Lápiz', exact: true });
+  await write(page, [[330, 400]]); // fuera: se vuelve al lápiz
+  await expect(pen).toHaveAttribute('aria-pressed', 'true');
+
+  await write(page, [[60 + 12, 140]]); // con el lápiz, en el eje
+  await expect(plane).toBeVisible();
+  await write(page, [[180, 110]]); // y en su vector, con el plano seleccionado
+  await expect(vector).toBeVisible();
+  await write(page, [[200, 80], [210, 90], [220, 100]]); // se tira de su punta
+  await expect.poll(figures).toEqual([['plane', 60, 40, 200, 200], ['vector', 160, 140, 60, -40]]);
+  await write(page, [[240, 220]]); // dentro del plano, donde no hay nada: el plano
+  await expect(plane).toBeVisible();
+  await write(page, [[190, 120], [180, 130], [170, 140]]); // se coge el vector sin tocarlo antes: se mueve él, no el plano
+  await expect.poll(figures).toEqual([['plane', 60, 40, 200, 200], ['vector', 140, 160, 60, -40]]);
+
+  await page.getByRole('button', { name: 'Mover y elegir' }).click();
+  await write(page, [[240, 220]]); // con la mano, en cualquier parte del plano
+  await expect(plane).toBeVisible();
+  await write(page, [[330, 400]]);
+  await expect(page.getByRole('button', { name: 'Mover y elegir' })).toHaveAttribute('aria-pressed', 'true');
+  expect((await page0(page)).figures).toHaveLength(2); // ningún toque ha dejado un punto
+  expect((await page0(page)).strokes).toHaveLength(0);
+});
+
+for (const mode of ['fórmulas', 'dibujo']) test(`una figura se levanta manteniéndola pulsada, en modo ${mode}`, async ({ page }) => {
+  if (mode === 'dibujo') await page.getByRole('button', { name: 'Modo dibujo' }).click();
+  await shape(page, 'Caja', [60, 60], [120, 100], [180, 140]);
+  await page.locator('[data-calculator=handwriting] [data-do=pen]').click();
+  const box = (await page.locator('.ink-canvas').boundingBox())!, client = await page.context().newCDPSession(page);
+  const finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) => client.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: box.x + x, y: box.y + y, id: 0 }] });
+  await finger('touchStart', 60, 100);
+  await page.waitForTimeout(600);
+  for (let i = 1; i <= 8; i++) await finger('touchMove', 60 + i * 5, 100 + i * 10);
+  await finger('touchEnd');
+  await expect.poll(async () => { const { strokes, figures } = await page0(page); return [strokes.length, ...figures!.map(({ x, y }) => [Math.round(x), Math.round(y)])]; }).toEqual([0, [100, 140]]);
+  await expect(page.getByRole('button', { name: 'Duplicar' })).toBeVisible(); // queda seleccionada
+});
+
+test('al volver a abrir, lo leído está ya en LaTeX aunque el lector no cargue, y solo se relee lo que cambia', async ({ page }) => {
+  await write(page, seven(60, 60), ...plus(115, 64));
+  await write(page, seven(60, 300));
+  await expect(page.locator('.ink-tag')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Vista previa del LaTeX' }).first().click();
+  const written = await inked(page);
+  await page.locator('.ink-peek').getByRole('button', { name: 'Pasar a LaTeX' }).click();
+  await page.keyboard.press('Escape');
+  await expect(formula(page)).toHaveText('7+');
+  await expect.poll(async () => Math.abs(await inked(page) - written) / written).toBeGreaterThan(0.05); // ya se ha pintado en LaTeX
+  const letters = await inked(page);
+  await page.route(/\.onnx$/, (route) => route.abort()); // sin modelo, nada se puede leer de nuevo
+  await page.route(/symbols\.bin$/, (route) => route.abort());
+  await page.reload();
+  await expect(page.locator('.ink-tag')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Vista previa del LaTeX' }).first().click();
+  await expect(page.locator('.ink-peek code')).toHaveText('7+');
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => Math.abs(await inked(page) - letters) / letters).toBeLessThan(0.02); // igual que se dejó: en LaTeX
+  await write(page, [[70, 330], [100, 330], [130, 332]]); // cambia la de abajo: la suya ya no vale; la otra, sí
+  await expect(page.locator('.ink-tag')).toHaveCount(1);
+});
+
 test('en papel rayado lo escrito se apoya en la línea al parar', async ({ page }) => {
   await more(page, 'Papel');
   await page.getByRole('button', { name: 'Líneas' }).click();
@@ -757,6 +825,37 @@ test('una foto pasa a la hoja, se lee y se puede completar a mano', async ({ pag
   await expect(formula(page)).toHaveText('7+7', { timeout: 20_000 });
   await more(page, 'Borrar todo');
   await expect(page.getByRole('button', { name: 'Cargar foto' })).toBeVisible();
+});
+
+test('de una captura oscura y con brillo se lee lo rodeado, como una sola fórmula', async ({ page }) => {
+  const dark = Buffer.from(await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1080, height: 2000 }), pen = canvas.getContext('2d')!;
+    pen.fillStyle = '#020203';
+    pen.fillRect(0, 0, 1080, 2000);
+    Object.assign(pen, { strokeStyle: '#58a8ff', shadowColor: '#2b6fff', shadowBlur: 10, lineWidth: 4, lineCap: 'round', lineJoin: 'round' });
+    // 7 = 7. Medido en una captura de verdad: rayas de 3 o 4 píxeles, a 14 una de otra, y entre ellas un brillo de 10 a 20 sobre 255.
+    pen.stroke(new Path2D('M400 300h50l-32 80M500 334h56M500 348h56M610 300h50l-32 80'));
+    return canvas.toDataURL('image/png').split(',')[1]!;
+  }), 'base64');
+  await load(page, 'Cargar foto', dark);
+  await expect(page.locator('.ink-shot')).toBeVisible();
+  const shown = page.locator('.ink-shot'), box = (await shown.boundingBox())!, scale = Math.min(box.width / 1080, box.height / 2000), left = box.x + (box.width - 1080 * scale) / 2, top = box.y + (box.height - 2000 * scale) / 2;
+  const at = (x: number, y: number) => [left + x * scale, top + y * scale] as const;
+  await page.mouse.move(...at(60, 220));
+  await page.mouse.down();
+  for (const [x, y] of [[1020, 220], [1020, 460], [60, 460], [60, 230]] as const) await page.mouse.move(...at(x, y), { steps: 8 });
+  await page.mouse.up();
+  await expect(formula(page)).toHaveText('7=7', { timeout: 15_000 });
+  await expect(page.locator('.ink-tag')).toHaveCount(1);
+  // En LaTeX ocupa más o menos lo mismo, aunque cada letra venga en trozos.
+  const wide = () => page.locator('.ink-canvas canvas').first().evaluate((canvas: HTMLCanvasElement) => {
+    const { data, width, height } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height), inked = Array.from({ length: width }, (_, x) => x).filter((x) => { for (let y = 0; y < height; y += 2) if (data[(y * width + x) * 4 + 3]! > 128) return true; return false; });
+    return inked.at(-1)! - inked[0]!;
+  });
+  const before = await wide();
+  await page.getByRole('button', { name: 'Ver esta expresión en LaTeX' }).click();
+  await expect.poll(async () => (await wide()) / before).toBeLessThan(0.99);
+  expect((await wide()) / before).toBeGreaterThan(0.4);
 });
 
 test('de una foto con varias cosas se lee lo que se rodea, y luego otra', async ({ page }) => {
