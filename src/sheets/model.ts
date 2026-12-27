@@ -1,13 +1,18 @@
 import type { Calculation } from '@/core/contracts';
 import { listCodec, type Codec } from '@/core/persist';
 
+/** La imagen va aparte, en `images.ts`: aquí solo consta que la hay. */
+export type Saved = Omit<Calculation, 'image'> & { readonly calculator: string; readonly pictured?: true };
+
 export interface Entry {
   readonly id: number;
   /** Milisegundos desde 1970. */
   readonly at: number;
   readonly note: string;
   /** null en una nota suelta. */
-  readonly calculation: (Calculation & { readonly calculator: string }) | null;
+  readonly calculation: Saved | null;
+  /** El usuario dice que lo leído es exacto. */
+  readonly reviewed?: true;
 }
 
 export interface Sheet {
@@ -30,7 +35,9 @@ export interface State {
 }
 
 export type Action =
-  | { type: 'add'; at: number; calculation: NonNullable<Entry['calculation']> }
+  | { type: 'add'; at: number; calculation: Saved }
+  | { type: 'replace'; id: number; calculation: Saved }
+  | { type: 'review'; id: number }
   | { type: 'write'; at: number }
   | { type: 'note'; id: number; text: string }
   | { type: 'title'; text: string }
@@ -46,13 +53,21 @@ const TITLE_LIMIT = 100;
 
 export const initialState: State = { sheets: [{ id: 1, title: '', entries: [] }], current: 1, removed: null, full: false };
 
-const nextId = (sheets: readonly Sheet[]): number =>
+export const nextId = (sheets: readonly Sheet[]): number =>
   1 + sheets.reduce((most, { id, entries }) => entries.reduce((top, entry) => Math.max(top, entry.id), Math.max(most, id)), 0);
 
 /** Cambia la hoja abierta; con otro cambio ya no se puede deshacer lo anterior. */
 const edit = (state: State, change: (sheet: Sheet) => Partial<Sheet>): State => ({
   ...state, removed: null, full: false,
   sheets: state.sheets.map((sheet) => (sheet.id === state.current ? { ...sheet, ...change(sheet) } : sheet)),
+});
+
+/** Cambia una nota, esté en la hoja que esté. */
+const change = (state: State, id: number, next: (entry: Entry) => { calculation?: Saved; reviewed: true | undefined }): State => ({
+  ...state, removed: null, full: false,
+  sheets: state.sheets.map((sheet) => (sheet.entries.some((entry) => entry.id === id)
+    ? { ...sheet, entries: sheet.entries.map((entry) => { if (entry.id !== id) return entry; const { reviewed, ...changes } = next(entry), { reviewed: _, ...rest } = entry; return { ...rest, ...changes, ...(reviewed && { reviewed }) }; }) }
+    : sheet)),
 });
 
 const insert = (state: State, entry: Omit<Entry, 'id'>): State =>
@@ -66,6 +81,9 @@ export function reduce(state: State, action: Action): State {
   const { sheets, current } = state;
   switch (action.type) {
     case 'add': return insert(state, { at: action.at, note: '', calculation: action.calculation });
+    // Quien vuelve para corregir ya lo ha mirado. La imagen sigue siendo la misma.
+    case 'replace': return change(state, action.id, ({ calculation }) => ({ calculation: { ...action.calculation, ...(calculation?.pictured && { pictured: true }) }, reviewed: true }));
+    case 'review': return change(state, action.id, ({ reviewed }) => ({ reviewed: reviewed ? undefined : true }));
     case 'write': return insert(state, { at: action.at, note: '', calculation: null });
     case 'note': return edit(state, ({ entries }) => ({
       entries: entries.map((entry) => (entry.id === action.id ? { ...entry, note: action.text.slice(0, NOTE_LIMIT) } : entry)),
@@ -100,17 +118,17 @@ const fits = (data: unknown): boolean => data !== undefined && JSON.stringify(da
 
 function readCalculation(raw: unknown): Entry['calculation'] | undefined {
   if (raw === null) return null;
-  const { calculator, expression, result, detail, data } = (raw ?? {}) as Record<string, unknown>;
+  const { calculator, expression, result, detail, data, formula, pictured } = (raw ?? {}) as Record<string, unknown>;
   if (![calculator, expression, result, detail ?? ''].every((text) => isText(text, 100_000))) return undefined;
-  return { calculator: calculator as string, expression: expression as string, result: result as string, ...(detail !== undefined && { detail: detail as string }), ...(fits(data) && { data }) };
+  return { calculator: calculator as string, expression: expression as string, result: result as string, ...(detail !== undefined && { detail: detail as string }), ...(fits(data) && { data }), ...(fits(formula) && { formula }), ...(pictured === true && { pictured }) };
 }
 
 const entryCodec: Codec<Entry> = {
   encode: (entry) => entry,
   decode(raw) {
-    const { id, at, note, calculation } = (raw ?? {}) as Record<string, unknown>;
+    const { id, at, note, calculation, reviewed } = (raw ?? {}) as Record<string, unknown>;
     const read = readCalculation(calculation);
-    return isId(id) && Number.isFinite(at) && isText(note, NOTE_LIMIT) && read !== undefined ? { id, at: at as number, note, calculation: read } : undefined;
+    return isId(id) && Number.isFinite(at) && isText(note, NOTE_LIMIT) && read !== undefined ? { id, at: at as number, note, calculation: read, ...(reviewed === true && { reviewed }) } : undefined;
   },
 };
 const entries = listCodec(entryCodec, ENTRY_LIMIT);

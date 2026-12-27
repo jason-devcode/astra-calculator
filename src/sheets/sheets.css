@@ -10,6 +10,14 @@
 .sheets-calculation { padding-bottom: 6px; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .sheets-calculation span { display: block; color: var(--on-variant); font-size: 13px; white-space: pre-line; }
 .sheets-calculation strong { font-size: 20px; font-weight: 500; }
+.sheets-image { display: block; width: 100%; max-height: 180px; margin-bottom: 6px; border-radius: var(--corner); object-fit: contain; background: var(--digit); }
+.sheets-image[hidden], .sheets-formula[hidden] { display: none; }
+.sheets-formula { min-height: 44px; padding: 4px 8px; overflow-x: auto; font-size: 22px; }
+/* Con la fórmula dibujada, el LaTeX se lee de izquierda a derecha. */
+.sheets-formula:not([hidden]) + .sheets-calculation { text-align: left; font-family: ui-monospace, monospace; }
+.sheets-review { color: var(--on-variant); }
+.sheets-review[aria-pressed='true'] { color: var(--primary); }
+.sheets-review[aria-pressed='true']::before { content: '✓ '; }
 /* 16 px: con menos, algunos móviles amplían la página al enfocar. */
 .sheets textarea { display: block; width: 100%; min-height: 40px; max-height: 40vh; padding: 8px; border-radius: var(--corner); background: var(--digit); font-size: 16px; line-height: 24px; resize: vertical; field-sizing: content; }
 .sheets-entry footer { display: flex; align-items: center; }

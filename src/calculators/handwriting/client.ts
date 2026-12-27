@@ -1,8 +1,9 @@
-import type { Mount, Rgba, Scene } from '@/core/contracts';
+import type { Calculation, Mount, Replace, Rgba, Scene } from '@/core/contracts';
 import { persist, restore } from '@/core/persist';
 import { createStore } from '@/core/store';
 import { bindActions, bindView } from '@/ui/hyper';
 import { draw, settle } from '@/ui/math';
+import { packBox } from '@/ui/math-pack';
 import { lookCloser } from './closer';
 import { pageCodec } from './codecs';
 import { initialState, reduce, type Page, type State } from './engine';
@@ -45,7 +46,9 @@ const mount: Mount = (root, { storage, graphics, i18n, sheets }) => {
   /** Símbolo que se está corrigiendo. */
   let chosen: number | undefined;
   /** Lo último leído en vivo con la cámara. */
-  let filmed: typeof looked;
+  let filmed: { strokes: readonly Stroke[]; tokens: readonly Token[]; picture: Blob } | undefined;
+  /** La imagen de la que salieron esos trazos, y la nota donde ya están guardados. */
+  let origin: { strokes: ReadonlySet<Stroke>; picture: Blob } | undefined, kept: { strokes: ReadonlySet<Stroke>; replace: Replace } | undefined;
   /** Clave del aviso, para que cambie con el idioma. */
   let status: '' | 'loading' | 'load.failed' | 'copied' | 'copy.failed' | Notice = 'loading';
   /** Si lo guardado se escribió en una pantalla mayor, se ve más pequeño en vez de cortado. */
@@ -169,29 +172,38 @@ const mount: Mount = (root, { storage, graphics, i18n, sheets }) => {
 
   /** Guarda en las hojas lo leído, con sus trazos para volver a abrirlo. */
   function save(): void {
-    if (!reading.latex) return;
+    if (!reading.latex || !reading.box) return;
     const page: Page = lens.open && filmed ? { strokes: placed(filmed.strokes, host.clientWidth, host.clientHeight), fixes: [], photo: true } : store.state.page;
-    const data = pageCodec.encode(page);
-    sheets.add({ expression: reading.latex, result: '', ...(fits(data) && { data }) });
+    const data = pageCodec.encode(page), filming = lens.open && filmed;
+    // Si se ha escrito algo más, la imagen ya no enseña lo mismo.
+    const picture = filming ? filming.picture : origin && page.strokes.every((stroke) => origin!.strokes.has(stroke)) ? origin.picture : undefined;
+    const calculation: Calculation = { expression: reading.latex, result: '', formula: packBox(reading.box), ...(fits(data) && { data }), ...(picture && { image: picture }) };
+    // Lo mismo, corregido: se cambia su nota en vez de añadir otra.
+    if (!filming && kept && page.strokes.some((stroke) => kept!.strokes.has(stroke)) && kept.replace(calculation)) return;
+    const replace = sheets.add(calculation);
+    if (replace && !filming) kept = { strokes: new Set(page.strokes), replace };
   }
   const lens = createLens(root, storage, {
     strokesOf: (gray) => watcher.strokes(gray),
-    write(strokes) {
+    write(strokes, picture) {
       store.dispatch({ type: 'photo', strokes: placed(strokes, host.clientWidth, host.clientHeight) });
+      origin = { strokes: new Set(store.state.page.strokes), picture };
       status = 'photo.reading';
       paint();
     },
-    async follow(strokes) {
+    async follow(strokes, picture) {
       const tokens = watcher.ready ? await lookAlong(spansOf(strokes), (span) => watcher.read(span)) : null;
       if (disposed || !lens.open || !tokens?.length) return false;
-      filmed = { strokes, tokens };
+      filmed = { strokes, tokens, picture };
       display(fromImage(tokens, undefined));
       return true;
     },
     keep() {
       if (!filmed) return;
       store.dispatch({ type: 'photo', strokes: placed(filmed.strokes, host.clientWidth, host.clientHeight) });
-      looked = { strokes: store.state.page.strokes, tokens: filmed.tokens };
+      const { strokes } = store.state.page;
+      looked = { strokes, tokens: filmed.tokens };
+      origin = { strokes: new Set(strokes), picture: filmed.picture };
     },
     changed(notice, closed) {
       status = notice;
@@ -265,11 +277,12 @@ const mount: Mount = (root, { storage, graphics, i18n, sheets }) => {
   });
 
   // Al final: si la app se abrió desde una nota, se llama ya.
-  const stopOpening = sheets.onOpen((data) => {
+  const stopOpening = sheets.onOpen((data, replace) => {
     const page = pageCodec.decode(data);
     if (!page?.strokes.length) return;
     if (lens.open) lens.actions['leave']!('', '');
     store.dispatch({ type: 'open', page });
+    kept = { strokes: new Set(page.strokes), replace };
   });
 
   const theme = new MutationObserver(() => scene?.redraw());

@@ -1,16 +1,16 @@
-import type { Calculation, Sheets } from '@/core/contracts';
+import type { Calculation, Replace, Sheets } from '@/core/contracts';
 
 /** Une las hojas con las calculadoras sin que se conozcan. `go` abre una calculadora. */
-export function createSheetsBridge(add: (calculator: string, calculation: Calculation) => void, go: (calculator: string) => void) {
-  const handlers = new Map<string, (data: unknown) => void>();
+export function createSheetsBridge(add: (calculator: string, calculation: Calculation) => Replace | undefined, go: (calculator: string) => void) {
+  const handlers = new Map<string, (data: unknown, replace: Replace) => void>();
   /** Lo que espera a que su calculadora termine de abrirse. */
-  let pending: { readonly calculator: string; readonly data: unknown } | null = null;
+  let pending: { readonly calculator: string; readonly data: unknown; readonly replace: Replace } | null = null;
 
   return {
-    open(calculator: string, data: unknown): void {
+    open(calculator: string, data: unknown, replace: Replace): void {
       const handler = handlers.get(calculator);
-      if (handler) return handler(data);
-      pending = { calculator, data };
+      if (handler) return handler(data, replace);
+      pending = { calculator, data, replace };
       go(calculator);
     },
     scope: (calculator: string): Sheets => ({
@@ -18,9 +18,9 @@ export function createSheetsBridge(add: (calculator: string, calculation: Calcul
       onOpen(handler) {
         handlers.set(calculator, handler);
         if (pending?.calculator === calculator) {
-          const { data } = pending;
+          const { data, replace } = pending;
           pending = null;
-          handler(data);
+          handler(data, replace);
         }
         return () => void handlers.delete(calculator);
       },

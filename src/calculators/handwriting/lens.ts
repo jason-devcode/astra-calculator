@@ -7,7 +7,7 @@ import { createEye } from './eye';
 import { bindFocus, type Box } from './focus';
 import type { Stroke } from './ink';
 import type { Gray } from './photo';
-import { grayOf, openPhoto } from './snapshot';
+import { cutOf, grayOf, openPhoto } from './snapshot';
 import { initialSettings, settingsCodec, type Settings } from './settings';
 import { cssOf, plainTone, type Tone } from './tone';
 
@@ -17,9 +17,9 @@ interface Desk {
   /** Lo escrito en una imagen. */
   strokesOf(gray: Gray): Promise<readonly Stroke[] | null>;
   /** Pasa a la hoja lo escrito en una foto. */
-  write(strokes: readonly Stroke[]): void;
+  write(strokes: readonly Stroke[], picture: Blob): void;
   /** Lee en vivo, sin tocar la hoja. Falso si ahí no se lee nada. */
-  follow(strokes: readonly Stroke[]): Promise<boolean>;
+  follow(strokes: readonly Stroke[], picture: Blob): Promise<boolean>;
   /** Pasa a la hoja lo último leído en vivo. */
   keep(): void;
   /** Hay que volver a pintar; `closed`, si se ha vuelto a la hoja. */
@@ -90,11 +90,11 @@ export function createLens(root: HTMLElement, storage: KeyValueStore, desk: Desk
 
   async function take(choice?: Choice): Promise<void> {
     desk.changed('photo.reading');
-    const strokes = await extract(photo!, choice);
+    const [strokes, picture] = await Promise.all([extract(photo!, choice), cutOf(photo!, choice?.frame)]);
     if (disposed || stage !== 'pick') return;
     if (!strokes.length) return desk.changed('photo.empty');
     go('page');
-    desk.write(strokes);
+    desk.write(strokes, picture);
   }
   const chooser = createChooser(shot, (choice) => void take(choice));
 
@@ -112,8 +112,8 @@ export function createLens(root: HTMLElement, storage: KeyValueStore, desk: Desk
   async function follow(): Promise<void> {
     const image = await camera!.shot();
     try {
-      const strokes = await extract(image, settings.boxed ? framed(image) : undefined, LIVE);
-      const readable = strokes.length > 0 && stage === 'camera' && await desk.follow(strokes);
+      const choice = settings.boxed ? framed(image) : undefined, strokes = await extract(image, choice, LIVE);
+      const readable = strokes.length > 0 && stage === 'camera' && await desk.follow(strokes, await cutOf(image, choice?.frame));
       if (stage === 'camera') desk.changed(readable ? '' : 'camera.aim');
     } finally {
       image.close();
