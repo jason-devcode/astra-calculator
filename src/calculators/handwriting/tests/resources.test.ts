@@ -3,6 +3,8 @@ import { run } from '../network';
 import { rasterize } from '../raster';
 import { strokesOf } from '../photo';
 import { createReader } from '../reader';
+import { outlineOf } from '../sketch';
+import { tidy } from '../tidy';
 import { file, model } from './model';
 import { shot } from './paper';
 
@@ -27,6 +29,12 @@ it('añadir un trazo no vuelve a mirar los anteriores', () => {
   looked = 0;
   read({ strokes: [...strokes, ...plus(1300)], fixes: [] });
   expect(looked).toBeLessThanOrEqual(8);
+});
+
+it('dibujar y arreglar un trazo largo cabe de sobra en un fotograma', () => {
+  const stroke = Array.from({ length: 800 }, (_, i) => [i / 2, 100 + 40 * Math.sin(i / 20)]).flat(), force = Array.from({ length: 800 }, () => 0.5);
+  const times = Array.from({ length: 12 }, () => { const start = performance.now(); outlineOf(tidy(stroke, force).stroke, { size: 7 }, true); outlineOf(stroke, { size: 7, force }, false); return performance.now() - start; });
+  expect(times.sort((a, b) => a - b)[6]).toBeLessThan(10 * slow);
 });
 
 it('limpiar una foto grande no se hace esperar', () => {

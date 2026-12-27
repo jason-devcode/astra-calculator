@@ -48,6 +48,31 @@ it('abrir una guardada sustituye a la hoja, y deshacer la devuelve', () => {
   expect(reduce(state, { type: 'undo' }).page.strokes).toEqual([stroke(0)]);
 });
 
+describe('lápiz, goma y rehacer', () => {
+  it('rehacer devuelve lo deshecho, hasta que se hace otra cosa', () => {
+    const two = after(draw(0), draw(50)), back = reduce(reduce(two, { type: 'undo' }), { type: 'undo' });
+    expect(back.page.strokes).toEqual([]);
+    expect(reduce(reduce(back, { type: 'redo' }), { type: 'redo' }).page).toEqual(two.page);
+    expect(reduce(back, draw(90)).next).toEqual([]);
+    expect(reduce(two, { type: 'redo' })).toBe(two);
+  });
+  it('la goma borra lo tocado de una vez, y sin tocar nada no cuenta', () => {
+    const state = after(draw(0), draw(50), draw(99), { type: 'erase', gone: [0, 2] });
+    expect(state.page.strokes).toEqual([stroke(50)]);
+    expect(reduce(state, { type: 'undo' }).page.strokes).toHaveLength(3);
+    expect(reduce(state, { type: 'erase', gone: [] })).toBe(state);
+  });
+  it('cada trazo recuerda su grosor, también al borrar otros y al guardar', () => {
+    const pen = (x: number, size: number): Action => ({ type: 'draw', stroke: stroke(x), nib: { size, force: [0.25, 0.75] } });
+    const { page } = after(draw(0), pen(50, 4), pen(99, 12), { type: 'erase', gone: [1] });
+    expect(page.nibs).toEqual([null, { size: 12, force: [0.25, 0.75] }]);
+    expect(pageCodec.decode(JSON.parse(JSON.stringify(pageCodec.encode(page))))).toEqual(page);
+  });
+  it('un grosor dañado se cambia por el corriente, sin perder el trazo', () => {
+    expect(pageCodec.decode({ strokes: [[1, 2], [3, 4]], fixes: [], nibs: [['x'], [7, 5, 5]] })).toEqual({ strokes: [[1, 2], [3, 4]], fixes: [], nibs: [null, { size: 7 }] });
+  });
+});
+
 describe('el LaTeX escrito a mano', () => {
   const type = (text: string): Action => ({ type: 'type', text });
   it('escribirlo entero se deshace de una vez, y se guarda con la hoja', () => {

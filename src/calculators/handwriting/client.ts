@@ -1,4 +1,4 @@
-import type { Calculation, Mount, Replace, Rgba, Scene } from '@/core/contracts';
+import type { Calculation, Mount, Replace } from '@/core/contracts';
 import { persist, restore } from '@/core/persist';
 import { createStore } from '@/core/store';
 import { bindActions, bindView } from '@/ui/hyper';
@@ -11,34 +11,37 @@ import { frameOf, type Stroke } from './ink';
 import { createLens, type Notice } from './lens';
 import modelUrl from './model/symbols.bin?url';
 import { readModel } from './network';
-import { bindPen } from './pen';
+import { bindPen, touched, type Trail } from './pen';
 import { placed } from './photo';
 import { createReader } from './reader';
 import { blank, fromImage, fromStrokes, fromText, type Reading } from './reading';
 import { spansOf } from './spans';
 import { choicesFor, isDoubtful } from './view-model';
 import type { Token } from './vision';
+import { createSketch } from './sketch';
 import { createWatcher } from './watcher';
 
-const THICKNESS = 3;
+/** Fino, medio y grueso. */
+const SIZES = [3, 5, 9];
+/** Radio de la goma en la pantalla. */
+const ERASER = 10;
 const NOTE = 50_000;
 const codecs = { page: pageCodec };
 /** Hasta dónde vale tocar cerca de un símbolo. */
 const NEAR = 24;
 
-const colorOf = (host: HTMLElement, name: string): Rgba => {
-  const n = parseInt(getComputedStyle(host).getPropertyValue(`--${name}`).trim().slice(1), 16);
-  return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, 1];
-};
-
-const mount: Mount = (root, { storage, graphics, i18n, sheets }) => {
+const mount: Mount = (root, { storage, i18n, sheets }) => {
   const store = createStore<State, Parameters<typeof reduce>[1]>({ ...initialState, ...restore<State>(storage, codecs) }, reduce);
   const host = root.querySelector<HTMLElement>('.ink-canvas')!;
   const formula = root.querySelector<HTMLElement>('.ink-formula')!;
   const update = bindView(root);
   let disposed = false;
-  let scene: Scene | undefined;
-  let live: Stroke | null = null;
+  /** Si hay un trazo a medias. */
+  let live = false;
+  let size = SIZES.find((value) => value === storage.get('size')) ?? SIZES[1]!;
+  let erasing = false, neat = storage.get('neat') !== false;
+  /** Lo que lleva tocado la goma desde que se apoyó. */
+  let fading: ReadonlySet<number> = new Set();
   let read: ReturnType<typeof createReader> | undefined;
   let reading: Reading = blank;
   /** Lo último que leyó el modelo de imagen y para qué trazos: al corregir no hace falta volver a mirar. */
@@ -57,10 +60,10 @@ const mount: Mount = (root, { storage, graphics, i18n, sheets }) => {
   let scale = 1;
 
   function paint(): void {
-    const { page, past } = store.state;
+    const { page, past, next } = store.state;
     const filled = page.strokes.length > 0;
     update({
-      ...lens.view, empty: !filled && !live && !lens.open, filled: filled && !lens.open, readable: Boolean(reading.latex) && (filled || lens.open), canUndo: past.length > 0 && !lens.open, choosing: chosen !== undefined, typing: typing && filled && !lens.open, editable: filled && !lens.open, latex: store.state.page.typed ?? reading.latex,
+      ...lens.view, empty: !filled && !live && !lens.open, filled: filled && !lens.open, readable: Boolean(reading.latex) && (filled || lens.open), canUndo: past.length > 0 && !lens.open, canRedo: next.length > 0 && !lens.open, tool: erasing ? 'eraser' : size, neat, paper: !lens.open, choosing: chosen !== undefined, typing: typing && filled && !lens.open, editable: filled && !lens.open, latex: store.state.page.typed ?? reading.latex,
       choices: chosen === undefined ? none : choicesFor(reading.options(chosen)), status: status && i18n.t(status), reader: watcher.ready ? 'image' : 'strokes',
     });
   }
@@ -144,21 +147,52 @@ const mount: Mount = (root, { storage, graphics, i18n, sheets }) => {
     if (status !== 'loading' && status !== 'load.failed') status = '';
     chosen = undefined;
     paint();
-    scene?.redraw();
+    sketch.redraw();
     if (store.state.page.typed !== undefined) void readPage();
     else readSoon();
   });
   const stopSaving = persist(store, storage, codecs);
 
+  const sketch = createSketch(host, (width, height) => {
+    const { strokes, nibs = [] } = store.state.page, { right, bottom } = frameOf(strokes);
+    scale = strokes.length ? Math.min(1, (width - 8) / right, (height - 8) / bottom) : 1;
+    return { strokes, nibs, scale, fading };
+  });
+
+  /** Lo que va tocando la goma se atenúa; se borra al levantarla, todo de una vez. */
+  function rub({ points }: Trail): void {
+    const [x, y] = points.slice(-2) as [number, number], reach = (ERASER + size / 2) / scale;
+    const more = touched(store.state.page.strokes, x / scale, y / scale, reach).filter((i) => !fading.has(i));
+    if (more.length) {
+      fading = new Set([...fading, ...more]);
+      sketch.redraw();
+    }
+    sketch.live({ x, y, reach: ERASER });
+  }
+
   const stopPen = bindPen(host, {
-    move(points) {
-      live = points;
-      paint();
-      scene?.redraw();
+    move(trail) {
+      const began = live !== (trail !== null);
+      live = trail !== null;
+      if (began) paint();
+      if (!trail) {
+        fading = new Set();
+        sketch.redraw();
+        return sketch.live(null);
+      }
+      if (erasing || trail.erases) return rub(trail);
+      sketch.live({ stroke: trail.points, nib: { size, force: trail.force } });
     },
-    end(stroke) {
-      live = null;
-      store.dispatch({ type: 'draw', stroke: stroke.map((value) => value / scale) });
+    end(trail) {
+      live = false;
+      sketch.live(null);
+      if (erasing || trail.erases) {
+        const gone = [...fading];
+        fading = new Set();
+        store.dispatch({ type: 'erase', gone });
+        return paint();
+      }
+      store.dispatch({ type: 'draw', stroke: trail.points.map((value) => value / scale), nib: { size, force: trail.force }, neat });
     },
   });
 
@@ -224,6 +258,20 @@ const mount: Mount = (root, { storage, graphics, i18n, sheets }) => {
   const stopActions = bindActions(root, {
     ...lens.actions,
     undo: () => store.dispatch({ type: 'undo' }),
+    redo: () => store.dispatch({ type: 'redo' }),
+    neat() {
+      neat = !neat;
+      storage.set('neat', neat);
+      paint();
+    },
+    tool(next) {
+      erasing = next === 'eraser';
+      if (!erasing) {
+        size = Number(next);
+        storage.set('size', size);
+      }
+      paint();
+    },
     clear: () => store.dispatch({ type: 'clear' }),
     copy: () => void copy(),
     typing() {
@@ -265,26 +313,6 @@ const mount: Mount = (root, { storage, graphics, i18n, sheets }) => {
     if (near && distance(near) <= NEAR) near.click();
   }, { signal: stop.signal });
 
-  void graphics.scene(host, (surface, width, height) => {
-    const { strokes } = store.state.page;
-    const { right, bottom } = frameOf(strokes);
-    scale = strokes.length ? Math.min(1, (width - 8) / right, (height - 8) / bottom) : 1;
-    surface.clear(colorOf(host, 'digit'));
-    const ink = colorOf(host, 'on-surface');
-    const line = (stroke: Stroke, by: number): void => {
-      const thick = Math.max(THICKNESS * Math.min(by * 1.5, 1), 1); // muy reducido, un trazo grueso taparía la letra
-      const points = Float32Array.from(stroke, (value) => value * by);
-      // Un toque sin mover es un punto.
-      if (points.length === 2) surface.rect(points[0]! - thick / 2, points[1]! - thick / 2, thick, thick, ink);
-      else surface.polyline(points, thick, ink);
-    };
-    for (const stroke of strokes) line(stroke, scale);
-    if (live) line(live, 1);
-  }).then((created) => {
-    if (disposed) created.dispose();
-    else scene = created;
-  });
-
   fetch(modelUrl).then((response) => (response.ok ? response.arrayBuffer() : Promise.reject(new Error(String(response.status))))).then((file) => {
     read = createReader(readModel(file));
     status = '';
@@ -301,7 +329,7 @@ const mount: Mount = (root, { storage, graphics, i18n, sheets }) => {
     kept = { strokes: new Set(page.strokes), replace };
   });
 
-  const theme = new MutationObserver(() => scene?.redraw());
+  const theme = new MutationObserver(() => sketch.redraw());
   theme.observe(document.documentElement, { attributeFilter: ['data-theme'] });
   const stopLanguage = i18n.subscribe(paint);
   paint();
@@ -319,7 +347,7 @@ const mount: Mount = (root, { storage, graphics, i18n, sheets }) => {
     stopPen();
     stopActions();
     stopLanguage();
-    scene?.dispose();
+    sketch.dispose();
   };
 };
 
