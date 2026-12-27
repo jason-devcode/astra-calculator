@@ -5,7 +5,7 @@ import { bindActions, bindView } from '@/ui/hyper';
 import { draw, settle } from '@/ui/math';
 import { lookCloser } from './closer';
 import { pageCodec } from './codecs';
-import { initialState, reduce, type State } from './engine';
+import { initialState, reduce, type Page, type State } from './engine';
 import { frameOf, type Stroke } from './ink';
 import { createLens, type Notice } from './lens';
 import modelUrl from './model/symbols.bin?url';
@@ -20,6 +20,7 @@ import type { Token } from './vision';
 import { createWatcher } from './watcher';
 
 const THICKNESS = 3;
+const NOTE = 50_000;
 const codecs = { page: pageCodec };
 /** Hasta dónde vale tocar cerca de un símbolo. */
 const NEAR = 24;
@@ -29,7 +30,7 @@ const colorOf = (host: HTMLElement, name: string): Rgba => {
   return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, 1];
 };
 
-const mount: Mount = (root, { storage, graphics, i18n }) => {
+const mount: Mount = (root, { storage, graphics, i18n, sheets }) => {
   const store = createStore<State, Parameters<typeof reduce>[1]>({ ...initialState, ...restore<State>(storage, codecs) }, reduce);
   const host = root.querySelector<HTMLElement>('.ink-canvas')!;
   const formula = root.querySelector<HTMLElement>('.ink-formula')!;
@@ -163,6 +164,16 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
     if (!disposed) paint();
   }
 
+  /** Lo que cabe en una nota: con más, se guarda solo el LaTeX. */
+  const fits = (data: unknown): boolean => JSON.stringify(data).length <= NOTE;
+
+  /** Guarda en las hojas lo leído, con sus trazos para volver a abrirlo. */
+  function save(): void {
+    if (!reading.latex) return;
+    const page: Page = lens.open && filmed ? { strokes: placed(filmed.strokes, host.clientWidth, host.clientHeight), fixes: [], photo: true } : store.state.page;
+    const data = pageCodec.encode(page);
+    sheets.add({ expression: reading.latex, result: '', ...(fits(data) && { data }) });
+  }
   const lens = createLens(root, storage, {
     strokesOf: (gray) => watcher.strokes(gray),
     write(strokes) {
@@ -196,6 +207,7 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
     undo: () => store.dispatch({ type: 'undo' }),
     clear: () => store.dispatch({ type: 'clear' }),
     copy: () => void copy(),
+    save,
     choose(index) {
       if (lens.open) return; // en vivo la fórmula cambia sola: se corrige ya en la hoja
       const at = Number(index);
@@ -252,6 +264,14 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
     if (!disposed) void readPage();
   });
 
+  // Al final: si la app se abrió desde una nota, se llama ya.
+  const stopOpening = sheets.onOpen((data) => {
+    const page = pageCodec.decode(data);
+    if (!page?.strokes.length) return;
+    if (lens.open) lens.actions['leave']!('', '');
+    store.dispatch({ type: 'open', page });
+  });
+
   const theme = new MutationObserver(() => scene?.redraw());
   theme.observe(document.documentElement, { attributeFilter: ['data-theme'] });
   const stopLanguage = i18n.subscribe(paint);
@@ -265,6 +285,7 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
     stopSaving();
     watcher.dispose();
     lens.dispose();
+    stopOpening();
     stop.abort();
     stopPen();
     stopActions();

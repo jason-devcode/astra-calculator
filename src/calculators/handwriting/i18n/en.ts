@@ -32,6 +32,7 @@ export default {
   dismiss: 'Leave it as it is',
   undo: 'Undo',
   clear: 'Clear all',
+  save: 'Save in the notes',
   copy: 'Copy LaTeX',
   copied: 'LaTeX copied',
   'copy.failed': 'Could not copy',

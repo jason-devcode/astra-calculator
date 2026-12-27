@@ -42,6 +42,12 @@ describe('las correcciones', () => {
   it('desaparecen con sus trazos', () => expect(after(draw(20), fix([0], 'l'), scratch(0, 60)).page.fixes).toEqual([]));
 });
 
+it('abrir una guardada sustituye a la hoja, y deshacer la devuelve', () => {
+  const kept = after(draw(80), { type: 'fix', fix: { strokes: [0], label: 'l' } }).page, state = after(draw(0), { type: 'open', page: kept });
+  expect(state.page).toEqual(kept);
+  expect(reduce(state, { type: 'undo' }).page.strokes).toEqual([stroke(0)]);
+});
+
 describe('una foto', () => {
   const photo = (count: number): Action => ({ type: 'photo', strokes: Array.from({ length: count }, (_, i) => [0, i, i + 1, i]) });
   it('sustituye a lo escrito, y deshacer lo devuelve', () => {
