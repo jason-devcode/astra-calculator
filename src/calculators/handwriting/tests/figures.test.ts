@@ -2,8 +2,9 @@ import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { pageCodec } from '../codecs';
 import { initialState, pick, reduce, type Action, type State } from '../engine';
-import { drawn, frameOfFigure, linesOfFigure, moveFigure, readFigure, SHAPES, touchesFigure, type Figure } from '../figures';
+import { changeFigure, drawn, frameOfFigure, linesOfFigure, readFigure, SHAPES, touchesFigure, type Figure } from '../figures';
 import { touched } from '../pen';
+import { shifted } from '../transform';
 
 const box: Figure = { kind: 'box', x: 10, y: 20, width: 100, height: 50, size: 3 };
 const note: Figure = { kind: 'text', x: 0, y: 200, width: 80, height: 26, size: 20, text: 'ver página 3' };
@@ -40,7 +41,7 @@ describe('en la hoja', () => {
     const state = after(stroke, add(box), add(note)), longer: Figure = { ...note, text: 'ver página 4' } as Figure;
     expect(reduce(state, { type: 'erase', gone: [], figures: [box] }).page.figures).toEqual([note]);
     expect(reduce(state, { type: 'figure', figure: longer, instead: note }).page.figures).toEqual([box, longer]);
-    const moved = reduce(state, { type: 'move', strokes: [0], to: [[5, 5, 5, 45]], figures: new Map([[box, moveFigure(box, 5, 5)]]) });
+    const moved = reduce(state, { type: 'move', strokes: [0], to: [[5, 5, 5, 45]], figures: new Map([[box, changeFigure(box, shifted(5, 5))]]) });
     expect(moved.page.figures![0]).toMatchObject({ x: 15, y: 25 });
     expect(reduce(moved, { type: 'undo' }).page).toEqual(state.page); // todo en un solo paso
   });

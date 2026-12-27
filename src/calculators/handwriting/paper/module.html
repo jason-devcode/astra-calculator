@@ -4,15 +4,13 @@
 <body>
 <main>
 <h1>Escritura: papel, lápiz y fórmulas en limpio</h1>
-<p>Parte del módulo <a href="../module.html">Escritura</a>.</p>
+<p>Parte del módulo <a href="../module.html">Escritura</a>. Seleccionar, mover, dibujar y las figuras, en <a href="../drawing/module.html">Dibujo</a>.</p>
 <section id="handwriting-paper-files" data-kind="map">
   <h2>Archivos</h2>
   <table>
     <tr><td><code>pen.ts</code></td><td>Dedo, lápiz o ratón: por dónde pasa y cuánto aprieta. También qué toca la goma.</td></tr>
     <tr><td><code>sketch.ts</code>, <code>tidy.ts</code></td><td>Dibujar la tinta, y el trazo inteligente.</td></tr>
     <tr><td><code>book.ts</code></td><td>Capas y carpetas: orden, ocultar, deshacer, guardar, exportar e importar, también la sesión.</td></tr>
-    <tr><td><code>figures.ts</code></td><td>Texto, flechas, líneas, cajas, círculos, rombos y globos.</td></tr>
-    <tr><td><code>carry.ts</code></td><td>Coger una expresión por su asa, o manteniéndola pulsada.</td></tr>
     <tr><td><code>view.ts</code>, <code>gestures.ts</code></td><td>Qué parte del papel se ve, y moverse por él.</td></tr>
     <tr><td><code>group.ts</code>, <code>scribe.ts</code></td><td>Qué trazos forman cada expresión, y leerlas una a una.</td></tr>
     <tr><td><code>paper.ts</code>, <code>magnet.ts</code></td><td>Cuadrícula, líneas y cuaderno, y apoyar lo escrito en ellas.</td></tr>
@@ -42,8 +40,6 @@
     <li>Qué trazos van juntos lo dicen unas cajas de atracción (<code>group.ts</code>), medidas en alturas de letra: alcanzan 1,7 hacia los lados, 0,6 en vertical y 1,1 sobre una raya de fracción. Un trazo suelto se une a lo más cercano. De 900 fórmulas reales, el 96,6 % queda en un solo grupo; en hojas de seis, separa bien el 79 % con una letra de hueco entre líneas, y el 95 % con tres.</li>
     <li>El orden de escritura no ayuda a separarlas: la última letra de una y la primera de la siguiente también van seguidas.</li>
     <li>Solo se vuelve a leer la expresión que cambia. Primero la actual, luego las que están a la vista. Si la hoja cambia entre medias, no se enseña nada hasta volver a agrupar; y un fallo al avisar no para al lector.</li>
-    <li>Una expresión se mueve sin cambiar de herramienta (<code>carry.ts</code>): arrastrando el asa que tiene junto a «TeX», o manteniéndola pulsada 0,45 segundos con el lápiz o la mano. Se levanta con sombra, deja su hueco a trazos y sigue al dedo, en letra o en LaTeX. Con un lápiz de verdad solo vale el asa, o la mano: pararse es pensar.</li>
-    <li>Rodear selecciona trazos; arrastrados, se vuelve a decidir de qué expresión son. Un toque selecciona la expresión entera.</li>
     <li>Con papel de cuadros o líneas, al parar 0,9 segundos el imán apoya la expresión en la línea más cercana. La mueve entera: empujando cada trazo por su lado se leía peor (67 % en vez de 73 %). No es un paso al deshacer.</li>
     <li>Un dedo tapa lo que escribe. La lupa lo enseña ampliado encima; con «Tinta arriba», el trazo sale 56 píxeles por encima del dedo. Lápiz y ratón no lo necesitan.</li>
     <li>El cuaderno es claro también con el tema oscuro.</li>
@@ -57,16 +53,6 @@
     <li>Una capa o una carpeta se exporta a un <code>.json</code>, y al importarla se suma a lo que haya.</li>
     <li>Cada capa se guarda en su clave: escribir en una no vuelve a guardar las demás. La primera usa la de la hoja de la 0.1, que así se abre sin conversión. Si no queda espacio, se avisa.</li>
     <li>Deshacer vale para todas las capas. Cambiar de capa o de nombre no es un paso.</li>
-  </ul>
-</section>
-<section id="handwriting-figures" data-kind="rules">
-  <h2>Texto y figuras</h2>
-  <ul>
-    <li>Acompañan a las fórmulas sin tocarlas. Van en <code>page.figures</code>, aparte de los trazos: el lector no las recibe, no cuentan para separar expresiones ni salen en el LaTeX. Rodear una fórmula con una caja no cambia lo que se lee.</li>
-    <li>Una figura se dibuja arrastrando de un punto a otro; un toque sin arrastrar no deja nada. Su línea tiene el grosor del lápiz elegido.</li>
-    <li>El texto se escribe donde se toca, en un campo puesto sobre el papel, y queda al salir de él. Tocarlo otra vez con la misma herramienta, o dos veces al seleccionar, lo abre. Vacío, desaparece. Si el teclado lo tapara, el papel sube.</li>
-    <li>Se seleccionan, mueven, duplican, borran y deshacen igual que los trazos, y juntos. Si solo hay figuras seleccionadas, no se ofrece nada de LaTeX. El imán no las mueve.</li>
-    <li>Son de su capa: se ocultan, guardan, exportan y descargan en la imagen con ella.</li>
   </ul>
 </section>
 <section id="handwriting-clean" data-kind="rules">
