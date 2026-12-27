@@ -41,6 +41,14 @@ export function createScribe(watcher: () => Watcher, reader: () => ReturnType<ty
   async function work(): Promise<void> {
     if (busy || !watcher().ready) return;
     busy = true;
+    try {
+      await readAll();
+    } finally {
+      busy = false; // pase lo que pase, se puede volver a leer
+    }
+  }
+
+  async function readAll(): Promise<void> {
     for (;;) {
       const next = [...wanted].find(([key]) => !known.has(key));
       if (!next) break;
@@ -56,7 +64,6 @@ export function createScribe(watcher: () => Watcher, reader: () => ReturnType<ty
         changed();
       } else if (wanted.has(key) && !dropped) known.set(key, []); // no se pudo: no se insiste
     }
-    busy = false;
   }
 
   return {
