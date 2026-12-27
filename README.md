@@ -6,12 +6,16 @@
 
 **A programmer, graphing, scientific and standard calculator that also turns handwritten formulas into LaTeX. For desktop and Android, built with Tauri, Astro and vanilla TypeScript.**
 
-<a href="https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Windows-31447e?style=for-the-badge" alt="Download for Windows" height="36"></a>
-<a href="https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-android-arm64-v8a.apk"><img src="https://img.shields.io/badge/Android-31447e?style=for-the-badge&logo=android&logoColor=white" alt="Download for Android" height="36"></a>
-<a href="https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-linux-x64.AppImage"><img src="https://img.shields.io/badge/Linux-31447e?style=for-the-badge&logo=linux&logoColor=white" alt="Download for Linux" height="36"></a>
-<a href="https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-linux-x64.deb"><img src="https://img.shields.io/badge/Debian_/_Ubuntu-31447e?style=for-the-badge&logo=debian&logoColor=white" alt="Download for Debian / Ubuntu" height="36"></a>
+<h3>⬇️ Download the app</h3>
 
-[Other systems, requirements and how to check the files](#download) · [All releases](https://github.com/jason-devcode/astra-calculator/releases)
+Free. Click your system and the download starts:
+
+<a href="https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-windows-x64-setup.exe"><img src="https://img.shields.io/badge/%E2%AC%87%20Download%20for-Windows-2563eb?style=for-the-badge" alt="Download for Windows" height="40"></a>
+<a href="https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-android-arm64-v8a.apk"><img src="https://img.shields.io/badge/%E2%AC%87%20Download%20for-Android-2563eb?style=for-the-badge&logo=android&logoColor=white" alt="Download for Android" height="40"></a><br>
+<a href="https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-linux-x64.AppImage"><img src="https://img.shields.io/badge/%E2%AC%87%20Download%20for-Linux-2563eb?style=for-the-badge&logo=linux&logoColor=white" alt="Download for Linux" height="40"></a>
+<a href="https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-linux-x64.deb"><img src="https://img.shields.io/badge/%E2%AC%87%20Download%20for-Debian%20%2F%20Ubuntu-2563eb?style=for-the-badge&logo=debian&logoColor=white" alt="Download for Debian / Ubuntu" height="40"></a>
+
+[Older phones, requirements and how to check the files](#download) · [All releases](https://github.com/jason-devcode/astra-calculator/releases)
 
 [![Tests](https://github.com/jason-devcode/astra-calculator/actions/workflows/tests.yml/badge.svg)](https://github.com/jason-devcode/astra-calculator/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-31447e.svg)](LICENSE)
