@@ -1,12 +1,8 @@
 /** Compone una fila como en un libro —fracciones, potencias, raíces— también mientras se escribe. */
+import type { Box } from '@/ui/math';
 import { coordinates } from './document';
 import { FormulaError, parse, type Node, type Span } from './formula';
 
-/** Una forma con sus partes, o un texto. No sabe de HTML: así se prueba sin navegador. Recuerda el trozo escrito del que sale. */
-export type Box = Span & (
-  | { readonly kind: 'text' | 'upright'; readonly text: string }
-  | { readonly kind: 'row' | 'fraction' | 'power' | 'root' | 'cube-root' | 'hole'; readonly parts: readonly Box[] }
-);
 type Shape = Extract<Box, { parts: unknown }>['kind'];
 
 /** `offset` es dónde empieza en la fila lo que se está componiendo. */

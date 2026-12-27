@@ -1,0 +1,17 @@
+/* Fórmulas de math.ts. Con HTML corriente: MathML depende de que el sistema tenga una fuente matemática. */
+.math { white-space: nowrap; font: 21px/1.2 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', 'Noto Serif', serif; }
+.math-row { display: inline-flex; align-items: center; }
+.math-row > span { white-space: pre; }
+.math-operator { margin: 0 0.22em; }
+.math-variable { font-style: italic; }
+.math-fraction { display: inline-flex; flex-direction: column; align-items: center; margin: 0 2px; font-size: 0.85em; }
+.math-fraction > span { padding: 0 4px; }
+.math-fraction > span + span { align-self: stretch; border-top: 1.5px solid; text-align: center; }
+.math-power { display: inline-flex; align-items: flex-start; }
+.math-power > span + span { font-size: 0.7em; translate: 0 -0.25em; }
+.math-root, .math-cube-root { display: inline-flex; align-items: stretch; }
+.math-root::before, .math-cube-root::before { content: ''; width: 0.6em; margin-right: -1px; background: currentColor; clip-path: polygon(0 58%, 22% 48%, 48% 84%, 88% 0, 100% 0, 100% 4%, 54% 100%, 44% 100%, 18% 57%, 4% 63%); }
+.math-root > span, .math-cube-root > span { padding: 1px 2px 0; border-top: 1.5px solid; }
+.math-cube-root::after { content: '3'; order: -1; align-self: flex-start; margin-right: -0.45em; font-size: 0.55em; }
+.math-upright { font-style: normal; padding-left: 0.12em; }
+.math-hole { width: 0.7em; height: 0.9em; margin: 0 1px; border: 1px dashed var(--on-variant); }

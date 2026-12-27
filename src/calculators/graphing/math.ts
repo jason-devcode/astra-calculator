@@ -1,26 +1,4 @@
-import type { Box } from './typeset';
-
 const spanOf = ({ dataset }: HTMLElement): { from: number; to: number } => ({ from: Number(dataset['from']), to: Number(dataset['to']) });
-
-/** Dibuja una fórmula con HTML corriente: MathML depende de que el sistema tenga una fuente matemática. */
-export function draw(box: Box): HTMLElement {
-  const element = document.createElement('span');
-  element.className = `math-${box.kind}`;
-  Object.assign(element.dataset, { from: box.from, to: box.to });
-  if (!('parts' in box)) {
-    element.textContent = box.text;
-    if (/^[a-z]$/i.test(box.text)) element.classList.add('math-variable');
-    return element;
-  }
-  for (const part of box.parts) {
-    const child = document.createElement('span');
-    child.append(draw(part));
-    // El signo de −x va pegado; el de 2 − x, no.
-    if (part.kind === 'text' && /^[+−=·]$/.test(part.text) && box.parts.length > 2) child.className = 'math-operator';
-    element.append(child);
-  }
-  return element;
-}
 
 /** Posición del texto que corresponde a un punto de la ventana: la parte más cercana, y en ella el lado más cercano. */
 export function indexAt(element: HTMLElement, x: number, y: number): number {
