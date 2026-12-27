@@ -27,7 +27,7 @@ test('una cuenta de cualquier calculadora se guarda con su nota y sigue ahí al 
   await page.goto('/');
   await ready(page);
   const ids = await page.locator('#nav a').evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).hash.slice(1)));
-  let saved = 0;
+  let saved = 0, last = '';
   for (const id of ids) {
     await page.goto(`/#${id}`);
     await expect(page.locator(`[data-calculator="${id}"]`)).toHaveAttribute('data-mounted');
@@ -38,12 +38,14 @@ test('una cuenta de cualquier calculadora se guarda con su nota y sigue ahí al 
     await expect(notes(page).first()).toBeFocused();
     await page.keyboard.type(`baldosas, ${id}`);
     saved++;
+    last = id;
     await expect(page.locator('.sheets-entry')).toHaveCount(saved);
     const entry = page.locator('.sheets-entry').first();
     await expect(entry.locator('.sheets-calculation')).toHaveText('6 × 7 =42');
     await expect(entry.locator('footer')).toContainText(title!);
     await sheets(page).getByRole('button', { name: 'Cerrar' }).click();
   }
+  await page.goto(`/#${last}`); // la última del menú puede no hacer cuentas
   await page.reload();
   await ready(page);
   await openSheets(page);
