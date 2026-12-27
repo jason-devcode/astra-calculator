@@ -1118,7 +1118,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     aid(next) { aid = AIDS.find((name) => name === next) ?? 'none'; storage.set('aid', aid); paint(); },
     tool: (next) => take(next),
     clear() { panel = ''; store.dispatch({ type: 'clear' }); },
-    picture: () => { panel = ''; lens.actions[lens.view['canFilm'] ? 'camera' : 'photo']!('', ''); },
+    picture() { panel = ''; lens.actions['picture']!('', ''); },
     copy: () => void copy(),
     typing: () => typeLatex(),
     type: (_, text) => store.dispatch({ type: 'type', strokes: current(), text }),

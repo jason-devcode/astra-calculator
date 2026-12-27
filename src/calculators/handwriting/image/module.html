@@ -8,6 +8,7 @@
 <section id="handwriting-image-files" data-kind="map">
   <h2>Archivos</h2>
   <table>
+    <tr><td><code>intake.ts</code></td><td>Imágenes pegadas o soltadas.</td></tr>
     <tr><td><code>snapshot.ts</code>, <code>photo.ts</code></td><td>Abre una foto, o una parte, y la convierte en trazos.</td></tr>
     <tr><td><code>lens.ts</code>, <code>camera.ts</code></td><td>Foto y cámara: qué se enseña, qué se lee y cuándo se apaga.</td></tr>
     <tr><td><code>eye.ts</code>, <code>focus.ts</code></td><td>Cuándo leer en vivo, y el recuadro de enfoque.</td></tr>
@@ -20,6 +21,7 @@
   <h2>Foto y cámara</h2>
   <ul>
     <li>Una foto se convierte en trazos y se añade debajo de lo que haya, con la letra al tamaño de siempre: desde ahí se tacha, se completa a mano, se deshace y se guarda igual. Solo la lee el modelo de imagen, porque sus trazos no van en orden de escritura.</li>
+    <li>Una imagen se carga, se suelta encima o se pega con Ctrl + V (<code>intake.ts</code>), también sobre la hoja. Con ratón, «Foto» enseña esas opciones; en un móvil abre la cámara. Si lo copiado trae también texto y se está escribiendo, se pega el texto. En la app instalada hace falta <code>dragDropEnabled: false</code>: si no, Tauri se queda el archivo.</li>
     <li>Primero se ve la foto y se rodea una fórmula, o se lee entera. Lo que no queda dentro del lazo no cuenta, y lo rodeado se mira a toda resolución. La foto sigue en memoria para leer otra; no se guarda.</li>
     <li>En la foto, el papel es lo que cambia despacio, y tinta lo que lo oscurece casi tanto como el boli; una cuadrícula impresa se queda corta. Cada zona se compara con el boli de su alrededor, que con sombra o desenfoque se aclara. Una raya tiene papel a los dos lados; el borde de una sombra o de una mancha, a uno, y por eso no cuenta. Se quitan motas, manchas y lo que toca el borde. Lo que queda se adelgaza y se sigue. En una pizarra, al revés.</li>
     <li>«Cámara» y «Cargar foto» salen con la hoja vacía; después, con el botón de la cámara. La cámara se apaga al volver a la hoja, al ir a otra calculadora o al esconder la app.</li>

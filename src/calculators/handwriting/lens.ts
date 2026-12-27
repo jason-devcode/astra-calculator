@@ -7,11 +7,12 @@ import { createEye } from './eye';
 import { bindFocus, type Box } from './focus';
 import type { Stroke } from './ink';
 import type { Gray } from './photo';
+import { bindIntake, canPaste, pasted } from './intake';
 import { cutOf, grayOf, openPhoto } from './snapshot';
 import { initialSettings, settingsCodec, type Settings } from './settings';
 import { cssOf, plainTone, type Tone } from './tone';
 
-export type Notice = '' | 'photo.reading' | 'photo.empty' | 'photo.failed' | 'camera.failed' | 'camera.aim';
+export type Notice = '' | 'photo.reading' | 'photo.empty' | 'photo.failed' | 'paste.failed' | 'camera.failed' | 'camera.aim';
 
 interface Desk {
   /** Lo escrito en una imagen. */
@@ -37,7 +38,9 @@ export function createLens(root: HTMLElement, storage: KeyValueStore, desk: Desk
   const part = <T extends HTMLElement>(name: string): T => root.querySelector<T>(name)!;
   const picker = part<HTMLInputElement>('input[accept^=image]'), shot = part<HTMLCanvasElement>('.ink-shot'), video = part<HTMLVideoElement>('video'), focus = part('.ink-focus'), slider = part('[data-input=expose]');
   const eye = createEye(), stop = new AbortController();
-  let stage: 'page' | 'pick' | 'camera' = 'page';
+  let stage: 'page' | 'offer' | 'pick' | 'camera' = 'page';
+  /** Si hay un archivo encima, a punto de soltarse. */
+  let dropping = false;
   let photo: ImageBitmap | undefined, camera: Camera | undefined;
   let settings = settingsCodec.decode(storage.get('lens')) ?? initialSettings;
   let tuning = false, disposed = false, timer = 0, busy = false;
@@ -98,7 +101,7 @@ export function createLens(root: HTMLElement, storage: KeyValueStore, desk: Desk
   }
   const chooser = createChooser(shot, (choice) => void take(choice));
 
-  async function load(file: File): Promise<void> {
+  async function load(file: Blob): Promise<void> {
     try {
       const opened = await openPhoto(file);
       if (disposed) return opened.close();
@@ -108,6 +111,20 @@ export function createLens(root: HTMLElement, storage: KeyValueStore, desk: Desk
       if (!disposed) desk.changed('photo.failed');
     }
   }
+
+  async function paste(): Promise<void> {
+    const image = await pasted().catch(() => undefined);
+    if (disposed) return;
+    if (image) void load(image); else desk.changed('paste.failed');
+  }
+  const stopIntake = bindIntake(root, {
+    take: (image) => void load(image),
+    hover(over) {
+      if (over === dropping) return;
+      dropping = over;
+      desk.changed('');
+    },
+  });
 
   async function follow(): Promise<void> {
     const image = await camera!.shot();
@@ -185,12 +202,15 @@ export function createLens(root: HTMLElement, storage: KeyValueStore, desk: Desk
   return {
     get view() {
       const { mode, boxed, tone, exposure } = settings, live = mode === 'live';
-      return { picking: stage === 'pick', filming: stage === 'camera', imaging: stage !== 'page', again: photo !== undefined, canFilm: hasCamera(), mode, shoots: stage === 'camera' && !live, keeps: stage === 'camera' && live, boxed, tuning,
+      return { offering: stage === 'offer', dropping, pastes: canPaste(), picking: stage === 'pick', adjusts: stage === 'pick' || stage === 'camera', filming: stage === 'camera', imaging: stage !== 'page', again: photo !== undefined, canFilm: hasCamera(), mode, shoots: stage === 'camera' && !live, keeps: stage === 'camera' && live, boxed, tuning,
         bright: tone.bright, contrast: tone.contrast, exposure, exposes: camera?.exposure !== undefined };
     },
     get open() { return stage !== 'page'; },
     actions: {
+      // Con ratón se elige de dónde sale la imagen; en un móvil, lo normal es la cámara.
+      picture: () => (matchMedia('(pointer: fine)').matches ? go('offer') : hasCamera() ? void start() : picker.click()),
       photo: () => picker.click(),
+      paste: () => void paste(),
       camera: () => void start(),
       whole: () => void take(),
       again: () => go('pick'),
@@ -209,6 +229,7 @@ export function createLens(root: HTMLElement, storage: KeyValueStore, desk: Desk
       closeCamera();
       resized.disconnect();
       stopFocus();
+      stopIntake();
       stop.abort();
       chooser.dispose();
       photo?.close();
