@@ -44,7 +44,8 @@ const takeRoot: Take = (items, relation) => {
   const { left, right, top, bottom } = sign.frame;
   const inside = items.filter((other) => {
     const [x, y] = middleOf(other.frame);
-    return other !== sign && x > left && x < right && y > top && y < bottom + (bottom - top) * 0.2;
+    // Lo que empieza más abajo que la raíz no está dentro: suele ser la raya de su fracción.
+    return other !== sign && x > left && x < right && y > top && other.frame.top < bottom && y < bottom + (bottom - top) * 0.2;
   });
   return taken({ type: 'root', inside: arrange(inside, relation), glyph: sign.node.glyph }, new Set([sign, ...inside]));
 };

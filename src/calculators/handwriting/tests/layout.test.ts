@@ -47,6 +47,8 @@ describe('fracciones', () => {
 describe('raíces', () => {
   it('lo que cubre va dentro, y lo demás fuera', () =>
     expect(read(at('\\sqrt', 0, 50, 70, 105), small('x', 25), plus(80), digit('1', 110))).toBe('\\sqrt{x}+1'));
+  it('la raya de una fracción pegada por debajo no va dentro', () =>
+    expect(read(at('\\sqrt', 10, 40, 80, 100), small('x', 35, 95), digit('2', 35, 160), bar(0, 90, 108))).toBe('\\frac{\\sqrt{x}}{2}'));
 });
 
 describe('el tamaño distingue lo que se dibuja igual', () => {

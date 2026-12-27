@@ -1,5 +1,5 @@
 /** Qué trazos forman cada símbolo. */
-import { crosses, frameOf, heightOf, joined, middleOf, widthOf, type Stroke } from './ink';
+import { crosses, frameOf, heightOf, joined, middleOf, widthOf, type Frame, type Stroke } from './ink';
 import type { Glyph, Option } from './layout';
 import type { Model } from './network';
 import { isBar } from './symbols';
@@ -37,6 +37,23 @@ function writingOrder(strokes: readonly Stroke[]): number[] {
   return order;
 }
 
+/** Cuánto más larga que otro trazo puede ser una raya de su mismo símbolo si no lo toca. */
+const LONGER = 4;
+
+/**
+ * Si una raya larga y un trazo que no la toca no pueden ser un símbolo: es la raya de una fracción. La red no lo ve,
+ * porque al encoger la raya lo demás queda aplastado: una z encima parece un =. Los puntos de un ÷ sí pueden.
+ */
+function overlong(frames: readonly Frame[]): boolean {
+  return frames.some((bar) => {
+    const width = widthOf(bar);
+    return heightOf(bar) < width * 0.15 && frames.some((other) => {
+      const size = Math.max(widthOf(other), heightOf(other));
+      return width > size * LONGER && size > width * 0.08 && (other.bottom < bar.top || other.top > bar.bottom);
+    });
+  });
+}
+
 /** Peso de lo que hay al lado frente a lo que se ve. */
 const CONTEXT = 0.9;
 /** Peso de separar dos trazos que juntos parecen un símbolo: sin ello, un = saldría como dos menos. */
@@ -59,8 +76,10 @@ export function segment(strokes: readonly Stroke[], recognize: Recognize, pairs:
     const steps: Step[] = [];
     for (let count = 1; count <= Math.min(MOST, end); count++) {
       const group = order.slice(end - count, end);
+      if (count > 1 && overlong(group.map((i) => frames[i]!))) break;
       const { options } = recognize(group.map((i) => strokes[i]!));
-      const cut = end > count ? CUT * recognize([strokes[order[end - count - 1]!]!, strokes[group[0]!]!]).apart : 0;
+      const before = order[end - count - 1];
+      const cut = before === undefined || overlong([frames[before]!, frames[group[0]!]!]) ? 0 : CUT * recognize([strokes[before]!, strokes[group[0]!]!]).apart;
       const found = { strokes: group, frame: joined(group.map((i) => frames[i]!)) };
       options.forEach(({ label, score }, choice) => {
         let step: Step | undefined;

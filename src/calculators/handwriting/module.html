@@ -22,12 +22,14 @@
     <tr><td><code>reader.ts</code></td><td>Une los pasos anteriores y recuerda lo ya reconocido.</td></tr>
     <tr><td><code>view-model.ts</code>, <code>client.ts</code></td><td>Otras lecturas y conexión de todo.</td></tr>
   </table>
+  <p>Cuando la app lea mal algo escrito de verdad, sus trazos se añaden a <code>tests/real.json</code> con el LaTeX correcto.</p>
 </section>
 <section id="handwriting-behavior" data-kind="rules">
   <h2>Comportamiento</h2>
   <ul>
     <li>Los trazos se agrupan en orden de escritura, de uno a cuatro, eligiendo el reparto que la red ve más probable en conjunto. Un trazo que cruza otro anterior va con él.</li>
     <li>La red tiene una respuesta para «esto no es un símbolo»: así no junta dos que están cerca.</li>
+    <li>Una raya larga no forma símbolo con un trazo mucho menor que no la toca: es la de una fracción. Encogidos juntos, la red vería un =.</li>
     <li>Una raya es fracción si tiene algo encima y debajo, o si cubre de lado a lado lo único que hay; si no, es un menos.</li>
     <li>Entre una letra y su mayúscula de igual dibujo decide el tamaño de lo que la rodea.</li>
     <li>Tocar un símbolo de la fórmula ofrece otras tres lecturas. La elegida vale para esos trazos aunque se escriba o se tache alrededor.</li>
