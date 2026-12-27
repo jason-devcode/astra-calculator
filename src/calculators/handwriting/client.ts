@@ -902,6 +902,14 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     finish();
     if (view) storage.set('view', view);
   }, { signal: stop.signal });
+  // Al abrirse el teclado el papel se encoge: el texto que se escribe sube hasta que se ve.
+  const shrunk = new ResizeObserver(() => {
+    if (!writing || !host.clientHeight) return;
+    host.parentElement!.scrollTop = 0;
+    const over = field.offsetTop + field.offsetHeight + 16 - host.clientHeight;
+    if (over > 0) look(panned(eye(), 0, -Math.min(over, Math.max(field.offsetTop - 64, 0))));
+  });
+  shrunk.observe(host);
   // Salir con Escape o desde el sistema cuenta igual.
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) fill(false); }, { signal: stop.signal });
 
@@ -916,6 +924,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     clearTimeout(saving);
     clearTimeout(resting);
     theme.disconnect();
+    shrunk.disconnect();
     unsubscribe();
     watcher.dispose();
     lens.dispose();

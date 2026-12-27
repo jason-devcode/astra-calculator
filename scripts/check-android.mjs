@@ -1,6 +1,6 @@
 // node scripts/check-android.mjs <carpeta con los apk>
 // Con un emulador arrancado: instala los APK que admite, calcula pulsando la pantalla y
-// comprueba que las barras del sistema no tapan la app. Deja una captura de cada uno.
+// comprueba que ni las barras del sistema ni el teclado tapan la app. Deja una captura de cada uno.
 import { execFileSync } from 'node:child_process';
 import { readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -77,6 +77,19 @@ async function checkLargeText() {
   await tap('Clear all');
 }
 
+/** Con el teclado abierto, la app se encoge: lo de abajo sube y no queda tapado. */
+async function checkKeyboard(abi) {
+  await open('Handwriting');
+  const copy = named('Copy LaTeX'), before = await until('«Copy LaTeX»', copy);
+  await tap('More');
+  await tap('Layers');
+  const field = await until('el nombre de la capa', (nodes) => nodes.find(({ text }) => text === 'Layer 1'));
+  shell('input', 'tap', String((field.left + field.right) >> 1), String((field.top + field.bottom) >> 1));
+  const after = await until('«Copy LaTeX» por encima del teclado', (nodes) => { const found = copy(nodes); return found && found.bottom < before.bottom - 300 && found; });
+  writeFileSync(`android-keyboard-${abi}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e8 }));
+  console.log(`::notice title=Android keyboard ${abi}::The last row moved from ${before.bottom} to ${after.bottom}`);
+}
+
 async function check(file, abi) {
   try {
     shell('pm', 'uninstall', APP);
@@ -98,6 +111,7 @@ async function check(file, abi) {
   assert(title.top - status.bottom < 100, `El espacio de la barra de estado se reserva dos veces: ${facts}`);
   assert(equals.bottom <= navigation.top, `La barra de navegación tapa las teclas: ${facts}`);
   console.log(`::notice title=Android ${abi}::${facts}`);
+  await checkKeyboard(abi);
 }
 
 // Que el motivo de un fallo se lea en la página de la ejecución.
@@ -111,6 +125,7 @@ process.on('uncaughtException', (error) => {
   process.exit(1);
 });
 
+shell('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1'); // el emulador tiene teclado físico
 shell('settings', 'put', 'system', 'font_scale', '1.3'); // letra ampliada, como la tiene mucha gente
 const supported = shell('getprop', 'ro.product.cpu.abilist').trim().split(',');
 console.log(`El emulador admite: ${supported.join(', ')}`);

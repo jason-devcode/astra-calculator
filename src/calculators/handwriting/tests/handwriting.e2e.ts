@@ -451,6 +451,31 @@ for (const [name, tool, wait, before] of [['a la vez', 'pen', 0, 0], ['con el se
   });
 }
 
+test('con el teclado abierto se ve lo que se escribe, abajo y en el papel', async ({ page }) => {
+  const width = 392, tall = 860, keyboard = 325, box = (selector: string) => page.locator(selector).boundingBox();
+  await page.setViewportSize({ width, height: tall });
+  await write(page, seven(60, 90));
+  await expect(formula(page)).toHaveText('7');
+  for (const full of [false, true]) {
+    if (full) { await page.getByRole('button', { name: 'Pantalla completa' }).click(); await page.getByRole('button', { name: 'Fórmula y sus botones' }).click(); }
+    await page.getByRole('button', { name: 'Escribir el LaTeX' }).click();
+    await page.setViewportSize({ width, height: tall - keyboard }); // lo que hace Android al abrirlo
+    const field = (await box('.ink-latex'))!, paper = (await box('.ink-canvas'))!;
+    expect([field.y >= 0, field.y + field.height <= tall - keyboard, paper.height > 100]).toEqual([true, true, true]);
+    await page.getByRole('button', { name: 'Escribir el LaTeX' }).click();
+    await page.setViewportSize({ width, height: tall });
+  }
+  await page.getByRole('button', { name: 'Texto y figuras' }).click();
+  await page.getByRole('button', { name: 'Texto', exact: true }).click();
+  const paper = (await box('.ink-canvas'))!;
+  await write(page, [[60, paper.height - 80]]);
+  await page.setViewportSize({ width, height: tall - keyboard });
+  await expect.poll(async () => { const text = (await box('.ink-text'))!, now = (await box('.ink-canvas'))!; return text.y >= now.y && text.y + text.height <= now.y + now.height; }).toBe(true);
+  await page.keyboard.type('se ve');
+  await page.keyboard.press('Escape');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('astra.handwriting.page')!).figures[0].text)).toBe('se ve');
+});
+
 test('en papel rayado lo escrito se apoya en la línea al parar', async ({ page }) => {
   await more(page, 'Papel');
   await page.getByRole('button', { name: 'Líneas' }).click();
