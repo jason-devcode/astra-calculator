@@ -1,6 +1,7 @@
 import type { Box } from '@/ui/math';
 import type { Glyph, Node, Row } from './layout';
-import { FUNCTIONS, textOf } from './symbols';
+import { FUNCTIONS, hasLimits, isBig, textOf } from './symbols';
+import { glue } from './tex';
 
 const plain = (node: Node | undefined): string => (node?.type === 'symbol' && /^[a-z]$/.test(node.label) ? node.label : '');
 
@@ -11,9 +12,6 @@ function functionAt(row: Row, at: number): string | undefined {
     return plain(i === name.length - 1 && node?.type === 'scripts' ? node.base : node) === letter;
   }));
 }
-
-/** Une trozos de LaTeX. `\pi r` necesita el espacio; `\pi+` no. */
-const glue = (parts: readonly string[]): string => parts.reduce((all, part) => all + (/\\[a-zA-Z]+$/.test(all) && /^[a-zA-Z]/.test(part) ? ' ' : '') + part, '');
 
 const scripts = (below: Row, above: Row): string => (below.length ? `_{${latexOf(below)}}` : '') + (above.length ? `^{${latexOf(above)}}` : '');
 
@@ -47,12 +45,13 @@ export function boxOf(row: Row, indexOf: (glyph: Glyph) => number): Box {
     switch (node.type) {
       case 'symbol': {
         const at = indexOf(node.glyph);
-        return { kind: 'text', text: textOf(node.label), from: at, to: at };
+        return { kind: isBig(node.label) ? 'big' : 'text', text: textOf(node.label), from: at, to: at };
       }
       case 'fraction': return box('fraction', rowBox(node.above), rowBox(node.below));
       case 'root': return box('root', rowBox(node.inside));
       case 'scripts': {
         const base = nodeBox(node.base);
+        if (node.base.type === 'symbol' && hasLimits(node.base.label)) return box('limits', base, ...[node.above, node.below].map((part) => (part.length ? rowBox(part) : box('row'))));
         if (!node.below.length) return box('power', base, rowBox(node.above));
         if (!node.above.length) return box('index', base, rowBox(node.below));
         return box('scripts', base, rowBox(node.above), rowBox(node.below));

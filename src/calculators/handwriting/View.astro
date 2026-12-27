@@ -10,7 +10,7 @@ import './style.css';
 
 const t = texts(manifest.id, es);
 ---
-<div class="ink">
+<div class="ink" data-set="reader">
   <AppBar title={manifest.title} />
   <div class="ink-page">
     <div class="ink-canvas" role="img" {...mark({ label: t('canvas') })}></div>
