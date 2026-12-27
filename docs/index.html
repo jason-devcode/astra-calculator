@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="docs.css">
 </head>
 <body>
-<nav><a href="index.html">Inicio</a> · <a href="architecture.html">Arquitectura</a> · <a href="testing.html">Tests</a> · <a href="dependencies.html">Dependencias</a> · <a href="handwriting.html">Escritura a mano</a> · <a href="tasks.html">Tareas</a></nav>
+<nav><a href="index.html">Inicio</a> · <a href="architecture.html">Arquitectura</a> · <a href="testing.html">Tests</a> · <a href="dependencies.html">Dependencias</a> · <a href="handwriting.html">Escritura a mano</a> · <a href="sheets.html">Hojas</a> · <a href="tasks.html">Tareas</a></nav>
 <main>
 <h1>Contexto del proyecto</h1>
 <section id="how-to-read" data-kind="guide">
@@ -21,7 +21,7 @@ pnpm ctx '[data-dep=astro]'                    # una dependencia</pre>
 </section>
 <section id="summary" data-kind="guide">
   <h2>Qué es</h2>
-  <p>Una app Tauri que reúne varias calculadoras independientes, inspirada en la de Windows. Existen la de programador, la estándar, la científica, la gráfica y la de <a href="handwriting.html">escritura a mano</a>, que convierte fórmulas en LaTeX.</p>
+  <p>Una app Tauri que reúne varias calculadoras independientes, inspirada en la de Windows. Existen la de programador, la estándar, la científica, la gráfica y la de <a href="handwriting.html">escritura a mano</a>, que convierte en LaTeX fórmulas escritas en la pantalla, en una foto o delante de la cámara.</p>
 </section>
 <section id="rules" data-kind="rules">
   <h2>Reglas</h2>
@@ -65,10 +65,10 @@ pnpm ctx '[data-dep=astro]'                    # una dependencia</pre>
     <tr><td><code>src/core/</code></td><td>Contratos, registro y estado observable. Sin DOM.</td></tr>
     <tr><td><code>src/ui/</code></td><td>Componentes Astro, tema y conexión declarativa (<code>hyper.ts</code>).</td></tr>
     <tr><td><code>src/render/</code></td><td>Dibujo con WebGL o Canvas 2D.</td></tr>
-    <tr><td><code>src/sheets/</code></td><td>Hojas de cálculos con notas, comunes a todas las calculadoras.</td></tr>
+    <tr><td><code>src/sheets/</code></td><td><a href="sheets.html">Hojas</a>: cálculos y fórmulas con notas e imágenes, comunes a todas las calculadoras, y exportarlas.</td></tr>
     <tr><td><code>src/shell/</code></td><td>Descubre, monta y desmonta calculadoras; crea los servicios.</td></tr>
     <tr><td><code>src/calculators/*/</code></td><td>Una carpeta por calculadora, con su <code>module.html</code>.</td></tr>
-    <tr><td><code>src-tauri/</code></td><td>Contenedor nativo, sin lógica de cálculo.</td></tr>
+    <tr><td><code>src-tauri/</code></td><td>Contenedor nativo, sin lógica de cálculo. En Android, además, guardar un archivo donde elija el usuario (<code>android/Files.kt</code>).</td></tr>
   </table>
 </section>
 </main>

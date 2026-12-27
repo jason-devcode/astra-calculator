@@ -4,7 +4,14 @@
 
 # Astra Calculator
 
-**A programmer, graphing, scientific and standard calculator for desktop and Android, built with Tauri, Astro and vanilla TypeScript.**
+**A programmer, graphing, scientific and standard calculator that also turns handwritten formulas into LaTeX. For desktop and Android, built with Tauri, Astro and vanilla TypeScript.**
+
+<a href="https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-windows-x64-setup.exe"><img src="https://img.shields.io/badge/Windows-31447e?style=for-the-badge" alt="Download for Windows" height="36"></a>
+<a href="https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-android-arm64-v8a.apk"><img src="https://img.shields.io/badge/Android-31447e?style=for-the-badge&logo=android&logoColor=white" alt="Download for Android" height="36"></a>
+<a href="https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-linux-x64.AppImage"><img src="https://img.shields.io/badge/Linux-31447e?style=for-the-badge&logo=linux&logoColor=white" alt="Download for Linux" height="36"></a>
+<a href="https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-linux-x64.deb"><img src="https://img.shields.io/badge/Debian_/_Ubuntu-31447e?style=for-the-badge&logo=debian&logoColor=white" alt="Download for Debian / Ubuntu" height="36"></a>
+
+[Other systems, requirements and how to check the files](#download) · [All releases](https://github.com/jason-devcode/astra-calculator/releases)
 
 [![Tests](https://github.com/jason-devcode/astra-calculator/actions/workflows/tests.yml/badge.svg)](https://github.com/jason-devcode/astra-calculator/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-31447e.svg)](LICENSE)
@@ -41,9 +48,10 @@ Several calculators share one small core, like planets around the same star. Eac
 - **Edit anywhere.** Click between two digits, or use the arrow keys, to insert or delete right there. Results can be corrected too.
 - **Remembers your work.** History, memory and preferences are still there when you reopen the app.
 - **Graphs that respond.** Functions, equations such as `x² + y² = 9`, draggable points and sliders. Tap a curve to read roots, extremes and intersections.
+- **Handwriting to LaTeX.** Write on the screen, load a photo or point the camera at paper. Everything is read on your device.
 - **Calculation sheets.** Save results from any calculator with your own notes, in as many named sheets as you need, and export everything as a `.zip`.
 - **Fits your system.** Light, dark or automatic theme; English, Spanish or automatic language.
-- **Light.** About 68 KB of compressed JavaScript in total. The only third-party runtime library is ONNX Runtime, used by the handwriting module alone. Each calculator and language is loaded only when needed.
+- **Light.** About 68 KB of compressed JavaScript in total. The only third-party runtime libraries are ONNX Runtime and [perfect-freehand](https://github.com/steveruizok/perfect-freehand), used by the handwriting module alone. Each calculator and language is loaded only when needed.
 - **Responsive.** Designed mobile first, from 320 px wide phones to desktop windows.
 
 ## Tour
@@ -67,9 +75,31 @@ Logic gates, shifts, rotations (also through carry), parentheses with precedence
 
 ### Handwriting
 
+<table>
+<tr>
+<td width="33%" align="center"><img src="docs/screenshots/handwriting-page.png" width="260" alt="A handwritten sum on the page and the clean formula under it"></td>
+<td width="33%" align="center"><img src="docs/screenshots/handwriting-camera.png" width="260" alt="The camera reading a formula on squared paper inside a focus box"></td>
+<td width="33%" align="center"><img src="docs/screenshots/handwriting-note.png" width="260" alt="A saved note with the image, the formula, its LaTeX and a comment"></td>
+</tr>
+<tr>
+<td align="center">Write, and read the clean formula below</td>
+<td align="center">Read paper live, inside a focus box</td>
+<td align="center">Keep it with its image and your notes</td>
+</tr>
+</table>
+
+The pen is smooth and follows your speed or your stylus pressure, with three widths and an eraser. **Smart stroke** straightens lines, rounds circles and cleans up letters as you lift it.
+
 Write a formula by hand and get its LaTeX. It is read on your device, with nothing sent anywhere. The clean formula appears under your writing; tap any symbol to pick another reading. Scratch something out to erase it.
 
-It also reads paper: load a photo and circle the formula, or point the camera and read live inside a focus box. If a reading is wrong, type the LaTeX yourself. Save it to your sheets together with the piece of the image it came from. Long or blurry lines still come out with many mistakes.
+It also reads paper:
+
+- **Photo.** Load one and circle the formula you want.
+- **Camera.** Read live or take a picture, with an optional focus box and brightness, contrast and, where the camera allows it, exposure. Your settings are remembered.
+- **Correct it.** Pick another reading for a symbol, or press the pencil and type the LaTeX yourself.
+- **Keep it.** Save the formula to your sheets with the piece of image it came from, and export every sheet as a `.zip` with the text, the data and the images.
+
+Short, sharp formulas read well. Long or blurry lines still come out with many mistakes, and the camera has not been tried on many phones yet.
 
 The models in `src/calculators/handwriting/model/` were trained on [MathWriting](https://arxiv.org/abs/2404.10690) and are licensed CC BY-NC-SA 4.0, not MIT: no commercial use.
 
@@ -106,16 +136,18 @@ Everyday sums with exact decimals. After `+` or `−`, a percentage applies to t
 
 ### Download
 
-Every push that passes the tests publishes fresh builds in [**Releases**](https://github.com/jason-devcode/astra-calculator/releases):
+These links download version 0.1.0 directly:
 
 | System | File |
 | --- | --- |
-| Windows 10 and 11 | `…-windows-x64-setup.exe` |
-| Any recent Linux distribution | `…-linux-x64.AppImage` (make it executable and open it) |
-| Debian, Ubuntu and derivatives | `…-linux-x64.deb` |
-| Android, most devices since about 2017 (ARMv8-A) | `…-android-arm64-v8a.apk` |
-| Android, older devices (ARMv7-A) | `…-android-armeabi-v7a.apk` |
-| Android on x86: Chromebooks and emulators | `…-android-x86_64.apk`, or `…-android-x86.apk` on old 32-bit systems |
+| Windows 10 and 11 | [`astra-calculator-0.1.0-windows-x64-setup.exe`](https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-windows-x64-setup.exe) |
+| Any recent Linux distribution | [`astra-calculator-0.1.0-linux-x64.AppImage`](https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-linux-x64.AppImage) (make it executable and open it) |
+| Debian, Ubuntu and derivatives | [`astra-calculator-0.1.0-linux-x64.deb`](https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-linux-x64.deb) |
+| Android, most devices since about 2017 (ARMv8-A) | [`astra-calculator-0.1.0-android-arm64-v8a.apk`](https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-android-arm64-v8a.apk) |
+| Android, older devices (ARMv7-A) | [`astra-calculator-0.1.0-android-armeabi-v7a.apk`](https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-android-armeabi-v7a.apk) |
+| Android on x86: Chromebooks and emulators | [`astra-calculator-0.1.0-android-x86_64.apk`](https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-android-x86_64.apk), or [`astra-calculator-0.1.0-android-x86.apk`](https://github.com/jason-devcode/astra-calculator/releases/download/v0.1.0/astra-calculator-0.1.0-android-x86.apk) on old 32-bit systems |
+
+Every push that passes the tests also publishes a [nightly build](https://github.com/jason-devcode/astra-calculator/releases/tag/nightly) with the latest code, which may change or break.
 
 On Android you need version 7.0 or later, with *Android System WebView* 114 or later; it updates itself from the Play Store. Android asks for permission to install apps from outside the store. The Windows and Linux files are not digitally signed, so Windows may show a warning before opening the installer. Each release lists the SHA-256 hash of every file. To check a download on Linux, run this in the folder with the file and `SHA256SUMS.txt`:
 
@@ -171,15 +203,16 @@ flowchart TD
     prog["<b>calculators/programmer</b>"]
     std["<b>calculators/standard</b>"]
     plot["<b>calculators/graphing</b>"]
+    ink["<b>calculators/handwriting</b>"]
     next["<b>calculators/…</b>"]
     ui["<b>ui</b><br>components, themes, declarative bindings"]
     core["<b>core</b><br>contracts, expressions, decimals, storage"]
-    sheets["<b>sheets</b><br>saved calculations with notes"]
+    sheets["<b>sheets</b><br>notes, formulas, images, export"]
     render["<b>render</b><br>WebGL with Canvas 2D fallback"]
-    shell -. "injects storage, language and graphics" .-> sci & prog & std & plot & next
+    shell -. "injects storage, language and graphics" .-> sci & prog & std & plot & ink & next
     shell --> render & sheets
     sheets --> ui & core
-    sci & prog & std & plot & next --> ui & core
+    sci & prog & std & plot & ink & next --> ui & core
     render --> core
 ```
 
@@ -219,6 +252,7 @@ Every push runs all of them on GitHub Actions. Expected values always come from 
 - Scientific functions are compared with [`bc`](https://www.gnu.org/software/bc/) to 38 significant digits.
 - Integer arithmetic is compared with JavaScript's native integers, for 8, 16, 32 and 64 bits, signed and unsigned.
 - Random key sequences check that no input can break a calculator.
+- Handwriting is checked with formulas written by a real person, and photos and the camera with drawn paper: shadows, grids and chalk.
 - Browser tests cover layout from 320 px, text contrast in both themes, languages, storage and WebGL output.
 
 ## Roadmap
@@ -229,6 +263,9 @@ Every push runs all of them on GitHub Actions. Expected values always come from 
 - [x] Automatic builds for Linux, Windows and Android
 - [x] Calculation sheets with notes
 - [x] Graphing calculator, drawn with WebGL
+- [x] Handwriting to LaTeX, from the screen, photos or the camera
+- [x] Export sheets with their images
+- [ ] Better reading of long lines, learning from corrected notes
 
 ## License
 

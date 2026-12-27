@@ -1,5 +1,7 @@
 /** Un trazo: x0, y0, x1, y1… en píxeles del lienzo. */
 export type Stroke = readonly number[];
+/** Con qué se escribió un trazo. Sin `force`, el grosor es siempre el mismo; con él, lo que se aprieta en cada punto, de 0 a 1. */
+export interface Nib { readonly size: number; readonly force?: readonly number[] }
 export interface Frame { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number }
 
 export const widthOf = (frame: Frame): number => frame.right - frame.left;
@@ -24,8 +26,12 @@ export const joined = (frames: readonly Frame[]): Frame => ({
 
 /** Quita los puntos que se desvían menos de `tolerance` de la recta que los une (Ramer, Douglas y Peucker). */
 export function simplify(stroke: Stroke, tolerance: number): Stroke {
+  return stroke.length < 6 ? stroke : keysOf(stroke, tolerance).flatMap((i) => [stroke[i * 2]!, stroke[i * 2 + 1]!]);
+}
+
+/** Qué puntos se conservan. */
+export function keysOf(stroke: Stroke, tolerance: number): number[] {
   const last = stroke.length / 2 - 1;
-  if (last < 2) return stroke;
   const kept = new Set([0, last]);
   const pending: [number, number][] = [[0, last]];
   for (let span = pending.pop(); span; span = pending.pop()) {
@@ -40,7 +46,7 @@ export function simplify(stroke: Stroke, tolerance: number): Stroke {
     }
     if (at >= 0) { kept.add(at); pending.push([from, at], [at, to]); }
   }
-  return [...kept].sort((a, b) => a - b).flatMap((i) => [stroke[i * 2]!, stroke[i * 2 + 1]!]);
+  return [...kept].sort((a, b) => a - b);
 }
 
 const side = (ax: number, ay: number, bx: number, by: number, x: number, y: number): number => Math.sign((bx - ax) * (y - ay) - (by - ay) * (x - ax));

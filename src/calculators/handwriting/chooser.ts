@@ -61,8 +61,8 @@ export function createChooser(canvas: HTMLCanvasElement, chosen: (choice: Choice
   }
 
   const stopPen = bindPen(canvas, {
-    move: paint,
-    end(gesture) {
+    move: (trail) => paint(trail?.points),
+    end({ points: gesture }) {
       const choice = choiceOf(gesture, scale, left, top);
       if (choice) chosen(choice); else paint();
     },
