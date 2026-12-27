@@ -18,21 +18,41 @@
 </section>
 <section id="handwriting-model" data-kind="guide">
   <h2>Modelo de imagen</h2>
-  <p>16,5 millones de parámetros: convoluciones y un transformador que lee una imagen de 512×128 y escribe el LaTeX símbolo a símbolo. Se entrena desde cero con MathWriting, con parte de las imágenes alteradas como si fueran fotos. En 8 bits ocupa 17,3 MB.</p>
+  <p>16,5 millones de parámetros: convoluciones y un transformador que lee una imagen de 512×128 y escribe el LaTeX símbolo a símbolo. Se entrena desde cero con MathWriting, con parte de las imágenes alteradas como si fueran fotos, y después se afina con <a href="#handwriting-printed">letra de imprenta</a>. En 8 bits ocupa 17,3 MB.</p>
   <p>Se eligen 8 bits: pierden poca precisión y los procesadores de móvil los calculan de forma directa. Con 4 bits se ahorrarían unos 9 MB con más riesgo, y los pesos -1, 0 y 1 exigen reentrenar.</p>
-  <p>Entrenado con 60.000 pasos (unas 8 vueltas a los datos, 3 h 45 min en una RTX 3060 de portátil). Los pesos originales se conservan sin tocar, fuera del repositorio, junto al código de entrenamiento.</p>
+  <p>El primer entrenamiento son 60.000 pasos (unas 8 vueltas a los datos, 3 h 45 min en una RTX 3060 de portátil). Los pesos originales se conservan sin tocar, fuera del repositorio, junto al código de entrenamiento.</p>
   <table>
     <thead><tr><th>Examen de MathWriting</th><th>Perfectas</th><th>Con un fallo como mucho</th></tr></thead>
     <tbody>
-      <tr><td>Las 7.644 fórmulas</td><td>61,2 %</td><td>76,6 %</td></tr>
-      <tr><td>Las 195 con matrices</td><td>44,1 %</td><td>57,4 %</td></tr>
-      <tr><td>Hasta 20 símbolos</td><td>64,4 %</td><td>79,9 %</td></tr>
-      <tr><td>Más de 35 símbolos</td><td>39,1 %</td><td>51,7 %</td></tr>
+      <tr><td>Las 7.644 fórmulas</td><td>61,7 %</td><td>76,6 %</td></tr>
+      <tr><td>Las 195 con matrices</td><td>44,1 %</td><td>57,9 %</td></tr>
+      <tr><td>Hasta 20 símbolos</td><td>64,3 %</td><td>79,8 %</td></tr>
+      <tr><td>Más de 35 símbolos</td><td>40,6 %</td><td>51,3 %</td></tr>
     </tbody>
   </table>
-  <p>En 8 bits acierta el 60,8 %, frente al 61,3 % en precisión completa, en las mismas 1.529 fórmulas del examen. En un procesador de portátil tarda 34 ms por fórmula con un hilo, frente a 83 ms. Sin medir en un móvil.</p>
-  <p>Dentro de la app, con el motor de WebAssembly y un hilo: 68,0 % de 621 fórmulas de validación sin acentos ni matrices, 81,6 % con un fallo como mucho, y 254 ms por fórmula de mediana. Si falla un solo símbolo, el correcto está entre los cuatro que se ofrecen 73 veces de 77. Con dos símbolos iguales muy separados puede leer solo uno.</p>
-  <p>De los fallos, el 53 % son solo símbolos cambiados por otros parecidos (sobre todo mayúscula por minúscula, <code>ω</code> por <code>w</code> y <code>ρ</code> por <code>p</code>), el 8 % son solo de estructura y el resto, mezcla. El LaTeX sale casi siempre con las llaves bien cerradas.</p>
+  <p>En 8 bits acierta el 61,2 %, frente al 61,0 % en precisión completa, en las mismas 1.529 fórmulas del examen. En un procesador de portátil tarda 34 ms por fórmula con un hilo, frente a 83 ms. Sin medir en un móvil.</p>
+  <p>Dentro de la app, con el motor de WebAssembly y un hilo: 71,8 % de 621 fórmulas de validación sin acentos ni matrices, 82,9 % con un fallo como mucho, y 241 ms por fórmula de mediana. Si falla un solo símbolo, el correcto está entre los que se ofrecen 58 veces de 62. Con dos símbolos iguales muy separados puede leer solo uno.</p>
+  <p>De los fallos, medidos antes de afinar, el 53 % son solo símbolos cambiados por otros parecidos (sobre todo mayúscula por minúscula, <code>ω</code> por <code>w</code> y <code>ρ</code> por <code>p</code>), el 8 % son solo de estructura y el resto, mezcla. El LaTeX sale casi siempre con las llaves bien cerradas.</p>
+</section>
+<section id="handwriting-printed" data-kind="guide">
+  <h2>Letra de imprenta</h2>
+  <p>El modelo que solo sabía de letra a mano fallaba con las capturas. Se afinó con 80.135 fórmulas de MathWriting compuestas con MathJax, fotografiadas en el navegador y pasadas a trazos con el mismo <code>photo.ts</code> de la app: 24.000 pasos, un tercio de imprenta y dos de letra a mano, partiendo de una copia.</p>
+  <p>Lo publicado es una mezcla de pesos: 60 % del afinado y 40 % del original. El afinado solo leía mejor la imprenta, pero en el examen a mano bajaba del 61,2 % al 60,1 %. La mezcla no pierde.</p>
+  <table>
+    <thead><tr><th>Perfectas</th><th>Original</th><th>Afinado</th><th>Mezcla</th></tr></thead>
+    <tbody>
+      <tr><td>Imprenta: 868 fórmulas que no vio impresas</td><td>32,7 %</td><td>81,1 %</td><td>74,7 %</td></tr>
+      <tr><td>A mano: 7.102 fórmulas nunca vistas</td><td>58,2 %</td><td>57,5 %</td><td>60,0 %</td></tr>
+      <tr><td>A mano: examen de 7.644</td><td>61,2 %</td><td>60,1 %</td><td>61,7 %</td></tr>
+      <tr><td>Capturas reales, en la app: 28</td><td>17</td><td>sin medir</td><td>20</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li>En el examen a mano, la diferencia entre original y mezcla (335 fórmulas ganadas y 302 perdidas) cabe en el azar: es un empate.</li>
+    <li>Para elegir, validar solo con fórmulas que no estén en el entrenamiento. El 55 % de las de validación lo están, con otra letra, y premian al que se las sabe de memoria: ahí el afinado parecía ganar 2,5 puntos.</li>
+    <li>El examen se pasó tres veces: al afinado y a dos mezclas. La primera se descartó porque perdía en matrices y fórmulas largas; la definitiva se eligió en validación.</li>
+    <li>Tras mezclar no hay que recalcular las medias de las convoluciones: mejora la imprenta, pero estropea justo las matrices y las fórmulas largas.</li>
+  </ul>
 </section>
 <section id="handwriting-symbols" data-kind="guide">
   <h2>Lector de símbolos</h2>
