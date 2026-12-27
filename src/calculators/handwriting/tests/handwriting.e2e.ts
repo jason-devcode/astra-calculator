@@ -739,9 +739,11 @@ test('al volver a abrir, lo leído está ya en LaTeX aunque el lector no cargue,
   await write(page, seven(60, 300));
   await expect(page.locator('.ink-tag')).toHaveCount(2);
   await page.getByRole('button', { name: 'Vista previa del LaTeX' }).first().click();
+  const written = await inked(page);
   await page.locator('.ink-peek').getByRole('button', { name: 'Pasar a LaTeX' }).click();
   await page.keyboard.press('Escape');
   await expect(formula(page)).toHaveText('7+');
+  await expect.poll(async () => Math.abs(await inked(page) - written) / written).toBeGreaterThan(0.05); // ya se ha pintado en LaTeX
   const letters = await inked(page);
   await page.route(/\.onnx$/, (route) => route.abort()); // sin modelo, nada se puede leer de nuevo
   await page.route(/symbols\.bin$/, (route) => route.abort());
