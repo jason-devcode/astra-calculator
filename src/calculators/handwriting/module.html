@@ -18,6 +18,7 @@
     <tr><td><code>lens.ts</code>, <code>camera.ts</code></td><td>Foto y cámara: qué se enseña, qué se lee y cuándo se apaga.</td></tr>
     <tr><td><code>eye.ts</code>, <code>focus.ts</code></td><td>Cuándo leer en vivo, y el recuadro de enfoque.</td></tr>
     <tr><td><code>tone.ts</code>, <code>settings.ts</code></td><td>Brillo y contraste, y lo que se recuerda de la cámara.</td></tr>
+    <tr><td><code>likely.ts</code></td><td>En una foto, lo más corriente cuando el lector duda.</td></tr>
     <tr><td><code>chooser.ts</code></td><td>Rodear en la foto la fórmula que se quiere.</td></tr>
     <tr><td><code>spans.ts</code></td><td>Parte en tramos una línea demasiado larga para verla entera.</td></tr>
     <tr><td><code>closer.ts</code></td><td>Vuelve a leer ampliado un numerador o denominador que se veía diminuto.</td></tr>
@@ -66,6 +67,15 @@
     <li>Los ajustes se ven en pantalla con CSS y se aplican con la misma cuenta a lo que se lee. La exposición es de la propia cámara, y solo sale si la deja cambiar. No hay tono de color: se lee en gris, y no cambiaría nada.</li>
     <li>Modo, recuadro y ajustes se guardan entre sesiones.</li>
     <li>«Guardar en las notas» lleva el LaTeX a las hojas de la app, donde se le añade texto. En vivo no cierra la cámara. Van también los trazos, para abrirla y corregirla después; si ocupan más de 50.000 caracteres, no van. Si salió de una imagen, va su recorte, salvo que se haya escrito algo más encima. Guardar otra vez lo mismo, ya corregido, cambia su nota en vez de añadir otra.</li>
+  </ul>
+</section>
+<section id="handwriting-captures" data-kind="rules">
+  <h2>Capturas y letra de imprenta</h2>
+  <ul>
+    <li>Sobre negro se suma algo de luz antes de comparar (<code>GLOW</code> en <code>photo.ts</code>): dividiendo sin más, el resplandor de una pantalla parecía tinta y cerraba los huecos, así que un «=» se leía «−». Con 60 las pizarras simuladas suben del 76,7 % al 78,3 %.</li>
+    <li>Un recorte pequeño se amplía hasta el doble, sin pasar de los píxeles de una foto entera.</li>
+    <li>Lo que se rodea, o entra en el recuadro de la cámara, es una sola expresión por separado que esté. «Leer entera» sí reparte.</li>
+    <li>El lector aprendió de letra a mano. En las fotos, si duda entre χ o τ y una x, o entre I y 1, gana lo corriente (<code>likely.ts</code>); si está seguro, no se toca. En 420 fotos simuladas, y en las 47 fórmulas con χ, τ o I de verdad, no cambió ninguna.</li>
   </ul>
 </section>
 <section id="handwriting-limits" data-kind="rules">

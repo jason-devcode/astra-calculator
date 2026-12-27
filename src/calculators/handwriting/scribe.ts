@@ -1,5 +1,6 @@
 /** Lee las expresiones de la hoja, una a una, y recuerda lo leído: al escribir en una, las demás no se vuelven a mirar. */
 import { lookCloser } from './closer';
+import { likelier } from './likely';
 import { pick, wordOf, type Page } from './engine';
 import type { Stroke } from './ink';
 import type { createReader } from './reader';
@@ -70,7 +71,7 @@ export function createScribe(watcher: () => Watcher, reader: () => ReturnType<ty
       const long = spansOf(page.strokes).length > 1;
       const tokens = first && read && inOrder(page) && !long ? await lookCloser(first, page.strokes, read({ strokes: page.strokes, fixes: [] }).row, look) : first;
       if (tokens) {
-        known.set(key, tokens);
+        known.set(key, inOrder(page) ? tokens : likelier(tokens));
         changed();
       } else if (wanted.has(key) && !dropped) known.set(key, []); // no se pudo: no se insiste
     }

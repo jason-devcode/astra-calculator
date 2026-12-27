@@ -46,6 +46,13 @@ describe('lo que no es tinta', () => {
     const marks = [0.75, 0.68, 0.6, 0.52, 0.45].map((tone, i): Mark => [60 + i * 60, 150, 60 + i * 60, 250, 3, tone]);
     expect(strokesOf(shot({ marks }))).toHaveLength(5);
   });
+  it('el resplandor de una pantalla no es tinta: un igual siguen siendo dos rayas', () => {
+    const width = 400, height = 200, light = new Uint8Array(width * height).fill(2), rows = [92, 106];
+    // Cada raya mide 4 píxeles y brilla cada vez menos hasta 7 más allá, así que entre las dos no hay negro.
+    for (let y = 0; y < height; y++) for (let x = 120; x < 280; x++) { const far = Math.min(...rows.map((row) => Math.max(Math.abs(y - row) - 2, 0))); if (far < 8) light[y * width + x] = far ? Math.round(40 - far * 4) : 170; }
+    const strokes = strokesOf({ width, height, light });
+    expect(strokes.map((stroke) => Math.round(frameOf([stroke]).top)).sort((a, b) => a - b).map((top, i) => Math.abs(top - rows[i]!) <= 3)).toEqual([true, true]);
+  });
   it('la tiza en una pizarra se lee igual', () => near(strokesOf(shot({ marks: plus, chalk: true })), [200, 100, 400, 300]));
 });
 

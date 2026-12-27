@@ -17,7 +17,7 @@ interface Desk {
   /** Lo escrito en una imagen. */
   strokesOf(gray: Gray): Promise<readonly Stroke[] | null>;
   /** Pasa a la hoja lo escrito en una foto. */
-  write(strokes: readonly Stroke[], picture: Blob): void;
+  write(strokes: readonly Stroke[], picture: Blob, one: boolean): void;
   /** Lee en vivo, sin tocar la hoja. Falso si ahí no se lee nada. */
   follow(strokes: readonly Stroke[], picture: Blob): Promise<boolean>;
   /** Pasa a la hoja lo último leído en vivo. */
@@ -94,7 +94,7 @@ export function createLens(root: HTMLElement, storage: KeyValueStore, desk: Desk
     if (disposed || stage !== 'pick') return;
     if (!strokes.length) return desk.changed('photo.empty');
     go('page');
-    desk.write(strokes, picture);
+    desk.write(strokes, picture, choice !== undefined);
   }
   const chooser = createChooser(shot, (choice) => void take(choice));
 
