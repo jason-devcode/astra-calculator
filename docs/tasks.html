@@ -26,7 +26,7 @@
 <section id="task-release" data-kind="task" data-status="done">
   <h2>Compilar y publicar solo</h2>
   <p>Cada subida a <code>main</code> que pasa los tests es una versión nueva: compila AppImage, deb, instalador de Windows y los APK, abre la app en Linux, Windows y un emulador de Android, y la publica con sus hashes SHA-256. No hay versiones de prueba. Los de Linux y Windows no van firmados.</p>
-  <p>Las novedades de cada versión las saca <code>scripts/release-notes.mjs</code> de los commits desde la última publicada: solo <code>feat</code>, <code>fix</code> y <code>perf</code>. Por eso el asunto de un commit se escribe para quien usa la app.</p>
+  <p>Las novedades de cada versión las saca <code>scripts/release-notes.mjs</code> de los commits desde la última publicada: solo <code>feat</code>, <code>fix</code> y <code>perf</code>. Por eso el asunto de un commit se escribe para quien usa la app, y su cuerpo lleva una línea <code>- …</code> por cada cosa que va a notar: salen debajo, como detalles.</p>
   <p>El número lo pone <code>scripts/next-version.mjs</code>: el de <code>package.json</code>, o la última publicada más uno si ese ya salió. Siempre sube, y por eso Windows, Android y Linux la instalan como actualización, sin desinstalar la anterior. Para pasar a otra serie, como la 0.3, se cambia <code>version</code> en <code>package.json</code>; lo demás es solo. Las etiquetas también las pone GitHub: no se suben a mano.</p>
   <p>Los nombres de los archivos no llevan la versión: así los enlaces del README bajan siempre la última.</p>
 </section>
