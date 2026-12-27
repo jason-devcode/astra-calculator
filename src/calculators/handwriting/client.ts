@@ -684,7 +684,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   function aim(): void {
     if (drag && !carrying) return;
     const over = hover && tool === 'select' && !lens.open ? overAt(...toPaper(eye(), hover) as [number, number]) : undefined;
-    const cursor = cursorFor({ tool, reach: ERASER, over, grip: carrying ? 'moving' : grip });
+    const cursor = cursorFor({ tool, sketching, reach: ERASER, over, grip: carrying ? 'moving' : grip });
     if (host.style.cursor !== cursor) host.style.cursor = cursor;
   }
   /** Los trazos sueltos que hay ahí, primero el más corto: es el que cuesta más acertar. */

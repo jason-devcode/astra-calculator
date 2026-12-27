@@ -1516,7 +1516,15 @@ for (const [width, height] of [[320, 568], [390, 780], [780, 360], [1280, 800]] 
 test('con ratón, el cursor cambia con la herramienta y con lo que tiene debajo', async ({ page }) => {
   const canvas = page.locator('.ink-canvas'), cursor = () => canvas.evaluate((host) => getComputedStyle(host).cursor), box = (await canvas.boundingBox())!;
   const take = (name: string) => page.locator(`[data-do="tool:${name}"]`).first().click(), over = (x: number, y: number) => page.mouse.move(box.x + x, box.y + y);
-  expect(await cursor()).toBe('crosshair');
+  // El lápiz, el modo dibujo y cada figura tienen el suyo.
+  const pen = await cursor();
+  expect(pen).toContain('url(');
+  await page.locator('[data-do=sketching]').click();
+  const sketch = await cursor();
+  await page.locator('[data-do=sketching]').click();
+  await page.locator('[data-do="panel:shapes"]').first().click();
+  await take('ellipse');
+  expect(new Set([pen, sketch, await cursor()]).size).toBe(3);
   await take('eraser');
   expect(await cursor()).toContain('url(');
   await take('hand');
