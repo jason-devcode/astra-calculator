@@ -1334,6 +1334,44 @@ for (const [width, height] of [[320, 568], [390, 780], [780, 360], [1280, 800]] 
   });
 }
 
+test('con ratón, el cursor cambia con la herramienta y con lo que tiene debajo', async ({ page }) => {
+  const canvas = page.locator('.ink-canvas'), cursor = () => canvas.evaluate((host) => getComputedStyle(host).cursor), box = (await canvas.boundingBox())!;
+  const take = (name: string) => page.locator(`[data-do="tool:${name}"]`).first().click(), over = (x: number, y: number) => page.mouse.move(box.x + x, box.y + y);
+  expect(await cursor()).toBe('crosshair');
+  await take('eraser');
+  expect(await cursor()).toContain('url(');
+  await take('hand');
+  expect(await cursor()).toBe('grab');
+  await over(200, 200);
+  await page.mouse.down();
+  expect(await cursor()).toBe('grabbing');
+  await page.mouse.up();
+  expect(await cursor()).toBe('grab');
+  await page.locator('[data-do="panel:shapes"]').first().click();
+  await take('box');
+  await write(page, [[60, 100], [160, 180]]);
+  await take('select');
+  await over(250, 300);
+  await expect.poll(cursor).toBe('default');
+  await over(100, 100);
+  await expect.poll(cursor).toBe('pointer');
+  await page.mouse.down();
+  await page.mouse.up();
+  await over(110, 140);
+  await expect.poll(cursor).toBe('move');
+  await over(56, 96);
+  await expect.poll(cursor).toBe('nwse-resize');
+  await over(164, 96);
+  await expect.poll(cursor).toBe('nesw-resize');
+  // La barra espaciadora presta la mano, y al soltarla vuelve lo que había.
+  await over(250, 300);
+  await page.locator('.ink-canvas').evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.down(' ');
+  await expect.poll(cursor).toBe('grab');
+  await page.keyboard.up(' ');
+  await expect.poll(cursor).toBe('default');
+});
+
 test('escribir y borrar muchas veces no acumula nodos', async ({ page }) => {
   const count = () => page.locator('[data-calculator=handwriting] *').count();
   await write(page, seven(30, 40));

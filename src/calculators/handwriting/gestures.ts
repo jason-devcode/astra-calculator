@@ -1,5 +1,6 @@
 /** Moverse por el papel: rueda, dos dedos, el botón central o la tecla de espacio, como en cualquier programa de dibujo. */
 import type { Dispose } from '@/core/contracts';
+import type { Grip } from './cursor';
 
 interface Moves {
   pan(dx: number, dy: number): void;
@@ -10,6 +11,8 @@ interface Moves {
   holds(): boolean;
   /** Si hay un trazo a medias con un lápiz: los dedos son la mano apoyada. */
   writes(): boolean;
+  /** El papel se va a mover (`ready`), se está moviendo, o ya no: para el cursor. */
+  grip(now: Grip | undefined): void;
 }
 
 /** Cuánto amplía cada paso de la rueda. */
@@ -38,6 +41,7 @@ export function bindGestures(host: HTMLElement, moves: Moves): Dispose {
     }
     if (fingers.size > 1) {
       drag = null;
+      moves.grip(undefined);
       if (moves.holds()) event.stopImmediatePropagation(); // con la mano, el segundo dedo tampoco escribe
       return;
     }
@@ -46,6 +50,7 @@ export function bindGestures(host: HTMLElement, moves: Moves): Dispose {
       event.stopImmediatePropagation(); // el lápiz no se entera
       host.setPointerCapture(event.pointerId);
       drag = { id: event.pointerId, ...place(event), far: 0 };
+      moves.grip('moving');
     }
   }, capture);
   host.addEventListener('pointermove', (event) => {
@@ -66,13 +71,19 @@ export function bindGestures(host: HTMLElement, moves: Moves): Dispose {
     if (drag?.id !== event.pointerId) return;
     if (end === 'pointerup' && drag.far < TAP && event.button === 0) moves.tap(drag.x, drag.y);
     drag = null;
+    moves.grip(space ? 'ready' : undefined);
   }, capture);
 
   document.addEventListener('keydown', (event) => {
     if (event.key !== ' ' || !host.clientWidth || (event.target as Element).closest?.('input, textarea, button, a')) return;
     space = true;
+    if (!drag) moves.grip('ready');
     event.preventDefault();
   }, { signal });
-  document.addEventListener('keyup', (event) => { if (event.key === ' ') space = false; }, { signal });
+  document.addEventListener('keyup', (event) => {
+    if (event.key !== ' ' || !space) return;
+    space = false;
+    if (!drag) moves.grip(undefined);
+  }, { signal });
   return () => stop.abort();
 }
