@@ -102,6 +102,7 @@ The page has no edges: zoom from 10% to 3000% and write as many formulas as you 
 - **LaTeX on the page.** Turn any formula into LaTeX right where you wrote it, move it, correct it, and go back to your handwriting whenever you want. Download the page as an image.
 - **Notebook paper.** Squares or ruled lines at the spacing you choose, with a magnet that settles each formula on its line.
 - **Select and move.** Circle what you wrote to move, duplicate or delete it. Undo and redo everything.
+- **Text and shapes.** Add notes, arrows, boxes, circles and speech bubbles around your formulas. They are never read as math.
 - **Layers.** Name them, hide them, group them in folders, and export or import them.
 - **Your finger does not get in the way.** A loupe shows what it covers, or the ink can come out just above it.
 

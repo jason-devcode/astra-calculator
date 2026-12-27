@@ -3,6 +3,7 @@ import { getStroke } from 'perfect-freehand';
 import type { Dispose } from '@/core/contracts';
 import { paintPrint, type Print } from '@/ui/math-print';
 import { frameOf, heightOf, widthOf, type Frame, type Nib, type Stroke } from './ink';
+import { frameOfFigure, LEADING, linesOfFigure, type Figure } from './figures';
 import { linesOf, marginOf, type Paper } from './paper';
 import { meets, seen, type View } from './view';
 
@@ -37,7 +38,7 @@ function pathOf(outline: readonly number[]): Path2D {
 /** Una fórmula en limpio, con su sitio y su tamaño de letra; sus trazos no se pintan. */
 export interface Typeset { readonly print: Print; readonly x: number; readonly y: number; readonly size: number; readonly strokes: readonly number[] }
 /** Lo escrito en una capa. */
-export interface Inked { readonly strokes: readonly Stroke[]; readonly nibs: readonly (Nib | null)[]; readonly clean: readonly Typeset[] }
+export interface Inked { readonly strokes: readonly Stroke[]; readonly nibs: readonly (Nib | null)[]; readonly clean: readonly Typeset[]; readonly figures?: readonly Figure[] | undefined }
 export interface Sheet extends Inked {
   /** Las demás capas a la vista, de abajo arriba. */
   readonly under: readonly Inked[];
@@ -49,13 +50,17 @@ export interface Sheet extends Inked {
   /** La expresión con la que se está trabajando, si hay varias. */
   readonly marked: Frame | null;
   /** Lo seleccionado, y cuánto se ha arrastrado, en unidades del papel. */
-  readonly picked: { readonly strokes: ReadonlySet<number>; readonly dx: number; readonly dy: number } | null;
+  readonly picked: { readonly strokes: ReadonlySet<number>; readonly figures: ReadonlySet<Figure>; readonly dx: number; readonly dy: number } | null;
 }
 export interface Sketch {
   /** Vuelve a pintar lo escrito. */
   redraw(): void;
   /** Un lazo a medias, en píxeles de pantalla. */
   lasso(loop: Stroke | null): void;
+  /** Una figura a medias, en unidades del papel. */
+  shape(figure: Figure | null): void;
+  /** Un texto que se está cambiando en su campo: no se pinta debajo. */
+  hide(figure: Figure | null): void;
   /** El trazo a medias, en píxeles de pantalla, o el sitio de la goma; null, nada. */
   live(what: { stroke: Stroke; nib: Nib; /** Con lupa y punta a la vista: hay un dedo encima. */ aid?: 'loupe' | 'offset' | undefined } | { x: number; y: number; reach: number } | null): void;
   /** Una imagen PNG de esa parte del papel, con tantos píxeles por unidad. */
@@ -66,6 +71,24 @@ export interface Sketch {
 const PLAIN: Nib = { size: 5 };
 /** Diámetro de la lupa, lo que amplía y lo que sube sobre el dedo. */
 const LOUPE = 128, GROWS = 1.6, RISE = 112;
+
+export const fontOf = (size: number): string => `${size}px system-ui, sans-serif`;
+/** Una figura, del color que tenga puesto el lápiz. */
+function paintFigure(pen: CanvasRenderingContext2D, figure: Figure): void {
+  if (figure.kind === 'text') {
+    pen.font = fontOf(figure.size);
+    pen.textBaseline = 'alphabetic';
+    figure.text.split('\n').forEach((line, i) => pen.fillText(line, figure.x, figure.y + figure.size * (LEADING * i + 1)));
+    return;
+  }
+  Object.assign(pen, { strokeStyle: pen.fillStyle, lineWidth: figure.size, lineCap: 'round', lineJoin: 'round' });
+  for (const line of linesOfFigure(figure)) {
+    pen.beginPath();
+    for (let i = 0; i < line.length; i += 2) pen.lineTo(line[i]!, line[i + 1]!);
+    if (figure.kind !== 'arrow' && figure.kind !== 'line') pen.closePath();
+    pen.stroke();
+  }
+}
 
 export function createSketch(host: HTMLElement, sheet: () => Sheet): Sketch {
   const layers = [0, 1].map(() => {
@@ -78,6 +101,7 @@ export function createSketch(host: HTMLElement, sheet: () => Sheet): Sketch {
   /** Los bordes ya calculados: un trazo no cambia, solo se añade o se quita. */
   const paths = new WeakMap<Stroke, { nib: Nib; frame: Frame; path: Path2D }>();
   const none: ReadonlySet<number> = new Set();
+  let drafting: Figure | null = null, hidden: Figure | null = null;
   let current: Parameters<Sketch['live']>[0] = null, ring: Stroke | null = null, frame = 0, stale = true;
 
   function clear({ canvas, pen }: typeof page): void {
@@ -130,8 +154,19 @@ export function createSketch(host: HTMLElement, sheet: () => Sheet): Sketch {
     for (const layer of over) paintInk(pen, layer, visible, none, null);
   }
 
-  function paintInk(pen: CanvasRenderingContext2D, { strokes, nibs, clean }: Inked, visible: Frame, fading: ReadonlySet<number>, picked: Sheet['picked']): void {
+  function paintInk(pen: CanvasRenderingContext2D, { strokes, nibs, clean, figures = [] }: Inked, visible: Frame, fading: ReadonlySet<number>, picked: Sheet['picked']): void {
     const typeset = new Set(clean.flatMap((formula) => formula.strokes));
+    for (const figure of figures) {
+      const moved = picked?.figures.has(figure);
+      if (figure === hidden || (!moved && !meets(frameOfFigure(figure), visible))) continue;
+      pen.save();
+      if (moved) {
+        pen.translate(picked!.dx, picked!.dy);
+        pen.fillStyle = getComputedStyle(host).getPropertyValue('--picked');
+      }
+      paintFigure(pen, figure);
+      pen.restore();
+    }
     for (const { print, x, y, size } of clean) if (meets({ left: x, top: y, right: x + print.width * size, bottom: y + print.height * size }, visible)) paintPrint(pen, print, x, y, size);
     strokes.forEach((stroke, i) => {
       if (typeset.has(i) && !picked?.strokes.has(i)) return;
@@ -191,6 +226,14 @@ export function createSketch(host: HTMLElement, sheet: () => Sheet): Sketch {
 
   function paintTop(): void {
     clear(top);
+    if (drafting) {
+      const { view } = sheet();
+      top.pen.save();
+      top.pen.scale(view.zoom, view.zoom);
+      top.pen.translate(-view.x, -view.y);
+      paintFigure(top.pen, drafting);
+      top.pen.restore();
+    }
     if (ring) {
       top.pen.beginPath();
       for (let i = 0; i < ring.length; i += 2) top.pen.lineTo(ring[i]!, ring[i + 1]!);
@@ -232,6 +275,8 @@ export function createSketch(host: HTMLElement, sheet: () => Sheet): Sketch {
     redraw() { stale = true; soon(); },
     live(what) { current = what; soon(); },
     lasso(loop) { ring = loop; soon(); },
+    shape(figure) { drafting = figure; soon(); },
+    hide(figure) { hidden = figure; stale = true; soon(); },
     picture(what, frame, scale) {
       const canvas = document.createElement('canvas'), width = Math.ceil(widthOf(frame) * scale), height = Math.ceil(heightOf(frame) * scale), pen = canvas.getContext('2d')!;
       Object.assign(canvas, { width, height });

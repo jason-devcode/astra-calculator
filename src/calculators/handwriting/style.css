@@ -23,6 +23,10 @@
 .ink-papers[hidden] { display: none; }
 .ink-papers[aria-pressed='true'] { color: var(--primary); }
 .ink-picked { position: absolute; bottom: 52px; left: 50%; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; width: max-content; max-width: calc(100% - 16px); translate: -50%; }
+/* A las figuras no les toca nada de LaTeX. */
+.ink-picked[data-ink='false'] .ink-only { display: none; }
+.ink-text { position: absolute; z-index: 1; padding: 0; overflow: hidden; border: 0; outline: 1px dashed currentColor; outline-offset: 4px; background: transparent; color: inherit; resize: none; white-space: pre; user-select: text; }
+.ink-text[hidden] { display: none; }
 .ink-picked .key[hidden] { display: none; }
 .ink-picked[hidden] { display: none; }
 .ink-picked .key { width: auto; height: 40px; padding: 0 12px; white-space: nowrap; background: var(--container-high); color: var(--on-surface); font-size: 14px; }
@@ -99,6 +103,11 @@
 .ink-keys { display: grid; flex-shrink: 0; grid-template-columns: 1fr 1fr 1fr 2fr; gap: 4px; height: 64px; padding: 0 8px 8px; }
 .ink-copy { font-size: 16px; font-weight: 500; }
 
+/* En un móvil estrecho, lo de abajo no cabe con el tanto por ciento. */
+@media (max-width: 384px) {
+  .ink-percent { display: none; }
+  .ink-face { padding: 0 8px; }
+}
 @media (max-height: 520px) {
   .ink .app-bar { height: 40px; }
   .ink-pens, .ink-pens .icon-button { height: 32px; }
