@@ -140,6 +140,8 @@ export default {
   'vector.bx': 'Hasta x',
   'vector.by': 'Hasta y',
   'vector.parts': 'Componentes',
+  'download.pdf': 'Descargar todo el lienzo en PDF',
+  'saved.pdf': 'PDF guardado',
   zoom: 'Ampliación',
   'zoom.in': 'Acercar',
   'zoom.out': 'Alejar',
