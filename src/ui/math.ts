@@ -24,6 +24,12 @@ function isApart(part: Box, before: Box | undefined): boolean {
   return (last.kind === 'name' && !opens(head) && !closes(head)) || (head.kind === 'name' && !opens(last));
 }
 
+/** Una coma que separa cosas. La de 3,14 no: va entre dos cifras. */
+function isComma(parts: readonly Box[], at: number): boolean {
+  const textAt = (i: number): string => { const part = parts[i]; return part?.kind === 'text' ? part.text : ''; };
+  return textAt(at) === ',' && at < parts.length - 1 && !(/\d$/.test(textAt(at - 1)) && /^\d/.test(textAt(at + 1)));
+}
+
 /** Dibuja una fórmula con HTML corriente: MathML depende de que el sistema tenga una fuente matemática. */
 export function draw(box: Box): HTMLElement {
   const element = document.createElement('span');
@@ -42,6 +48,8 @@ export function draw(box: Box): HTMLElement {
     // El signo de −x va pegado; el de 2 − x, no.
     if (isOperator(part) && box.parts.length > 2 && !isSign(box.parts, i)) child.className = 'math-operator';
     if (box.kind === 'row' && isApart(part, box.parts[i - 1])) child.classList.add('math-apart');
+    if (isComma(box.parts, i)) child.classList.add('math-comma');
+    if (box.kind === 'power' && i === 1 && /^′+$/.test(child.textContent!)) child.className = 'math-prime';
     element.append(child);
   });
   if (box.kind === 'accent') element.dataset['sign'] = element.lastElementChild!.textContent!;
@@ -66,6 +74,15 @@ function baseOf(part: Element): HTMLElement {
   return element;
 }
 
+/** La barra de «evaluado en»: mide lo que tiene delante, y sus valores van en sus extremos. */
+function growBar(bar: HTMLElement, scripts: HTMLElement, before: Element, letter: number): void {
+  const height = before.firstElementChild!.getBoundingClientRect().height / letter;
+  if (height < TALL) return;
+  Object.assign(bar.style, { display: 'inline-block', transform: `scaleY(${(height / 1.05).toFixed(2)})` });
+  if (scripts.matches('.math-pair')) Object.assign(scripts.style, { justifyContent: 'space-between', height: `${(height / 0.7).toFixed(2)}em`, verticalAlign: 'middle' });
+  else scripts.style.verticalAlign = `${(-(height / 2 - 0.35) / 0.7).toFixed(2)}em`;
+}
+
 /** Estira los paréntesis hasta cubrir lo que encierran. */
 function growFences(root: HTMLElement): void {
   for (const row of root.querySelectorAll('.math-row')) {
@@ -73,6 +90,8 @@ function growFences(root: HTMLElement): void {
     const open: { fence: HTMLElement; at: number }[] = [];
     parts.forEach((part, at) => {
       const fence = baseOf(part), text = fence.textContent ?? '';
+      const scripts = part.querySelector<HTMLElement>(':scope > .math-index > span + span, :scope > .math-scripts > .math-pair');
+      if (text === '|' && scripts && at > 0) return growBar(fence, scripts, parts[at - 1]!, parseFloat(getComputedStyle(row).fontSize));
       if (text in PAIRS) open.push({ fence, at });
       const from = open.findLastIndex((other) => PAIRS[other.fence.textContent!] === text);
       if (from < 0) return;
@@ -108,7 +127,9 @@ function spaceItalics(root: HTMLElement): void {
     const touches = (other: Element | null): boolean => other !== null && !other.matches('.math-operator') && !isItalic(baseOf(other));
     const lacking = (beyond: number): string => `${Math.max(beyond / PROBE + AIR, 0).toFixed(3)}em`;
     if (touches(next) && !part.parentElement!.matches('.math-index, .math-scripts')) letter.style.marginRight = lacking(actualBoundingBoxRight - width);
-    if (touches(before)) letter.style.marginLeft = lacking(actualBoundingBoxLeft);
+    // Lo anterior puede acabar en un subíndice: entonces es él quien queda al lado.
+    const scripted = before?.firstElementChild?.matches('.math-power, .math-index, .math-scripts');
+    if (touches(before) || scripted) letter.style.marginLeft = lacking(actualBoundingBoxLeft);
   }
 }
 

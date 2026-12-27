@@ -143,6 +143,60 @@ test.describe('la fórmula limpia se compone como en LaTeX', () => {
       }
     }
   });
+  test('los límites de una integral siguen su inclinación, igual de cerca de cada extremo', async ({ page }) => {
+    for (const sign of ['\\int', '\\iint', '\\oint']) {
+      const { sign: at, texts: [below, above] } = await measure(page, `${sign} _ { 0 } ^ { 1 } x`).then((all) => ({ ...all, texts: [...all.texts].slice(0, 2).sort((a, b) => b.top - a.top) }));
+      const lean = above!.left - below!.left;
+      expect(lean, sign).toBeGreaterThan(0.3);
+      expect(lean, sign).toBeLessThan(0.5);
+      expect(Math.abs((above!.middle - at!.top) - (at!.bottom - below!.middle)), sign).toBeLessThan(0.12);
+      // El de abajo se mete bajo el gancho, sin llegar al pie.
+      expect(below!.left - at!.left, sign).toBeGreaterThan(0.4);
+    }
+    const { texts: [alone], sign } = await measure(page, '\\int _ { C } x');
+    expect(alone!.left).toBeLessThan(sign!.right - 0.2);
+  });
+  test('una integral doble es un signo grande, y dos seguidas se juntan', async ({ page }) => {
+    const { sign: single } = await measure(page, '\\int x');
+    const { sign: double } = await measure(page, '\\iint x');
+    expect(double!.height).toBeCloseTo(single!.height, 1);
+    expect(double!.right - double!.left).toBeGreaterThan((single!.right - single!.left) * 1.3);
+    await measure(page, '\\int \\int _ { S } x');
+    const [first, second] = await page.locator('.ink-formula .math-big').evaluateAll((signs) => signs.map((element) => element.getBoundingClientRect().left / parseFloat(getComputedStyle(element).fontSize)));
+    expect(second! - first!).toBeGreaterThan(0.35);
+    expect(second! - first!).toBeLessThan(0.55);
+  });
+  test('la barra de «evaluado en» mide lo que tiene delante', async ({ page }) => {
+    await measure(page, '\\frac { d y } { d x } | _ { x = 0 }');
+    const [fraction, bar] = await page.evaluate(() => ['.math-fraction', '.math-index .math-text'].map((selector) => document.querySelector(`.ink-formula ${selector}`)!.getBoundingClientRect().height));
+    expect(bar! / fraction!).toBeGreaterThan(0.9);
+    expect(bar! / fraction!).toBeLessThan(1.4);
+  });
+  test('la comilla de derivada se nota y no toca ni la letra ni el paréntesis', async ({ page }) => {
+    for (const primes of ['\\prime', '\\prime \\prime']) {
+      await measure(page, `f ^ { ${primes} } ( x )`);
+      const [letter, ...rest] = await page.evaluate(() => {
+        const pen = document.createElement('canvas').getContext('2d')!, unit = parseFloat(getComputedStyle(document.querySelector('.ink-formula')!).fontSize);
+        return [...document.querySelectorAll<HTMLElement>('.ink-formula .math-text')].map((element) => {
+          const { fontStyle, fontWeight, fontSize, fontFamily } = getComputedStyle(element), size = parseFloat(fontSize) / 200 / unit;
+          pen.font = `${fontStyle} ${fontWeight} 200px ${fontFamily}`;
+          const { actualBoundingBoxAscent, actualBoundingBoxDescent, actualBoundingBoxLeft, actualBoundingBoxRight } = pen.measureText(element.textContent!);
+          const left = element.getBoundingClientRect().left / unit;
+          return { text: element.textContent, height: (actualBoundingBoxAscent + actualBoundingBoxDescent) * size, left: left - actualBoundingBoxLeft * size, right: left + actualBoundingBoxRight * size };
+        });
+      });
+      const marks = rest.filter(({ text }) => text === '′'), open = rest.find(({ text }) => text === '(')!;
+      // Ni como un exponente, que apenas se ve (0,17), ni tanto que pese más que la letra (0,38).
+      for (const { height } of marks) { expect(height).toBeGreaterThan(0.23); expect(height).toBeLessThan(0.32); }
+      expect(marks[0]!.left - letter!.right).toBeGreaterThan(0);
+      expect(open.left - marks.at(-1)!.right).toBeGreaterThan(0.02);
+    }
+  });
+  test('una coma deja hueco detrás, salvo la decimal', async ({ page }) => {
+    const gap = async (latex: string): Promise<number> => { const { texts } = await measure(page, latex); return texts[2]!.left - texts[1]!.right; };
+    expect(await gap('3 , 1 4')).toBeLessThan(0.05);
+    expect(await gap('x , y')).toBeGreaterThan(0.15);
+  });
   test('lo que lleva un límite va debajo y centrado, sin mover la línea', async ({ page }) => {
     await measure(page, 'x + l i m _ { n } x');
     const at = await page.evaluate(() => {

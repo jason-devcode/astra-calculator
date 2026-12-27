@@ -115,7 +115,9 @@ export function latexOf(tokens: readonly string[]): string {
     parts.push(name ? `\\${name}` : tokens[i]!);
     if (name) i += name.length - 1;
   }
-  return glue(parts).replace(/([[(|])\\begin\{matrix\}((?:(?!\\begin|\\end).)*)\\end\{matrix\}([\])|])/g, (whole, open: string, inside: string, close: string) => {
+  // Dos o tres integrales seguidas son una doble o una triple.
+  const text = glue(parts).replace(/(?:\\int(?![a-z])\s*){2,3}/g, (signs) => `\\${'i'.repeat(signs.split('\\int').length - 1)}nt${/\s$/.test(signs) ? ' ' : ''}`);
+  return text.replace(/([[(|])\\begin\{matrix\}((?:(?!\\begin|\\end).)*)\\end\{matrix\}([\])|])/g, (whole, open: string, inside: string, close: string) => {
     const kind = matrices[open + close];
     return kind ? `\\begin{${kind}}${inside}\\end{${kind}}` : whole;
   });

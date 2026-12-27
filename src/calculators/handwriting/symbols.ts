@@ -23,7 +23,7 @@ const operators = new Set(list('+ - = < > * \\times \\cdot \\pm \\mp \\div \\le 
 export const isOperator = (label: string): boolean => operators.has(label);
 const limited = new Set(list('\\sum \\prod \\bigcup \\bigcap \\bigoplus \\bigotimes \\bigwedge \\bigvee'));
 /** Los que se escriben más grandes que una letra. */
-export const isBig = (label: string): boolean => limited.has(label) || label === '\\int' || label === '\\oint';
+export const isBig = (label: string): boolean => limited.has(label) || /^\\o?i{1,3}nt$/.test(label);
 /** Los que llevan sus límites encima y debajo. */
 export const hasLimits = (label: string): boolean => limited.has(label);
 export const isOpening = (label: string): boolean => label === '(' || label === '[' || label === '\\{';
@@ -44,7 +44,7 @@ export const FUNCTIONS = list('arcsin arccos arctan sinh cosh tanh sin cos tan c
 const shown = new Map(Object.entries({
   '-': '−', '\\times': '×', '\\cdot': '·', '\\pm': '±', '\\mp': '∓', '\\div': '÷', '\\le': '≤', '\\ge': '≥', '\\ne': '≠', '\\approx': '≈', '\\sim': '∼', '\\simeq': '≃', '\\equiv': '≡', '\\cong': '≅',
   '\\rightarrow': '→', '\\leftarrow': '←', '\\Rightarrow': '⇒', '\\Leftrightarrow': '⇔', '\\leftrightarrow': '↔', '\\mapsto': '↦', '\\in': '∈', '\\notin': '∉', '\\ni': '∋', '\\subset': '⊂', '\\supset': '⊃', '\\subseteq': '⊆', '\\supseteq': '⊇', '\\cup': '∪', '\\cap': '∩',
-  '\\infty': '∞', '\\partial': '∂', '\\nabla': '∇', '\\int': '∫', '\\oint': '∮', '\\sum': '∑', '\\prod': '∏', '\\sqrt': '√', '\\forall': '∀', '\\exists': '∃', '\\emptyset': '∅', '\\circ': '∘', '\\bullet': '•', '\\prime': '′', '\\langle': '⟨', '\\rangle': '⟩', '\\{': '{', '\\}': '}', '\\frac': '−', '\\overline': '−',
+  '\\infty': '∞', '\\partial': '∂', '\\nabla': '∇', '\\int': '∫', '\\iint': '∬', '\\iiint': '∭', '\\oint': '∮', '\\sum': '∑', '\\prod': '∏', '\\sqrt': '√', '\\forall': '∀', '\\exists': '∃', '\\emptyset': '∅', '\\circ': '∘', '\\bullet': '•', '\\prime': '′', '\\langle': '⟨', '\\rangle': '⟩', '\\{': '{', '\\}': '}', '\\frac': '−', '\\overline': '−',
   '\\alpha': 'α', '\\beta': 'β', '\\gamma': 'γ', '\\delta': 'δ', '\\epsilon': 'ϵ', '\\varepsilon': 'ε', '\\zeta': 'ζ', '\\eta': 'η', '\\theta': 'θ', '\\vartheta': 'ϑ', '\\iota': 'ι', '\\kappa': 'κ', '\\lambda': 'λ', '\\mu': 'μ', '\\nu': 'ν', '\\xi': 'ξ', '\\pi': 'π', '\\rho': 'ρ', '\\sigma': 'σ', '\\tau': 'τ', '\\upsilon': 'υ', '\\phi': 'ϕ', '\\varphi': 'φ', '\\chi': 'χ', '\\psi': 'ψ', '\\omega': 'ω',
   '\\Gamma': 'Γ', '\\Delta': 'Δ', '\\triangle': '△', '\\Theta': 'Θ', '\\Lambda': 'Λ', '\\Xi': 'Ξ', '\\Pi': 'Π', '\\Sigma': 'Σ', '\\Phi': 'Φ', '\\Psi': 'Ψ', '\\Omega': 'Ω', '\\hbar': 'ℏ', '\\wedge': '∧', '\\vee': '∨', '\\neg': '¬', '\\oplus': '⊕', '\\otimes': '⊗', '\\perp': '⊥', '\\propto': '∝', '\\ll': '≪', '\\gg': '≫', '\\dagger': '†', '\\aleph': 'ℵ', '\\|': '‖', '\\%': '%', '\\&': '&', '\\#': '#',
 }));
