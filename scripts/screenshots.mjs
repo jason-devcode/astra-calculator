@@ -54,6 +54,7 @@ try {
     await page.locator('.ink[data-reader=image]').waitFor({ timeout: 60_000 });
     await read();
     await shot('handwriting-page');
+    await press('panel:menu');
     await press('clear');
     await page.evaluate((drawn) => {
       const canvas = Object.assign(document.createElement('canvas'), { width: 1200, height: 1500 }), pen = canvas.getContext('2d');
