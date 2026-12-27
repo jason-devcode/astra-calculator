@@ -5,7 +5,7 @@ import { draw, settle, type Box } from '@/ui/math';
 import { packBox } from '@/ui/math-pack';
 import { printOf, type Print } from '@/ui/math-print';
 import { pageCodec, PHOTO } from './codecs';
-import { blockOf, currentOf, exportItems, importItems, isLayer, reduce, restoreBook, saveBook, visibleOf, type Action, type Item, type State } from './book';
+import { blockOf, currentOf, exportItems, exportSession, importFile, isLayer, reduce, restoreBook, saveBook, visibleOf, type Action, type State } from './book';
 import { emptyPage, isPrinted, pick, wordOf, type Page } from './engine';
 import { circled } from './chooser';
 import { drawn, frameOfFigure, LEADING, moveFigure, SHAPES, TEXT, touchesFigure, type Figure, type Shape } from './figures';
@@ -42,6 +42,10 @@ const STEP = 1.25;
 const APART = 120;
 /** Alto de la letra de un texto por cada unidad de grosor del lápiz. */
 const LETTER = 4.8;
+const TOOLS = ['pen', 'eraser', 'hand', 'select', 'text', ...SHAPES] as const;
+/** Lo que se guarda además de lo escrito, y viaja con la sesión. */
+const DESK = ['size', 'tool', 'neat', 'view', 'paper', 'zooming', 'folded', 'full', 'fullFormula', 'clean', 'aid'] as const;
+const PANELS = ['pen', 'shapes', 'menu', 'paper', 'layers'] as const;
 const AIDS = ['none', 'loupe', 'offset'] as const;
 /** Con la tinta separada, cuánto sale por encima del dedo. */
 const LIFT = 56;
@@ -56,20 +60,48 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   let disposed = false;
   /** Si hay un trazo a medias. */
   let live = false;
-  let size = SIZES.find((value) => value === storage.get('size')) ?? SIZES[1]!;
-  let tool: 'pen' | 'eraser' | 'hand' | 'select' | 'text' | Shape = 'pen', neat = storage.get('neat') !== false;
+  let size = SIZES[1]!;
+  let tool: (typeof TOOLS)[number] = 'pen', neat = true;
   /** Lo que lleva tocado la goma desde que se apoyó. */
   let fading: ReadonlySet<number> = new Set(), rubbed: ReadonlySet<Figure> = new Set();
   /** Los trazos seleccionados, y lo que se llevan arrastrados. */
-  let picked: ReadonlySet<Stroke> = new Set(), pickedFigures: ReadonlySet<Figure> = new Set(), shaping = false, drag: { x: number; y: number; dx: number; dy: number } | null = null;
+  let picked: ReadonlySet<Stroke> = new Set(), pickedFigures: ReadonlySet<Figure> = new Set(), drag: { x: number; y: number; dx: number; dy: number } | null = null;
   let read: ReturnType<typeof createReader> | undefined;
   let reading: Reading = blank;
-  let view: View | undefined = storage.get('view') ? readView(storage.get('view')) : undefined;
-  let paper = readPaper(storage.get('paper')), papering = false, layering = false;
+  let view: View | undefined;
+  let paper = readPaper(undefined);
+  /** El panel desplegado bajo las herramientas: solo uno a la vez. */
+  let panel: (typeof PANELS)[number] | '' = '', zooming = false;
+  /** Si la fórmula y sus botones, abajo, están recogidos. */
+  let folded = false;
+  /** A pantalla completa solo quedan el papel y las herramientas; la fórmula, si se pide. */
+  let full = false, fullFormula = false;
+  /** Si se enseña la vista previa de la expresión actual, junto a ella. */
+  let peeking = false;
+  /** Dónde está cada expresión ya leída, para poner su botón. */
+  let tags: readonly { readonly at: number; readonly frame: Frame }[] = [];
+  const chipBox = root.querySelector<HTMLElement>('.ink-chips')!, card = root.querySelector<HTMLElement>('.ink-peek')!, cardFormula = card.querySelector<HTMLElement>('.math')!;
+  let chips: readonly { action: string }[] = [];
+  const unfolded = (): boolean => lens.open || (full ? fullFormula : !folded);
   /** Si se ven las fórmulas en limpio en vez de la letra. */
-  let cleaned = storage.get('clean') === true;
+  let cleaned = false;
   /** Cómo se ve lo que tapa el dedo. */
-  let aid = AIDS.find((name) => name === storage.get('aid')) ?? 'loupe';
+  let aid: (typeof AIDS)[number] = 'loupe';
+  /** Deja la mesa como estaba guardada. Lo que no se entienda, como al principio. */
+  function arrange(): void {
+    size = SIZES.find((value) => value === storage.get('size')) ?? SIZES[1]!;
+    tool = TOOLS.find((name) => name === storage.get('tool')) ?? 'pen';
+    neat = storage.get('neat') !== false;
+    view = storage.get('view') ? readView(storage.get('view')) : undefined;
+    paper = readPaper(storage.get('paper'));
+    zooming = storage.get('zooming') === true;
+    folded = storage.get('folded') === true;
+    full = storage.get('full') === true;
+    fullFormula = storage.get('fullFormula') === true;
+    cleaned = storage.get('clean') === true;
+    aid = AIDS.find((name) => name === storage.get('aid')) ?? 'loupe';
+  }
+  arrange();
   /** Las expresiones de la hoja, y un trazo de la que se está usando. */
   let groups: readonly (readonly number[])[] = [], groupedFor: Page | undefined, anchor: Stroke | undefined;
   /** Símbolo que se está corrigiendo. */
@@ -81,7 +113,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   /** La imagen de la que salieron esos trazos, y la nota donde ya están guardados. */
   let origin: { strokes: ReadonlySet<Stroke>; picture: Blob } | undefined, kept: { strokes: ReadonlySet<Stroke>; replace: Replace } | undefined;
   /** Clave del aviso, para que cambie con el idioma. */
-  let status: '' | 'loading' | 'load.failed' | 'copied' | 'copy.failed' | 'saved' | 'save.failed' | 'full' | 'import.failed' | Notice = 'loading';
+  let status: '' | 'loading' | 'load.failed' | 'copied' | 'copy.failed' | 'saved' | 'save.failed' | 'full' | 'opened' | 'import.failed' | Notice = 'loading';
 
   /** La expresión con la que se trabaja: la última escrita o tocada. */
   function current(): readonly number[] {
@@ -95,9 +127,35 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     const { page, past, next, book } = store.state;
     const filled = page.strokes.length > 0, any = filled || Boolean(page.figures?.length);
     update({
-      ...lens.view, empty: !any && !live && !writing && !lens.open, filled: any && !lens.open, readable: Boolean(reading.latex) && (filled || lens.open), canUndo: past.length > 0 && !lens.open, canRedo: next.length > 0 && !lens.open, tool: tool === 'pen' ? size : tool, hasPicked: picked.size + pickedFigures.size > 0 && !lens.open, hasInk: picked.size > 0, shaping: shaping && !lens.open, isShaping: shaping || tool === 'text' || SHAPES.some((name) => name === tool), neat, cleaned, printed: isPrinted(store.state.page, picked.size ? pickedOnes() : current()), papering: papering && !lens.open, layering: layering && !lens.open, layerName: currentOf(book).name || i18n.t('layer.name', { number: currentOf(book).id }), ...layerRows(book), kind: paper.kind, gap: paper.gap, ruled: paper.kind !== 'blank', magnet: paper.magnet, look: paper.notebook ? 'notebook' : 'plain', aid, zoom: `${Math.round(eye().zoom * 100)} %`, paper: !lens.open, choosing: chosen !== undefined, typing: typing && filled && !lens.open, editable: current().length > 0 && !lens.open, latex: typed() ?? reading.latex,
+      ...lens.view, empty: !any && !live && !writing && !lens.open, filled: any && !lens.open, readable: Boolean(reading.latex) && (filled || lens.open), canUndo: past.length > 0 && !lens.open, canRedo: next.length > 0 && !lens.open, tool: tool === 'pen' ? size : tool, hasPicked: picked.size + pickedFigures.size > 0 && !lens.open, hasInk: picked.size > 0, isPen: tool === 'pen', panel, zooming, unfolded: unfolded(), chips, chipped: !lens.open && !live && (tool === 'pen' || tool === 'hand'), peeking: peeking && !lens.open && Boolean(reading.latex), full: full && !lens.open, barred: !full || lens.open, isMenu: panel === 'menu' || panel === 'paper' || panel === 'layers', isShaping: panel === 'shapes' || tool === 'text' || SHAPES.some((name) => name === tool), neat, cleaned, printed: isPrinted(store.state.page, picked.size ? pickedOnes() : current()), ...layerRows(book), kind: paper.kind, gap: paper.gap, ruled: paper.kind !== 'blank', magnet: paper.magnet, look: paper.notebook ? 'notebook' : 'plain', aid, zoom: `${Math.round(eye().zoom * 100)} %`, paper: !lens.open, choosing: chosen !== undefined, typing: typing && filled && !lens.open, editable: current().length > 0 && !lens.open, latex: typed() ?? reading.latex,
       choices: chosen === undefined ? none : choicesFor(reading.options(chosen)), status: status && i18n.t(status), reader: watcher.ready ? 'image' : 'strokes',
     });
+    if (peeking && cardFormula.firstElementChild) settle(cardFormula);
+    placeChips();
+  }
+  /** Cada botón, encima de su expresión, y la vista previa, donde quepa. Solo se mueven: no se rehacen. */
+  function placeChips(): void {
+    const { zoom, x, y } = eye(), buttons = [...chipBox.querySelectorAll('button')], wide = host.clientWidth, high = host.clientHeight;
+    const onScreen = ({ left, top, right, bottom }: Frame): Frame => ({ left: (left - x) * zoom, top: (top - y) * zoom, right: (right - x) * zoom, bottom: (bottom - y) * zoom });
+    tags.forEach(({ frame }, i) => {
+      const button = buttons[i], { left, top, right, bottom } = onScreen(frame);
+      if (!button) return;
+      // Muy lejos o fuera de la vista, sobra.
+      button.hidden = right < 0 || left > wide || bottom < 0 || top > high || bottom - top < 16;
+      button.style.translate = `${Math.max(4, left - 8)}px ${Math.max(4, top - 34)}px`;
+    });
+    if (!card.offsetWidth) return;
+    const { strokes } = store.state.page, group = current();
+    if (!group.length || !group.every((i) => i < strokes.length)) return;
+    const { left, top, bottom } = onScreen(boundsOf(strokes, group)), { offsetWidth, offsetHeight } = card, under = bottom + 12;
+    const place = under + offsetHeight < high - 8 ? under : top - 12 - offsetHeight;
+    card.style.translate = `${Math.max(8, Math.min(left - 8, wide - offsetWidth - 8))}px ${Math.max(8, Math.min(place, high - offsetHeight - 8))}px`;
+  }
+  /** Enseña la vista previa de la expresión actual, o la quita. */
+  function peek(on: boolean): void {
+    peeking = on;
+    show();
+    paint();
   }
   const none: readonly never[] = [];
   /** Las filas del panel de capas. Cambiar un nombre no las rehace: el campo perdería el foco. */
@@ -133,6 +191,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     }
     formula.replaceChildren(...content);
     settle(formula);
+    cardFormula.replaceChildren(...(peeking && reading.box ? [draw(reading.box)] : []));
   }
 
   function display(next: Reading): void {
@@ -237,6 +296,9 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     under = shown.slice(0, Math.max(at, 0)).map(inked);
     over = shown.slice(at + 1).map(inked);
     cleanFor = store.state.page.strokes;
+    const { strokes } = store.state.page;
+    tags = groups.flatMap((group, at) => (scribe.reading(store.state.page, group)?.latex ? [{ at, frame: boundsOf(strokes, group) }] : []));
+    if (chips.length !== tags.length || tags.some(({ at }, i) => chips[i]!.action !== `peek:${at}`)) chips = tags.map(({ at }) => ({ action: `peek:${at}` }));
     sketch.redraw();
   }
 
@@ -311,11 +373,11 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     readPage();
   }
   const opener = root.querySelector<HTMLInputElement>('.ink-open')!;
-  /** Descarga unas capas en un archivo. */
-  async function takeOut(items: readonly Item[]): Promise<void> {
-    const name = (items.length === 1 && items[0]!.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim()) || new Intl.DateTimeFormat('sv').format();
+  /** Descarga unas capas, o la sesión, en un archivo. */
+  async function takeOut(content: string, called = ''): Promise<void> {
+    const name = called.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || new Intl.DateTimeFormat('sv').format();
     try {
-      await (await import('@/ui/save')).saveFile(new Blob([exportItems(items)], { type: 'application/json' }), `astra-${name}.json`);
+      await (await import('@/ui/save')).saveFile(new Blob([content], { type: 'application/json' }), `astra-${name}.json`);
       status = 'saved';
     } catch {
       status = 'save.failed';
@@ -323,10 +385,70 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     if (!disposed) paint();
   }
   async function takeIn(file: File): Promise<void> {
-    const items = importItems(await file.text());
+    const { items, session } = importFile(await file.text());
     if (disposed) return;
+    if (session) return resume(session);
     if (items.some(isLayer)) return switchTo(() => { store.dispatch({ type: 'import', items }); lookAtAll(); });
     status = 'import.failed';
+    paint();
+  }
+
+  /** Entra o sale de pantalla completa. Lo escrito no se mueve de donde se ve. */
+  function fill(on: boolean): void {
+    if (on === full) return;
+    const { top } = host.getBoundingClientRect();
+    full = on;
+    panel = '';
+    typing = false;
+    storage.set('full', full);
+    paint();
+    look(panned(eye(), 0, top - host.getBoundingClientRect().top));
+    // En un ordenador, también sin la ventana. En el móvil la app ya la ocupa toda.
+    if (!matchMedia('(pointer: fine)').matches) return;
+    if (full) void document.documentElement.requestFullscreen?.().catch(() => undefined);
+    else if (document.fullscreenElement) void document.exitFullscreen();
+  }
+  /** Lo que se guarda en un archivo para seguir después, aquí o en otro sitio. */
+  function sessionFile(): string {
+    finish();
+    storage.set('view', eye());
+    return exportSession(store.state.book, Object.fromEntries(DESK.map((name) => [name, storage.get(name)])));
+  }
+  /** Pone una sesión en lugar de la que hay. Deshacer devuelve lo escrito antes. */
+  function resume({ book, desk }: { book: State['book']; desk: Readonly<Record<string, unknown>> }): void {
+    switchTo(() => store.dispatch({ type: 'open', book }));
+    for (const name of DESK) storage.set(name, desk[name] ?? null);
+    arrange();
+    panel = '';
+    status = 'opened';
+    paint();
+    // Puede venir de otra pantalla: si aquí no se ve nada, se busca.
+    const looks = seen(eye(), host.clientWidth, host.clientHeight), { page } = store.state;
+    if ((page.strokes.length || page.figures?.length) && !page.strokes.some((stroke) => meets(frameOf([stroke]), looks)) && !page.figures?.some((figure) => meets(frameOfFigure(figure), looks))) lookAtAll();
+    refresh();
+  }
+  function typeLatex(): void {
+    typing = !typing;
+    chosen = undefined;
+    show();
+    paint();
+    if (typing) root.querySelector<HTMLElement>('.ink-latex')!.focus();
+  }
+  function open(next: typeof panel): void {
+    panel = next;
+    paint();
+  }
+  /** Coge una herramienta. Lo desplegado se recoge: ya se ha elegido. */
+  function take(next: string | number): void {
+    finish();
+    panel = '';
+    tool = TOOLS.find((name) => name === next) ?? 'pen';
+    storage.set('tool', tool);
+    if (tool !== 'select') select([]);
+    if (tool === 'pen') {
+      size = Number(next);
+      storage.set('size', size);
+    }
     paint();
   }
 
@@ -624,14 +746,49 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     },
     clean() {
       cleaned = !cleaned;
+      panel = '';
       storage.set('clean', cleaned);
       refresh();
       paint();
     },
-    download: () => void download(),
-    papering() { papering = !papering; layering = false; paint(); },
-    shaping() { shaping = !shaping; paint(); },
-    layering() { layering = !layering; papering = false; paint(); },
+    download() { open(''); void download(); },
+    // Pulsar el que ya está abierto, o «Más» desde uno de los suyos, lo cierra.
+    panel(name) {
+      const same = name === panel || (name === 'menu' && (panel === 'paper' || panel === 'layers'));
+      open(same ? '' : PANELS.find((known) => known === name) ?? '');
+    },
+    // El lápiz, si ya se está usando, enseña sus opciones.
+    pen() {
+      if (tool === 'pen') return open(panel === 'pen' ? '' : 'pen');
+      take(size);
+    },
+    fold() {
+      if (full) storage.set('fullFormula', fullFormula = !fullFormula);
+      else storage.set('folded', folded = !folded);
+      typing = false;
+      chosen = undefined;
+      show();
+      paint();
+    },
+    full: () => fill(!full),
+    peek(at) {
+      const [first] = groups[Number(at)] ?? [], stroke = store.state.page.strokes[first ?? -1];
+      if (!stroke) return;
+      const same = peeking && groups[Number(at)] === current();
+      anchor = stroke;
+      typing = false;
+      peeking = !same;
+      sketch.redraw();
+      present();
+    },
+    // Corregir se hace abajo, así que se despliega.
+    correct() {
+      peeking = false;
+      if (full) storage.set('fullFormula', fullFormula = true);
+      else storage.set('folded', folded = false);
+      if (!typing) typeLatex();
+    },
+    zooming() { storage.set('zooming', zooming = !zooming); paint(); },
     layer: () => switchTo(() => store.dispatch({ type: 'layer', name: '' })),
     folder: () => store.dispatch({ type: 'folder', name: '' }),
     use: (id) => switchTo(() => store.dispatch({ type: 'use', id: Number(id) })),
@@ -641,33 +798,19 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     down: (id) => store.dispatch({ type: 'shift', id: Number(id), by: 1 }),
     dropItem: (id) => switchTo(() => store.dispatch({ type: 'drop', id: Number(id) })),
     rename: (id, name) => store.dispatch({ type: 'rename', id: Number(id), name }),
-    take: (id) => void takeOut(id ? blockOf(store.state.book.items, Number(id)) : store.state.book.items),
+    take(id) { const items = blockOf(store.state.book.items, Number(id)); void takeOut(exportItems(items), items[0]?.name); },
+    session() { open(''); void takeOut(sessionFile()); },
     bringIn: () => opener.click(),
     kind: (kind) => setPaper({ kind: kind as Paper['kind'] }),
     gap: (_, value) => setPaper({ gap: Number(value) }),
     notebook: () => setPaper({ notebook: !paper.notebook, ...(!paper.notebook && paper.kind === 'blank' && { kind: 'lines' as const }) }),
     magnet: () => setPaper({ magnet: !paper.magnet }),
     aid(next) { aid = AIDS.find((name) => name === next) ?? 'none'; storage.set('aid', aid); paint(); },
-    tool(next) {
-      finish();
-      tool = next === 'eraser' || next === 'hand' || next === 'select' || next === 'text' || isShape(next) ? next : 'pen';
-      if (tool !== 'select') select([]);
-      if (tool === 'pen') {
-        size = Number(next);
-        storage.set('size', size);
-      }
-      paint();
-    },
-    clear: () => store.dispatch({ type: 'clear' }),
-    picture: () => lens.actions[lens.view['canFilm'] ? 'camera' : 'photo']!('', ''),
+    tool: (next) => take(next),
+    clear() { panel = ''; store.dispatch({ type: 'clear' }); },
+    picture: () => { panel = ''; lens.actions[lens.view['canFilm'] ? 'camera' : 'photo']!('', ''); },
     copy: () => void copy(),
-    typing() {
-      typing = !typing;
-      chosen = undefined;
-      show();
-      paint();
-      if (typing) root.querySelector<HTMLElement>('.ink-latex')!.focus();
-    },
+    typing: () => typeLatex(),
     type: (_, text) => store.dispatch({ type: 'type', strokes: current(), text }),
     save,
     choose(index) {
@@ -730,6 +873,8 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   });
 
   // En táctil, el ratón de mentira llega al levantar el dedo y le quitaría el foco al texto recién abierto.
+  // Al volver al papel, lo desplegado se recoge.
+  host.addEventListener('pointerdown', () => { if (peeking) peek(false); if (panel) open(''); }, { signal: stop.signal });
   host.addEventListener('mousedown', (event) => event.preventDefault(), { signal: stop.signal });
   field.addEventListener('input', placeField, { signal: stop.signal });
   field.addEventListener('blur', finish, { signal: stop.signal });
@@ -745,10 +890,20 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
       store.dispatch({ type: 'erase', gone: pickedOnes(), figures: [...pickedFigures] });
       return select([]);
     }
+    if (event.key === 'Escape' && host.clientWidth && !isEditing() && (panel || peeking || full)) return panel ? open('') : peeking ? peek(false) : fill(false);
     if (!(event.ctrlKey || event.metaKey) || !host.clientWidth || isEditing() || lens.open) return;
     const act = { z: event.shiftKey ? 'redo' : 'undo', y: 'redo' }[event.key.toLowerCase()] as 'undo' | 'redo' | undefined;
     if (act) { select([]); event.preventDefault(); store.dispatch({ type: act }); }
   }, { signal: stop.signal });
+
+  // Al dejar la app no se pierde lo que estaba a medias: un texto abierto, o por dónde se iba.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'hidden') return;
+    finish();
+    if (view) storage.set('view', view);
+  }, { signal: stop.signal });
+  // Salir con Escape o desde el sistema cuenta igual.
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) fill(false); }, { signal: stop.signal });
 
   const theme = new MutationObserver(refresh);
   theme.observe(document.documentElement, { attributeFilter: ['data-theme'] });

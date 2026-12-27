@@ -29,7 +29,9 @@ export type Action = PageAction
   | { readonly type: 'use' | 'hide' | 'drop' | 'indent'; readonly id: number }
   | { readonly type: 'rename'; readonly id: number; readonly name: string }
   | { readonly type: 'shift'; readonly id: number; readonly by: 1 | -1 }
-  | { readonly type: 'import'; readonly items: readonly Item[] };
+  | { readonly type: 'import'; readonly items: readonly Item[] }
+  /** En lugar de lo que hay. */
+  | { readonly type: 'open'; readonly book: Book };
 
 export const ITEMS = 60, NAME = 60;
 const UNDO = 100;
@@ -107,6 +109,7 @@ export function reduce(state: State, action: Action): State {
       const kept = layers.length ? left : [...left, { ...first, id: nextId(items) }];
       return turn({ items: kept, current: layers.some(({ id }) => id === current) ? current : kept.filter(isLayer)[Math.min(at(current), kept.filter(isLayer).length - 1)]?.id ?? kept.filter(isLayer)[0]!.id });
     }
+    case 'open': return turn(action.book);
     case 'import': {
       const room = action.items.slice(0, ITEMS - items.length), from = nextId(items), fresh = room.map((item, i) => ({ ...item, id: from + i })), layer = fresh.find(isLayer);
       return layer ? turn({ items: [...fresh, ...items], current: layer.id }) : state;
@@ -157,20 +160,28 @@ export function saveBook(storage: KeyValueStore, before: Book, after: Book): boo
   return fits;
 }
 
-/** Capas en un archivo, para llevarlas a otra hoja. */
-export const exportItems = (items: readonly Item[]): string => JSON.stringify({ app: 'astra-handwriting', version: 1, items: items.map((item) => (isLayer(item) ? { ...item, page: pageCodec.encode(item.page) } : item)) });
+/** Cómo está la mesa: papel, vista, herramienta… Cada cosa la comprueba quien la usa. */
+export type Desk = Readonly<Record<string, unknown>>;
+const written = (items: readonly Item[]): unknown[] => items.map((item) => (isLayer(item) ? { ...item, page: pageCodec.encode(item.page) } : item));
 
-/** Las que haya en un archivo; ninguna si no es de los nuestros. */
-export function importItems(text: string): Item[] {
+/** Capas en un archivo, para llevarlas a otra hoja. */
+export const exportItems = (items: readonly Item[]): string => JSON.stringify({ app: 'astra-handwriting', version: 1, items: written(items) });
+/** La sesión entera, para seguir en otro sitio tal como está. */
+export const exportSession = ({ items, current }: Book, desk: Desk): string => JSON.stringify({ app: 'astra-handwriting', version: 1, items: written(items), current, desk });
+
+/** Las capas que haya en un archivo; ninguna si no es de los nuestros. Si es una sesión, también lo demás. */
+export function importFile(text: string): { items: Item[]; session?: { book: Book; desk: Desk } } {
   try {
-    const { app, items } = JSON.parse(text) as { app?: unknown; items?: unknown };
-    if (app !== 'astra-handwriting' || !Array.isArray(items)) return [];
-    const read = items.flatMap((item) => {
+    const { app, items, current, desk } = JSON.parse(text) as Record<string, unknown>;
+    if (app !== 'astra-handwriting' || !Array.isArray(items)) return { items: [] };
+    const read = tidyUp(items.slice(0, ITEMS).flatMap((item) => {
       const page = pageCodec.decode((item as { page?: unknown } | null)?.page), found = readItem(item, () => page);
       return found.length && isLayer(found[0]!) && !page ? [] : found;
-    });
-    return tidyUp(read);
+    }));
+    if (typeof desk !== 'object' || desk === null || !read.some(isLayer) || new Set(read.map(({ id }) => id)).size < read.length) return { items: read };
+    const book: Book = { items: read, current: Number(current) };
+    return { items: read, session: { book: { ...book, current: currentOf(book).id }, desk: desk as Desk } };
   } catch {
-    return [];
+    return { items: [] };
   }
 }

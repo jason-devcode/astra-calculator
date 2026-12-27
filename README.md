@@ -98,19 +98,22 @@ Write a formula by hand and get its LaTeX. It is read on your device, with nothi
 
 The page has no edges: zoom from 10% to 3000% and write as many formulas as you like, each in its own place.
 
+- **Room to write.** One row of tools; everything else unfolds when you need it. Fold the formula away, or go full screen and keep writing.
 - **Several formulas.** The app works out which strokes belong together. If it gets it wrong, circle them and say so.
+- **LaTeX at a glance.** Every formula has a small `TeX` button that previews it, copies it or lets you correct it.
 - **LaTeX on the page.** Turn any formula into LaTeX right where you wrote it, move it, correct it, and go back to your handwriting whenever you want. Download the page as an image.
 - **Notebook paper.** Squares or ruled lines at the spacing you choose, with a magnet that settles each formula on its line.
 - **Select and move.** Circle what you wrote to move, duplicate or delete it. Undo and redo everything.
 - **Text and shapes.** Add notes, arrows, boxes, circles and speech bubbles around your formulas. They are never read as math.
 - **Layers.** Name them, hide them, group them in folders, and export or import them.
+- **Sessions.** Everything is saved as you go and comes back as you left it. Export the whole session to a file and open it on another device.
 - **Your finger does not get in the way.** A loupe shows what it covers, or the ink can come out just above it.
 
 It also reads paper:
 
 - **Photo.** Load one and circle the formula you want.
 - **Camera.** Read live or take a picture, with an optional focus box and brightness, contrast and, where the camera allows it, exposure. Your settings are remembered.
-- **Correct it.** Pick another reading for a symbol, or press the pencil and type the LaTeX yourself.
+- **Correct it.** Pick another reading for a symbol, or press the keyboard button and type the LaTeX yourself.
 - **Keep it.** Save the formula to your sheets with the piece of image it came from, and export every sheet as a `.zip` with the text, the data and the images.
 
 Short, sharp formulas read well. Long or blurry lines still come out with many mistakes, and the camera has not been tried on many phones yet.
