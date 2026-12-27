@@ -136,6 +136,12 @@ describe('documentación', () => {
     for (const job of jobs) expect(job).toContain("if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))");
   });
 
+  it('las descargas del README son de la versión actual', () => {
+    const { version } = JSON.parse(read('package.json')), links = [...read('README.md').matchAll(/releases\/download\/(\S+?)[)"]/g)].map((m) => m[1]!);
+    expect(new Set(links).size).toBe(7); // los siete archivos de cada versión
+    expect(links.filter((link) => !link.startsWith(`v${version}/astra-calculator-${version}-`))).toEqual([]);
+  });
+
   it('la versión visible coincide con el atributo', () => {
     for (const row of pages.get(resolve('docs/dependencies.html'))!.querySelectorAll('[data-version]')) {
       expect(row.children[1]!.textContent).toBe(row.getAttribute('data-version'));

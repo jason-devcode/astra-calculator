@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="docs.css">
 </head>
 <body>
-<nav><a href="index.html">Inicio</a> · <a href="architecture.html">Arquitectura</a> · <a href="testing.html">Tests</a> · <a href="dependencies.html">Dependencias</a> · <a href="handwriting.html">Escritura a mano</a> · <a href="tasks.html">Tareas</a></nav>
+<nav><a href="index.html">Inicio</a> · <a href="architecture.html">Arquitectura</a> · <a href="testing.html">Tests</a> · <a href="dependencies.html">Dependencias</a> · <a href="handwriting.html">Escritura a mano</a> · <a href="sheets.html">Hojas</a> · <a href="tasks.html">Tareas</a></nav>
 <main>
 <h1>Tests</h1>
 <section id="test-types" data-kind="guide">
@@ -34,6 +34,8 @@
     <li>Los tests de navegador usan el Chrome del sistema (<code>channel: 'chrome'</code>).</li>
     <li>Abren la app en el puerto 4321. Si lo ocupa otro programa, abrirían su web: se cambia con <code>PORT=4322 pnpm test:module programmer</code>.</li>
     <li>Los de rendimiento pueden fallar si la máquina está saturada: repítelos solos con <code>pnpm test resources</code> o <code>pnpm test:e2e -g "muy por debajo" --workers=1</code> antes de tocar el límite.</li>
+    <li>Escritura se comprueba con fórmulas de una persona (<code>tests/real.json</code>). Las fotos son papel dibujado por <code>tests/paper.ts</code>, con sombra, cuadrícula o tiza; la cámara, un lienzo que hace de vídeo. Ninguno mide el acierto: eso está en <a href="handwriting.html#handwriting-photos">escritura a mano</a>.</li>
+    <li>Lo que hace <code>Files.kt</code> en Android solo se prueba desde el lado de la página, con un receptor de mentira.</li>
     <li><code>fc.assert</code> es asíncrono en fast-check 5: siempre <code>return fc.assert(…)</code> o <code>await</code>.</li>
   </ul>
 </section>
