@@ -8,7 +8,7 @@ interface Moves {
   tap(x: number, y: number): void;
   /** Si ahora un dedo o el ratón mueven el papel en vez de escribir. */
   holds(): boolean;
-  /** Si hay un trazo a medias: el segundo dedo es la mano apoyada. */
+  /** Si hay un trazo a medias con un lápiz: los dedos son la mano apoyada. */
   writes(): boolean;
 }
 
@@ -32,8 +32,15 @@ export function bindGestures(host: HTMLElement, moves: Moves): Dispose {
   }, { signal, passive: false });
 
   host.addEventListener('pointerdown', (event) => {
-    if (event.pointerType === 'touch') fingers.set(event.pointerId, place(event));
-    if (fingers.size > 1) { drag = null; return; }
+    if (event.pointerType === 'touch') {
+      if (event.isPrimary) fingers.clear(); // el primero que se apoya: no queda ninguno de antes
+      fingers.set(event.pointerId, place(event));
+    }
+    if (fingers.size > 1) {
+      drag = null;
+      if (moves.holds()) event.stopImmediatePropagation(); // con la mano, el segundo dedo tampoco escribe
+      return;
+    }
     if (event.button === 1 || (event.button === 0 && (space || moves.holds()))) {
       event.preventDefault();
       event.stopImmediatePropagation(); // el lápiz no se entera
