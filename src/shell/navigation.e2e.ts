@@ -17,6 +17,14 @@ test('el menú cambia de calculadora y al volver a abrir sigue la última', asyn
   await expect.poll(() => active(page)).toBe(ids.at(-1));
 });
 
+test('pulsar en el menú la calculadora que ya está abierta lo cierra', async ({ page }) => {
+  await page.goto('/#programmer');
+  await expect(page.locator('[data-calculator=programmer][data-mounted]')).toBeVisible();
+  await page.getByRole('button', { name: 'Cambiar de calculadora' }).filter({ visible: true }).click();
+  await page.locator('#nav a[href="#programmer"]').click();
+  await expect(page.locator('#nav')).toBeHidden();
+});
+
 test('si la última ya no existe, abre la primera', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => localStorage.setItem('astra.shell.calculator', '"borrada"'));

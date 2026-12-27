@@ -65,4 +65,6 @@ const bridge = createSheetsBridge(sheets.add, (id) => (location.hash = id));
 const host = createHost(slots, (id) => createServices(id, i18n.scope(id), bridge.scope(id)));
 initTheme(storage, i18n.scope('ui'));
 addEventListener('hashchange', route);
+// Pulsar la que ya está abierta no cambia la dirección: el menú se cierra aquí.
+nav.addEventListener('click', (event) => { if ((event.target as Element).closest('a')) nav.hidePopover(); });
 await route();
