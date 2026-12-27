@@ -144,6 +144,31 @@ test('lo de abajo se recoge para dejar sitio al papel, y se recuerda', async ({ 
   await expect(formula(page)).toHaveText('7+');
 });
 
+test('a pantalla completa se sigue escribiendo, y al salir todo vuelve a su sitio', async ({ page }) => {
+  await write(page, seven(60, 90));
+  await expect(formula(page)).toHaveText('7');
+  const top = () => page.evaluate(() => { // dónde se ve lo escrito, en la ventana
+    const { y, zoom } = JSON.parse(localStorage.getItem('astra.handwriting.view') ?? '{}'), [stroke] = JSON.parse(localStorage.getItem('astra.handwriting.page')!).strokes;
+    return document.querySelector('.ink-canvas')!.getBoundingClientRect().top + (stroke[1] - y) * zoom;
+  });
+  const before = (await page.locator('.ink-canvas').boundingBox())!, full = page.getByRole('button', { name: 'Pantalla completa' });
+  await full.click();
+  const { height } = page.viewportSize()!;
+  await expect.poll(async () => (await page.locator('.ink-canvas').boundingBox())!.y).toBe(0);
+  await expect.poll(async () => (await page.locator('.ink-canvas').boundingBox())!.height).toBeGreaterThanOrEqual(height);
+  await expect(page.getByRole('heading', { name: 'Escritura' })).toBeHidden();
+  await expect.poll(top).toBeCloseTo(before.y + 90, 0);
+  await write(page, ...plus(115, before.y + 94));
+  await page.getByRole('button', { name: 'Fórmula y sus botones' }).click(); // también se puede pedir aquí
+  await expect(formula(page)).toHaveText('7+');
+  await page.getByRole('button', { name: 'Goma' }).click(); // las herramientas siguen a mano
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: 'Escritura' })).toBeVisible();
+  await expect.poll(top).toBeCloseTo(before.y + 90, 0);
+  await expect(formula(page)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Copiar LaTeX' })).toBeVisible();
+});
+
 test('dos fórmulas separadas se leen cada una por su lado', async ({ page }) => {
   await write(page, seven(30, 40), ...plus(85, 44), seven(150, 40));
   await expect(formula(page)).toHaveText('7+7');

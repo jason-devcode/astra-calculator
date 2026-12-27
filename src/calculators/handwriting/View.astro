@@ -12,8 +12,8 @@ import './style.css';
 const t = texts(manifest.id, es);
 ---
 <div class="ink" data-set="reader">
-  <AppBar title={manifest.title} />
-  <div class="ink-head" data-show="paper">
+  <div data-show="barred"><AppBar title={manifest.title} /></div>
+  <div class="ink-head" data-show="paper" data-set="float=full">
   <div class="ink-pens" role="group" {...mark({ label: t('tools') })}>
     <button type="button" class="icon-button" data-do="undo" data-enabled="canUndo" {...mark({ label: t('undo'), title: t('undo') })}><Icon drawing={{ d: 'M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-4' }} /></button>
     <button type="button" class="icon-button" data-do="redo" data-enabled="canRedo" {...mark({ label: t('redo'), title: t('redo') })}><Icon drawing={{ d: 'M16 5l4 4-4 4M20 9H10a5 5 0 0 0 0 10h4' }} /></button>
@@ -96,11 +96,12 @@ const t = texts(manifest.id, es);
       <button type="button" class="icon-button" data-do="fold" data-pressed="unfolded" {...mark({ label: t('fold'), title: t('fold') })}><Icon drawing={{ d: 'M4 5h16v14H4zM4 14h16M9 16.5h6' }} /></button>
     </div>
     <div class="ink-corner" data-show="paper" role="group" {...mark({ label: t('zoom') })}>
-      <button type="button" class="icon-button" data-do="zoom:fit" data-show="zooming" data-enabled="filled" {...mark({ label: t('zoom.fit'), title: t('zoom.fit') })} hidden><Icon drawing={{ d: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M9 9l6 6M15 9l-6 6' }} /></button>
+      <button type="button" class="icon-button" data-do="zoom:fit" data-show="zooming" data-enabled="filled" {...mark({ label: t('zoom.fit'), title: t('zoom.fit') })} hidden><Icon drawing={{ d: 'M3 5v14M21 5v14M7 12h10M10 9l-3 3 3 3M14 9l3 3-3 3' }} /></button>
       <button type="button" class="icon-button" data-do="zoom:reset" data-show="zooming" {...mark({ label: t('zoom.reset'), title: t('zoom.reset') })} hidden><Icon drawing={{ d: 'M6 8.5 8.5 7v10M15.5 8.5 18 7v10M12 10h.01M12 14.5h.01' }} /></button>
       <button type="button" class="icon-button" data-do="zoom:out" data-show="zooming" {...mark({ label: t('zoom.out'), title: t('zoom.out') })} hidden><Icon drawing={{ d: 'M6 12h12' }} /></button>
       <button type="button" class="icon-button" data-do="zoom:in" data-show="zooming" {...mark({ label: t('zoom.in'), title: t('zoom.in') })} hidden><Icon drawing={{ d: 'M6 12h12M12 6v12' }} /></button>
       <button type="button" class="ink-percent" data-do="zooming" data-pressed="zooming" data-text="zoom" {...mark({ title: t('zoom') })}></button>
+      <button type="button" class="icon-button" data-do="full" data-pressed="full" {...mark({ label: t('screen'), title: t('screen') })}><Icon drawing={{ d: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5' }} /></button>
     </div>
     <div class="ink-photo" data-show="empty">
       <button type="button" class="key" data-do="camera" data-show="canFilm" {...mark({ text: t('camera') })} hidden>{textOf(t('camera'))}</button>

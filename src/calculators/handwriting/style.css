@@ -1,5 +1,6 @@
 /* La hoja ocupa todo lo que sobra; la fórmula y los botones van abajo, al alcance del pulgar. */
 .ink {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -18,6 +19,9 @@
 .ink-pens [aria-pressed='true'] { color: var(--primary); }
 /* Lo desplegado va encima del papel, que así no se mueve ni cambia de tamaño. */
 .ink-head { position: relative; z-index: 2; flex-shrink: 0; }
+/* A pantalla completa, las herramientas flotan sobre el papel. */
+.ink-head[data-float='true'] { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: 8px; left: 8px; width: auto; max-width: 480px; margin: 0 auto; border-radius: var(--corner); background: var(--surface); box-shadow: 0 2px 8px rgb(0 0 0 / 0.3); }
+.ink-head[data-float='true'] ~ .ink-page .ink-status { top: 60px; }
 .ink-head[hidden] { display: none; }
 .ink-panel { position: absolute; top: 100%; right: 0; left: 0; max-width: 560px; max-height: 55vh; margin: 0 auto; padding: 8px; overflow-y: auto; border-radius: 0 0 var(--corner) var(--corner); background: var(--surface); box-shadow: 0 8px 16px rgb(0 0 0 / 0.3); }
 .ink-shapes { display: flex; justify-content: center; }

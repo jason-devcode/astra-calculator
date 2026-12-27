@@ -99,6 +99,7 @@ export default {
   'pen.why': 'Pen: press it again for its options',
   size: 'Thickness',
   fold: 'Formula and its buttons',
+  screen: 'Full screen',
   zoom: 'Zoom',
   'zoom.in': 'Zoom in',
   'zoom.out': 'Zoom out',
