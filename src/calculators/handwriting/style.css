@@ -129,28 +129,38 @@
 .ink-modes { height: 48px; padding: 0; }
 .ink-bar [aria-pressed='true'].icon-button { color: var(--primary); }
 .ink-main { width: 100%; height: 48px; margin-top: 4px; background: var(--container-high); font-size: 16px; }
-.ink-tune { display: grid; gap: 4px; padding-bottom: 8px; }
-.ink-tune label { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 8px; }
-.ink-tune label[hidden] { display: none; }
-.ink-tune span { width: 88px; }
-.ink-tune input { flex: 1; min-width: 0; accent-color: var(--primary); }
-.ink-tune .ink-toggles { margin: 0; }
-.ink-filters { max-height: min(224px, 30vh); overflow-y: auto; }
-.ink-filter { display: flex; align-items: center; border-radius: var(--corner); }
-.ink-filter .icon-button { flex-shrink: 0; width: 36px; height: 40px; }
-.ink-filter .icon-button[aria-pressed='true'] { color: var(--primary); }
-.ink-filter .icon-button[aria-pressed='false'], .ink-filter .icon-button[aria-pressed='false'] + label { opacity: 0.55; }
-.ink-tune .ink-filter label { flex: 1; min-width: 0; padding: 0 4px; font-size: 14px; }
-.ink-tune .ink-filter span { flex-shrink: 0; width: 112px; }
-.ink-tune .ink-filter span:only-of-type:has(+ [hidden]) { width: auto; }
-.ink-filter [hidden] { display: none; }
+.ink-tune { padding-bottom: 4px; }
+/* Una fila que se desliza de lado, y debajo el elegido: así la imagen se queda con casi toda la pantalla. */
+.ink-chips { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+.ink-chips .key { flex-shrink: 0; width: auto; height: 40px; padding: 0 12px; background: var(--container); font-size: 14px; white-space: nowrap; }
+.ink-chips .key[aria-pressed='true'] { background: var(--container-high); color: var(--primary); }
+.ink-chips .key[hidden], .ink-level [hidden] { display: none; }
+.ink-filters { display: flex; gap: 4px; }
+.ink-chip[data-state='active'] .key { box-shadow: inset 0 -3px var(--primary); }
+.ink-chip[data-state='off'] .key { opacity: 0.55; text-decoration: line-through; }
+.ink-level { display: flex; align-items: center; height: 44px; }
+.ink-level .icon-button { flex-shrink: 0; width: 40px; height: 40px; }
+.ink-level .icon-button[aria-pressed='true'] { color: var(--primary); }
+.ink-level .icon-button[aria-pressed='false'] { opacity: 0.55; }
+.ink-level label { display: flex; flex: 1; align-items: center; min-width: 0; height: 40px; padding: 0 8px; }
+.ink-level input { width: 100%; accent-color: var(--primary); }
+/* Mientras se ajusta en un móvil, lo de abajo se recoge: queda la fórmula, para ver si se lee mejor. */
+@media (max-height: 1000px) {
+  .ink:has(.ink-tune:not([hidden])) {
+    .ink-keys { display: none; }
+    .ink-main { height: 40px; }
+    .ink-formula { min-height: 52px; max-height: 84px; padding: 4px 48px 4px 12px; font-size: 20px; }
+  }
+}
 .ink-mains { display: flex; gap: 4px; }
 .ink-mains[hidden], .ink-mains [hidden] { display: none; }
-.ink-tune .key { height: 40px; background: var(--container-high); font-size: 14px; }
 .ink-choices { display: flex; align-items: center; padding: 8px 8px 0; }
 .ink-choices > div { display: grid; flex: 1; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
 .ink-choices .key { height: 48px; font-size: 24px; background: var(--container-high); }
 .ink-result { flex-shrink: 0; padding: 8px; }
+.ink-read { position: relative; }
+.ink-read > .icon-button { position: absolute; top: 4px; right: 4px; color: var(--primary); }
+.ink-read > .icon-button[hidden] { display: none; }
 .ink-formula { display: flex; align-items: center; min-height: 72px; padding: 8px 12px; overflow: auto; border-radius: var(--corner); background: var(--container); font-size: 28px; }
 /* Cada símbolo ocupa lo suyo. Tocar cerca basta: se elige el más próximo (client.ts). */
 .ink-formula { cursor: pointer; }
@@ -178,4 +188,14 @@
   .ink-pens, .ink-pens .icon-button { height: 32px; }
   .ink-formula { min-height: 52px; }
   .ink-keys { height: 52px; }
+}
+/* Con el móvil tumbado, la foto o la cámara a un lado y sus controles al otro. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .ink:has(> .ink-tools:not([hidden])) {
+    display: grid;
+    grid-template: auto auto auto auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 380px);
+    > :first-child { grid-column: 1 / -1; }
+    > .ink-page { grid-area: 2 / 1 / -1 / 2; }
+    > .ink-tools, > .ink-choices, > .ink-result, > .ink-keys { grid-column: 2; }
+  }
 }

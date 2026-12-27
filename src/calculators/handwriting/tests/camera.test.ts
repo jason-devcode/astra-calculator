@@ -37,6 +37,12 @@ describe('cuándo leer', () => {
   const looks = (...lights: number[]): boolean[] => { const eye = createEye(); return lights.map((light) => eye.glance(view(light))); };
   it('espera a que la imagen se quede quieta', () => expect(looks(0, 50, 100, 101)).toEqual([false, false, false, true]));
   it('no vuelve a leer lo mismo, y sí al cambiar', () => expect(looks(100, 100, 101, 100, 150, 150)).toEqual([false, true, false, false, false, true]));
+  it('nota que hay otra fórmula aunque la letra sea fina, y no que cambie un poco la luz', () => {
+    // Un papel gris con letra solo 6 tonos más oscura, en una de cada cinco partes; y la misma hoja un poco más allá.
+    const page = (shift: number, light = 100): number[] => Array.from({ length: 100 }, (_, i) => light - ((i + shift) % 5 === 0 ? 6 : 0)), eye = createEye();
+    const saw = [page(0), page(0), page(0, 103), page(2), page(2)].map((view) => eye.glance(view));
+    expect(saw).toEqual([false, true, false, true, false]);
+  });
   it('si no para de moverse, lee de vez en cuando', () => expect(looks(...Array.from({ length: 25 }, (_, i) => i * 9)).filter(Boolean)).toHaveLength(2));
   it('tras olvidar, lo mismo se lee otra vez', () => {
     const eye = createEye();
