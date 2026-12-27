@@ -2,7 +2,7 @@
  * Editar una fila dentro de su fórmula. El texto sigue siendo el original, pero hay signos que la fórmula
  * no dibuja, como los paréntesis de una fracción: el cursor los salta, y borrar o seleccionar no los deja a medias.
  */
-import type { Box } from './typeset';
+import type { Box } from '@/ui/math';
 
 export interface Edit {
   readonly text: string;

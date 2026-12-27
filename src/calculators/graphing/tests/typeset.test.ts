@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { typeset, type Box } from '../typeset';
+import type { Box } from '@/ui/math';
+import { typeset } from '../typeset';
 
 /** Las cajas como LaTeX, para leer los tests de un vistazo. */
 const latex = (box: Box): string => {
