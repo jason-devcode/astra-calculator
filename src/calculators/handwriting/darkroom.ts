@@ -1,9 +1,9 @@
 import type { Dispose } from '@/core/contracts';
-import type { Order, Plate, Print } from './darkroom.worker';
+import type { Failure, Order, Plate, Print } from './darkroom.worker';
 import type { Tone } from './tone';
 
 export interface Darkroom {
-  /** Lo escrito en la imagen con esos filtros o, sin ellos, con los que se elijan solos. Null si se cerró entretanto. */
+  /** Lo escrito en la imagen con esos filtros o, sin ellos, con los que se elijan solos. Null si no se pudo o se cerró entretanto. */
   strokes(plate: Plate, tone: Tone | undefined): Promise<Print | null>;
   /** Cómo queda la imagen. */
   light(plate: Plate, tone: Tone | undefined): Promise<Print | null>;
@@ -17,7 +17,7 @@ export function createDarkroom(): Darkroom {
   const send = (want: Order['want'], plate: Plate, tone: Tone | undefined): Promise<Print | null> => {
     if (!worker) {
       worker = new Worker(new URL('./darkroom.worker.ts', import.meta.url), { type: 'module' });
-      worker.onmessage = ({ data }: MessageEvent<Print>) => { waiting.get(data.id)?.(data); waiting.delete(data.id); };
+      worker.onmessage = ({ data }: MessageEvent<Print | Failure>) => { waiting.get(data.id)?.('failed' in data ? null : data); waiting.delete(data.id); };
     }
     const id = ++count;
     worker.postMessage({ id, want, tone, ...plate } satisfies Order, [plate.image.data.buffer]);

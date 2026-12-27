@@ -950,9 +950,10 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
       status = 'photo.reading';
       paint();
     },
-    async follow(strokes, picture) {
-      const tokens = watcher.ready ? await lookAlong(strokes, (span) => watcher.read(span)) : null;
-      if (disposed || !lens.open || !tokens?.length) return false;
+    drop: () => watcher.cancel(),
+    async follow(strokes, picture, current) {
+      const tokens = watcher.ready ? await lookAlong(strokes, (span) => (current() ? watcher.read(span) : Promise.resolve(null))) : null;
+      if (!current() || disposed || !lens.open || !tokens?.length) return false;
       const read = likelier(tokens);
       filmed = { strokes, tokens: read, picture };
       display(fromImage(read, undefined));

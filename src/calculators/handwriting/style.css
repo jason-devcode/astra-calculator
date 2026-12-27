@@ -151,6 +151,9 @@
 .ink-choices > div { display: grid; flex: 1; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
 .ink-choices .key { height: 48px; font-size: 24px; background: var(--container-high); }
 .ink-result { flex-shrink: 0; padding: 8px; }
+.ink-read { position: relative; }
+.ink-read > .icon-button { position: absolute; top: 4px; right: 4px; color: var(--primary); }
+.ink-read > .icon-button[hidden] { display: none; }
 .ink-formula { display: flex; align-items: center; min-height: 72px; padding: 8px 12px; overflow: auto; border-radius: var(--corner); background: var(--container); font-size: 28px; }
 /* Cada símbolo ocupa lo suyo. Tocar cerca basta: se elige el más próximo (client.ts). */
 .ink-formula { cursor: pointer; }

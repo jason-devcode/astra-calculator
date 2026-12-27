@@ -924,7 +924,7 @@ async function fakeCamera(page: Page, works = true): Promise<void> {
       pen.fillStyle = '#d8d4c8';
       pen.fillRect(0, 0, 1280, 960);
       Object.assign(pen, { strokeStyle: '#26315f', lineWidth: 9, lineCap: 'round', lineJoin: 'round' });
-      pen.stroke(new Path2D('M250 380h160l-100 230M520 490h150M595 415v150M790 380h160l-100 230M500 720h110l-70 160'));
+      pen.stroke(new Path2D((window as unknown as { scene?: string }).scene ?? 'M250 380h160l-100 230M520 490h150M595 415v150M790 380h160l-100 230M500 720h110l-70 160'));
     };
     setInterval(paint, 40);
     paint();
@@ -1033,6 +1033,26 @@ test('en modo foto se saca y se lee, y la app recuerda modo y ajustes', async ({
   await page.getByRole('button', { name: 'Cámara', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Sacar foto' })).toBeVisible();
   await expect(page.locator('.ink-film video')).toHaveCSS('filter', 'contrast(1.5)');
+});
+
+test('al enseñar otra fórmula se lee otra vez, y se puede pedir que vuelva a leer', async ({ page }) => {
+  await fakeCamera(page);
+  await page.getByRole('button', { name: 'Cámara', exact: true }).click();
+  await expect(formula(page)).toHaveText('7+7', { timeout: 15_000 });
+  await page.evaluate(() => Object.assign(window, { scene: 'M250 380h160l-100 230M520 490h150M595 415v150' }));
+  await expect(formula(page)).toHaveText('7+', { timeout: 15_000 });
+  // Aunque no haya cambiado nada, y también con la imagen congelada.
+  const status = page.locator('.ink-status'), refresh = page.getByRole('button', { name: 'Volver a leer' });
+  for (const still of [false, true]) {
+    if (still) await page.getByRole('button', { name: 'Congelar' }).click();
+    await expect(status).toHaveText('', { timeout: 15_000 });
+    await refresh.click();
+    await expect(status).toHaveText('Leyendo…');
+    await expect(status).toHaveText('', { timeout: 15_000 });
+    await expect(formula(page)).toHaveText('7+');
+  }
+  await page.getByRole('button', { name: 'Volver a la hoja' }).click();
+  await expect(refresh).toBeHidden();
 });
 
 /** Los filtros, como se ven: su nombre en el orden en que se aplican. */

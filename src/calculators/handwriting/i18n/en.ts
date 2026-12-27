@@ -6,6 +6,8 @@ export default {
   camera: 'Camera',
   'camera.view': 'What the camera sees',
   'camera.aim': 'Point at a formula',
+  'camera.reading': 'Reading…',
+  refresh: 'Read again',
   'camera.failed': 'Could not open the camera',
   mode: 'Camera mode',
   'mode.live': 'Live',

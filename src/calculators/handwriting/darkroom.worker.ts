@@ -10,6 +10,7 @@ export interface Inner { readonly left: number; readonly top: number; readonly w
 export interface Plate { readonly image: Pixels; readonly unit: number; readonly inner: Inner }
 /** Sin `tone`, los filtros se eligen solos. */
 export interface Order extends Plate { readonly id: number; readonly tone: Tone | undefined; readonly want: 'strokes' | 'light' }
+export interface Failure { readonly id: number; readonly failed: true }
 export interface Print { readonly id: number; readonly tone: Tone; readonly strokes?: readonly Stroke[]; readonly gray?: Gray }
 
 function cut({ width, light }: Gray, { left, top, ...size }: Inner): Gray {
@@ -20,6 +21,10 @@ function cut({ width, light }: Gray, { left, top, ...size }: Inner): Gray {
 }
 
 onmessage = ({ data: { id, image, unit, inner, want, ...order } }: MessageEvent<Order>) => {
-  const tone = order.tone ?? autoTone(image, unit), gray = cut(filtered(image, tone, unit), inner);
-  postMessage((want === 'light' ? { id, tone, gray } : { id, tone, strokes: strokesOf(gray) }) satisfies Print);
+  try {
+    const tone = order.tone ?? autoTone(image, unit), gray = cut(filtered(image, tone, unit), inner);
+    postMessage((want === 'light' ? { id, tone, gray } : { id, tone, strokes: strokesOf(gray) }) satisfies Print);
+  } catch {
+    postMessage({ id, failed: true } satisfies Failure); // sin respuesta, la cámara se quedaría esperando
+  }
 };

@@ -211,6 +211,7 @@ const t = texts(manifest.id, es);
   <div class="ink-result" data-show="unfolded">
     <div class="ink-read">
       <div class="ink-formula math math-display" role="group" {...mark({ label: t('formula') })}></div>
+      <button type="button" class="icon-button" data-do="refresh" data-show="keeps" {...mark({ label: t('refresh'), title: t('refresh') })} hidden><Icon drawing={{ d: 'M19 12a7 7 0 1 1-2-4.9M19 4v4h-4' }} /></button>
     </div>
     <textarea class="ink-latex" rows="2" maxlength="2000" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" data-show="typing" data-value="latex" data-input="type" {...mark({ label: t('latex') })} hidden></textarea>
   </div>

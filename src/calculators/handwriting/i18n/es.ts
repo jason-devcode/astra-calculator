@@ -4,6 +4,8 @@ export default {
   camera: 'Cámara',
   'camera.view': 'Lo que ve la cámara',
   'camera.aim': 'Enfoca una fórmula',
+  'camera.reading': 'Leyendo…',
+  refresh: 'Volver a leer',
   'camera.failed': 'No se pudo abrir la cámara',
   mode: 'Modo de la cámara',
   'mode.live': 'En vivo',
