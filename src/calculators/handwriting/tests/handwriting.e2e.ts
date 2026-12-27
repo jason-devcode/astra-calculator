@@ -512,6 +512,24 @@ for (const [name, tool, clean] of [['por su asa', 'pen', false], ['manteniéndol
   });
 }
 
+test('la vista previa se cierra con su aspa o tocando el papel, también con la mano', async ({ page }) => {
+  await write(page, seven(60, 60));
+  const chip = page.getByRole('button', { name: 'Vista previa del LaTeX' }), card = page.locator('.ink-peek'), box = (await page.locator('.ink-canvas').boundingBox())!;
+  for (const tool of ['pen', 'tool:hand']) {
+    if (tool !== 'pen') await page.locator(`[data-calculator=handwriting] [data-do="${tool}"]`).click();
+    await chip.click();
+    await page.getByRole('button', { name: 'Cerrar la vista previa' }).click();
+    await expect(card).toBeHidden();
+    await chip.click();
+    await expect(card).toBeVisible();
+    await page.mouse.click(box.x + 330, box.y + 40);
+    await expect(card).toBeHidden();
+  }
+  await more(page, 'Papel');
+  await page.mouse.click(box.x + 200, box.y + box.height - 70); // lo desplegado, igual
+  await expect(page.locator('.ink-panel:visible')).toHaveCount(0);
+});
+
 test('escribir encima de una expresión sin pararse no la levanta', async ({ page }) => {
   await write(page, seven(60, 60), ...plus(115, 64));
   await expect(formula(page)).toHaveText('7+');

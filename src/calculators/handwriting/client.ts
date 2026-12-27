@@ -831,6 +831,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
       sketch.redraw();
       present();
     },
+    shut: () => peek(false),
     // Corregir se hace abajo, así que se despliega.
     correct() {
       peeking = false;
@@ -924,7 +925,12 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
 
   // En táctil, el ratón de mentira llega al levantar el dedo y le quitaría el foco al texto recién abierto.
   // Al volver al papel, lo desplegado se recoge.
-  host.addEventListener('pointerdown', () => { if (peeking) peek(false); if (panel) open(''); }, { signal: stop.signal });
+  // Antes que nadie: con la mano, el gesto se queda el aviso y no llegaría aquí.
+  host.parentElement!.addEventListener('pointerdown', ({ target }) => {
+    if (!host.contains(target as Element)) return;
+    if (peeking) peek(false);
+    if (panel) open('');
+  }, { signal: stop.signal, capture: true });
   host.addEventListener('mousedown', (event) => event.preventDefault(), { signal: stop.signal });
   field.addEventListener('input', placeField, { signal: stop.signal });
   field.addEventListener('blur', finish, { signal: stop.signal });

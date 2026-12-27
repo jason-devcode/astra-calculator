@@ -108,6 +108,7 @@ export default {
   'session.import': 'Import a file',
   opened: 'Session opened. Undo brings back what was here',
   move: 'Drag to move this expression',
+  'peek.close': 'Close the preview',
   zoom: 'Zoom',
   'zoom.in': 'Zoom in',
   'zoom.out': 'Zoom out',
