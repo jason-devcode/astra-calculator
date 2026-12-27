@@ -13,7 +13,10 @@
   <table>
     <tr><td><code>pen.ts</code></td><td>Dedo, lápiz o ratón: por dónde pasa y cuánto aprieta. También qué toca la goma.</td></tr>
     <tr><td><code>sketch.ts</code>, <code>tidy.ts</code></td><td>Dibujar la tinta, y el trazo inteligente.</td></tr>
-    <tr><td><code>engine.ts</code>, <code>codecs.ts</code></td><td>Trazos y correcciones, deshacer y guardado.</td></tr>
+    <tr><td><code>engine.ts</code>, <code>codecs.ts</code></td><td>Trazos y lo dicho de cada expresión, deshacer y guardado.</td></tr>
+    <tr><td><code>view.ts</code>, <code>gestures.ts</code></td><td>Qué parte del papel se ve, y moverse por él.</td></tr>
+    <tr><td><code>group.ts</code>, <code>scribe.ts</code></td><td>Qué trazos forman cada expresión, y leerlas una a una.</td></tr>
+    <tr><td><code>paper.ts</code>, <code>magnet.ts</code></td><td>Cuadrícula, líneas y cuaderno, y apoyar lo escrito en ellas.</td></tr>
     <tr><td><code>ink.ts</code></td><td>Geometría de los trazos: caja, simplificar, cortes y tachones.</td></tr>
     <tr><td><code>picture.ts</code>, <code>vision.ts</code></td><td>Lector de imagen: lo que ve y cómo escribe el LaTeX. Corre en <code>vision.worker.ts</code>, y <code>watcher.ts</code> habla con él.</td></tr>
     <tr><td><code>snapshot.ts</code>, <code>photo.ts</code></td><td>Abre una foto, o una parte, y la convierte en trazos.</td></tr>
@@ -55,6 +58,20 @@
     <li>Tachar en zigzag borra los trazos cuyo centro queda debajo.</li>
   </ul>
 </section>
+<section id="handwriting-canvas" data-kind="rules">
+  <h2>Papel y expresiones</h2>
+  <ul>
+    <li>El papel no tiene bordes. Se amplía del 10 % al 3000 % con dos dedos, Ctrl y rueda o los botones, y se mueve con dos dedos, la rueda, el botón central, la barra espaciadora o la mano. La vista se recuerda.</li>
+    <li>Cada expresión se lee, corrige, copia y guarda por separado. La que se usa es la última escrita o tocada, y va recuadrada si hay varias.</li>
+    <li>Qué trazos van juntos lo dicen unas cajas de atracción (<code>group.ts</code>), medidas en alturas de letra: alcanzan 1,7 hacia los lados, 0,6 en vertical y 1,1 sobre una raya de fracción. Un trazo suelto se une a lo más cercano. De 900 fórmulas reales, el 96,6 % queda en un solo grupo; en hojas de seis, separa bien el 79 % con una letra de hueco entre líneas, y el 95 % con tres.</li>
+    <li>El orden de escritura no ayuda a separarlas: la última letra de una y la primera de la siguiente también van seguidas.</li>
+    <li>Solo se vuelve a leer la expresión que cambia. Primero la actual, luego las que están a la vista.</li>
+    <li>Rodear selecciona trazos; arrastrados, se vuelve a decidir de qué expresión son. Un toque selecciona la expresión entera.</li>
+    <li>Con papel de cuadros o líneas, al parar 0,9 segundos el imán apoya la expresión en la línea más cercana. La mueve entera: empujando cada trazo por su lado se leía peor (67 % en vez de 73 %). No es un paso al deshacer.</li>
+    <li>Un dedo tapa lo que escribe. La lupa lo enseña ampliado encima; con «Tinta arriba», el trazo sale 56 píxeles por encima del dedo. Lápiz y ratón no lo necesitan.</li>
+    <li>El cuaderno es claro también con el tema oscuro.</li>
+  </ul>
+</section>
 <section id="handwriting-pen" data-kind="rules">
   <h2>Lápiz y goma</h2>
   <ul>
@@ -69,10 +86,10 @@
 <section id="handwriting-camera" data-kind="rules">
   <h2>Foto y cámara</h2>
   <ul>
-    <li>Una foto se convierte en trazos y sustituye a la hoja: desde ahí se tacha, se completa a mano, se deshace y se guarda igual. Solo la lee el modelo de imagen, porque sus trazos no van en orden de escritura.</li>
+    <li>Una foto se convierte en trazos y se añade debajo de lo que haya, con la letra al tamaño de siempre: desde ahí se tacha, se completa a mano, se deshace y se guarda igual. Solo la lee el modelo de imagen, porque sus trazos no van en orden de escritura.</li>
     <li>Primero se ve la foto y se rodea una fórmula, o se lee entera. Lo que no queda dentro del lazo no cuenta, y lo rodeado se mira a toda resolución. La foto sigue en memoria para leer otra; no se guarda.</li>
     <li>En la foto, el papel es lo que cambia despacio, y tinta lo que lo oscurece casi tanto como el boli; una cuadrícula impresa se queda corta. Cada zona se compara con el boli de su alrededor, que con sombra o desenfoque se aclara. Una raya tiene papel a los dos lados; el borde de una sombra o de una mancha, a uno, y por eso no cuenta. Se quitan motas, manchas y lo que toca el borde. Lo que queda se adelgaza y se sigue. En una pizarra, al revés.</li>
-    <li>«Cámara» y «Cargar foto» salen con la hoja vacía. La cámara se apaga al volver a la hoja, al ir a otra calculadora o al esconder la app.</li>
+    <li>«Cámara» y «Cargar foto» salen con la hoja vacía; después, con el botón de la cámara. La cámara se apaga al volver a la hoja, al ir a otra calculadora o al esconder la app.</li>
     <li>En vivo se lee cuando la imagen está quieta y ha cambiado; si no para de moverse, cada dos segundos. Una mano que tapa la fórmula no la borra. Nada pasa a la hoja hasta pulsarlo: allí se corrige.</li>
     <li>Con el recuadro solo se lee su interior. Se arrastra, y se agranda por la esquina; con el teclado, flechas y Mayúsculas.</li>
     <li>Los ajustes se ven en pantalla con CSS y se aplican con la misma cuenta a lo que se lee. La exposición es de la propia cámara, y solo sale si la deja cambiar. No hay tono de color: se lee en gris, y no cambiaría nada.</li>
@@ -82,7 +99,7 @@
 </section>
 <section id="handwriting-limits" data-kind="rules">
   <h2>Lo que no hace</h2>
-  <p>Leer varias fórmulas a la vez: en una foto, se rodean de una en una. Tampoco aprende todavía de las correcciones. Lo pendiente está en <a href="../../../docs/tasks.html#task-handwriting">tareas</a>.</p>
+  <p>Leer varias fórmulas a la vez de una foto: se rodean de una en una. Tampoco aprende todavía de las correcciones. Lo pendiente está en <a href="../../../docs/tasks.html#task-handwriting">tareas</a>.</p>
 </section>
 </main>
 </body>

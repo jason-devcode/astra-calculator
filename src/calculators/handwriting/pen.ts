@@ -2,12 +2,15 @@ import type { Dispose } from '@/core/contracts';
 import type { Stroke } from './ink';
 
 /** Lo que va dejando el lápiz: por dónde pasa y cuánto aprieta en cada punto, de 0 a 1. */
-export interface Trail { readonly points: readonly number[]; readonly force: readonly number[]; /** Se borra con el otro extremo del lápiz. */ readonly erases: boolean }
+/** `touch`, si es un dedo, que tapa lo que escribe. */
+export interface Trail { readonly touch: boolean; readonly points: readonly number[]; readonly force: readonly number[]; /** Se borra con el otro extremo del lápiz. */ readonly erases: boolean }
 
 interface Pen {
   /** El trazo a medias, para dibujarlo; null si se abandona. */
   move(trail: Trail | null): void;
   end(trail: Trail): void;
+  /** Cuánto sale la tinta por encima del dedo, en píxeles. */
+  lift?(): number;
 }
 
 /** Cuánto se acerca la tinta al dedo en cada aviso. El resto del camino absorbe el temblor de la mano. */
@@ -25,19 +28,25 @@ export const pressed = (before: number, distance: number): number => {
   return Math.min(before + (1 - speed - before) * speed * EASE, 1);
 };
 
-/** Un trazo cada vez con dedo, lápiz o ratón. Un segundo dedo se ignora: suele ser la palma. */
+/** Un segundo dedo que llega antes de este tiempo, en milisegundos, es para mover el papel: lo empezado no era un trazo. */
+const PINCH = 250;
+
+/** Un trazo cada vez con dedo, lápiz o ratón. Un segundo dedo que llega tarde se ignora: suele ser la palma. */
 export function bindPen(host: HTMLElement, pen: Pen): Dispose {
   const stop = new AbortController();
   const { signal } = stop;
-  let active: { id: number; touch: boolean; points: number[]; force: number[]; erases: boolean; tip: [x: number, y: number] } | null = null;
+  let active: { id: number; touch: boolean; points: number[]; force: number[]; erases: boolean; tip: [x: number, y: number]; since: number } | null = null;
   let penAt = -Infinity;
+  /** Dedos apoyados: con dos no se escribe hasta levantarlos todos. */
+  const fingers = new Set<number>();
+  let pinching = false;
 
   function add(event: PointerEvent): void {
-    const { left, top } = host.getBoundingClientRect(), { points, force } = active!;
+    const { left, top } = host.getBoundingClientRect(), { points, force } = active!, lift = active!.touch ? pen.lift?.() ?? 0 : 0;
     // Entre dos avisos el lápiz pasa por más puntos: sin ellos las curvas rápidas salen con picos.
     const passed = event.getCoalescedEvents?.() ?? [];
     for (const { clientX, clientY, pressure } of passed.length ? passed : [event]) {
-      const x = clientX - left, y = clientY - top, measured = event.pointerType === 'pen' && pressure > 0;
+      const x = clientX - left, y = clientY - top - lift, measured = event.pointerType === 'pen' && pressure > 0;
       active!.tip = [x, y];
       if (!points.length) { points.push(x, y); force.push(measured ? pressure : 0.5); continue; }
       const px = points.at(-2)!, py = points.at(-1)!, nx = px + (x - px) * FOLLOW, ny = py + (y - py) * FOLLOW;
@@ -49,18 +58,27 @@ export function bindPen(host: HTMLElement, pen: Pen): Dispose {
   }
   /** La tinta llega hasta el dedo aunque vaya un poco por detrás. */
   const trail = (): Trail => {
-    const { points, force, erases, tip } = active!;
+    const { points, force, erases, tip, touch } = active!;
     const far = Math.hypot(tip[0] - points.at(-2)!, tip[1] - points.at(-1)!) > 0.1;
-    return { points: far ? [...points, ...tip] : [...points], force: far ? [...force, force.at(-1)!] : [...force], erases };
+    return { points: far ? [...points, ...tip] : [...points], force: far ? [...force, force.at(-1)!] : [...force], erases, touch };
   };
 
   host.addEventListener('pointerdown', (event) => {
     const touch = event.pointerType === 'touch';
+    if (touch) {
+      fingers.add(event.pointerId);
+      if (active?.touch && event.timeStamp - active.since < PINCH) {
+        active = null;
+        pinching = true;
+        pen.move(null);
+      }
+      if (pinching || fingers.size > 1) return;
+    }
     // 5 es la goma del lápiz.
     if ((event.button !== 0 && event.button !== 5) || (touch && event.timeStamp - penAt < PALM)) return;
     if (active && !(active.touch && !touch)) return; // el lápiz manda sobre la mano que ya estaba apoyada
     host.setPointerCapture(event.pointerId);
-    active = { id: event.pointerId, touch, points: [], force: [], erases: event.button === 5, tip: [0, 0] };
+    active = { id: event.pointerId, touch, points: [], force: [], erases: event.button === 5, tip: [0, 0], since: event.timeStamp };
     add(event);
     pen.move(trail());
   }, { signal });
@@ -70,13 +88,16 @@ export function bindPen(host: HTMLElement, pen: Pen): Dispose {
     add(event);
     pen.move(trail());
   }, { signal });
+  const lift = (event: PointerEvent): void => { fingers.delete(event.pointerId); if (!fingers.size) pinching = false; };
   host.addEventListener('pointerup', (event) => {
+    lift(event);
     if (active?.id !== event.pointerId) return;
     const done = trail();
     active = null;
     pen.end(done);
   }, { signal });
   host.addEventListener('pointercancel', (event) => {
+    lift(event);
     if (active?.id !== event.pointerId) return;
     active = null;
     pen.move(null);

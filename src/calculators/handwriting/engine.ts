@@ -1,22 +1,25 @@
 /** Lo escrito y lo corregido. No sabe de pantallas ni de redes. */
-import { frameOf, heightOf, keysOf, scratched, simplify, widthOf, type Nib, type Stroke } from './ink';
+import { frameOf, heightOf, keysOf, scratched, widthOf, type Nib, type Stroke } from './ink';
 import type { Said } from './said';
 import { tidy } from './tidy';
 import { TYPED_LIMIT } from './typed';
 
 /** «Estos trazos son este símbolo», dicho por el usuario. */
 export interface Fix { readonly strokes: readonly number[]; readonly label: string }
+/** Lo que el usuario dijo de una expresión, y qué trazos la formaban. */
+export interface Word {
+  readonly strokes: readonly number[];
+  /** Correcciones sobre la fórmula leída. */
+  readonly said?: Said;
+  /** LaTeX escrito a mano: vale más que lo leído mientras la formen los mismos trazos. */
+  readonly typed?: string;
+}
 export interface Page {
   readonly strokes: readonly Stroke[];
   /** Uno por trazo; null en los que no se escribieron aquí. */
-  readonly nibs?: readonly (Nib | null)[];
+  readonly nibs: readonly (Nib | null)[];
   readonly fixes: readonly Fix[];
-  /** Correcciones sobre la fórmula leída entera. */
-  readonly said?: Said;
-  /** Salió de una foto: sus trazos no van en el orden en que se escribieron. */
-  readonly photo?: true;
-  /** LaTeX escrito a mano: vale más que lo leído, hasta que cambien los trazos. */
-  readonly typed?: string;
+  readonly words: readonly Word[];
 }
 export interface State {
   readonly page: Page;
@@ -26,70 +29,94 @@ export interface State {
   readonly next: readonly Page[];
 }
 export type Action =
-  | { readonly type: 'draw'; readonly stroke: Stroke; readonly nib?: Nib; /** Con el trazo inteligente. */ readonly neat?: boolean }
+  | { readonly type: 'draw'; readonly stroke: Stroke; readonly nib?: Nib; /** Con el trazo inteligente. */ readonly neat?: boolean; /** Lo que mide en el papel un píxel de la pantalla. */ readonly pixel?: number }
   | { readonly type: 'erase'; readonly gone: readonly number[] }
-  | { readonly type: 'photo'; readonly strokes: readonly Stroke[] }
+  /** Añade a la hoja lo de otra: una foto, una nota. */
+  | { readonly type: 'add'; readonly page: Page }
+  /** Pone unos trazos en otro sitio. Con `quiet` no es un paso al deshacer: va con lo que se acaba de escribir. */
+  | { readonly type: 'move'; readonly strokes: readonly number[]; readonly to: readonly Stroke[]; readonly quiet?: true }
   | { readonly type: 'fix'; readonly fix: Fix }
-  | { readonly type: 'say'; readonly said: Said }
-  | { readonly type: 'type'; readonly text: string }
-  | { readonly type: 'open'; readonly page: Page }
+  | { readonly type: 'say'; readonly strokes: readonly number[]; readonly said: Said }
+  | { readonly type: 'type'; readonly strokes: readonly number[]; readonly text: string }
   | { readonly type: 'undo' | 'redo' | 'clear' };
 
-export const STROKES = 400;
+export const STROKES = 2000;
 const UNDO = 100;
-/** Desvío, en píxeles, que nadie nota y ahorra casi todos los puntos. */
+/** Desvío, en píxeles de la pantalla, que nadie nota y ahorra casi todos los puntos. */
 const SMOOTH = 0.2;
 
-export const emptyPage: Page = { strokes: [], fixes: [] };
+export const emptyPage: Page = { strokes: [], nibs: [], fixes: [], words: [] };
 export const initialState: State = { page: emptyPage, past: [], next: [] };
 
-const same = (a: readonly number[], b: readonly number[]): boolean => a.length === b.length && a.every((value) => b.includes(value));
+export const same = (a: readonly number[], b: readonly number[]): boolean => a.length === b.length && a.every((value) => b.includes(value));
 
-function without(page: Page, gone: readonly number[]): Page {
-  const { strokes, fixes, nibs } = page;
-  const kept = strokes.flatMap((_, i) => (gone.includes(i) ? [] : [i]));
+/** Solo esos trazos, con lo que se sabe de ellos. */
+export function pick({ strokes, nibs, fixes, words }: Page, kept: readonly number[]): Page {
+  const place = new Map(kept.map((old, now) => [old, now])), all = (list: readonly number[]): boolean => list.every((i) => place.has(i));
+  const move = (list: readonly number[]): number[] => list.flatMap((i) => place.get(i) ?? []);
   return {
-    ...page,
-    strokes: kept.map((i) => strokes[i]!),
-    ...(nibs && { nibs: kept.map((i) => nibs[i] ?? null) }),
-    fixes: fixes.filter((fix) => !fix.strokes.some((i) => gone.includes(i))).map((fix) => ({ ...fix, strokes: fix.strokes.map((i) => kept.indexOf(i)) })),
+    strokes: kept.map((i) => strokes[i]!), nibs: kept.map((i) => nibs[i] ?? null),
+    fixes: fixes.filter((fix) => all(fix.strokes)).map((fix) => ({ ...fix, strokes: move(fix.strokes) })),
+    // Sin alguno de sus trazos, lo escrito a mano ya no es exacto; lo corregido se vuelve a colocar al leer.
+    words: words.flatMap(({ strokes: old, said, typed }): Word[] => {
+      const left = move(old), whole = left.length === old.length;
+      return left.length && (said || (whole && typed !== undefined)) ? [{ strokes: left, ...(said && { said }), ...(whole && typed !== undefined && { typed }) }] : [];
+    }),
   };
 }
+const without = (page: Page, gone: readonly number[]): Page => { const out = new Set(gone); return pick(page, page.strokes.flatMap((_, i) => (out.has(i) ? [] : [i]))); };
+
+/** Lo dicho de una expresión: si la forman los mismos trazos, todo; si han cambiado, las correcciones de la que más se le parece. */
+export function wordOf(words: readonly Word[], strokes: readonly number[]): Word | undefined {
+  const here = new Set(strokes);
+  let best: Word | undefined, most = 0;
+  for (const word of words) {
+    const shared = word.strokes.filter((i) => here.has(i)).length;
+    if (shared === strokes.length && shared === word.strokes.length) return word;
+    if (word.said && shared > most) { best = word; most = shared; }
+  }
+  return best && { strokes: best.strokes, said: best.said! };
+}
+const reword = (page: Page, word: Word): Page => ({ ...page, words: [...page.words.filter((other) => !other.strokes.some((i) => word.strokes.includes(i))), word] });
 
 export function reduce(state: State, action: Action): State {
   const { page, past, next: undone } = state;
-  const { typed: _, ...drawn } = page;
   const turn = (next: Page): State => ({ page: next, past: [...past, page].slice(-UNDO), next: [] });
   switch (action.type) {
     case 'draw': {
       const gone = scratched(action.stroke, page.strokes);
-      if (gone) return turn(without(drawn, gone));
+      if (gone) return turn(without(page, gone));
       if (page.strokes.length >= STROKES) return state;
-      const { nib, neat } = action, { stroke, force } = neat ? tidy(action.stroke, nib?.force) : { stroke: action.stroke, force: nib?.force };
-      const keys = keysOf(stroke, SMOOTH);
+      const { nib, neat, pixel = 1 } = action, { stroke, force } = neat ? tidy(action.stroke, nib?.force, pixel) : { stroke: action.stroke, force: nib?.force };
+      const keys = keysOf(stroke, SMOOTH * pixel);
       const kept: Nib | null = nib ? { size: nib.size, ...(force && { force: keys.map((i) => force[i]!) }) } : null;
-      const nibs = kept || page.nibs ? { nibs: [...page.strokes.map((_, i) => page.nibs?.[i] ?? null), kept] } : {};
-      return turn({ ...drawn, ...nibs, strokes: [...page.strokes, keys.flatMap((i) => [stroke[i * 2]!, stroke[i * 2 + 1]!])] });
+      return turn({ ...page, strokes: [...page.strokes, keys.flatMap((i) => [stroke[i * 2]!, stroke[i * 2 + 1]!])], nibs: [...page.nibs, kept] });
     }
-    case 'erase': return action.gone.length ? turn(without(drawn, action.gone)) : state;
-    case 'photo': {
-      // Si hay demasiados, lo que sobra es lo más pequeño.
-      const sizes = action.strokes.map((stroke) => { const frame = frameOf([stroke]); return widthOf(frame) + heightOf(frame); });
-      const least = [...sizes].sort((a, b) => b - a)[STROKES] ?? -1;
-      return turn({ strokes: action.strokes.filter((_, i) => sizes[i]! > least).map((stroke) => simplify(stroke, SMOOTH)), fixes: [], photo: true });
+    case 'erase': return action.gone.length ? turn(without(page, action.gone)) : state;
+    case 'add': {
+      // Si no caben todos, lo que sobra es lo más pequeño.
+      const sizes = action.page.strokes.map((stroke) => { const frame = frameOf([stroke]); return widthOf(frame) + heightOf(frame); });
+      const least = [...sizes].sort((a, b) => b - a)[STROKES - page.strokes.length] ?? -1, more = pick(action.page, sizes.flatMap((size, i) => (size > least ? [i] : [])));
+      if (!more.strokes.length) return state;
+      const from = page.strokes.length, shift = <T extends { strokes: readonly number[] }>(item: T): T => ({ ...item, strokes: item.strokes.map((i) => i + from) });
+      return turn({ strokes: [...page.strokes, ...more.strokes], nibs: [...page.nibs, ...more.nibs], fixes: [...page.fixes, ...more.fixes.map(shift)], words: [...page.words, ...more.words.map(shift)] });
+    }
+    case 'move': {
+      const to = new Map(action.strokes.map((i, k) => [i, action.to[k]!]));
+      const next = { ...page, strokes: page.strokes.map((stroke, i) => to.get(i) ?? stroke) };
+      return action.quiet ? { ...state, page: next } : turn(next);
     }
     case 'fix': {
       const others = page.fixes.filter((fix) => !fix.strokes.some((i) => action.fix.strokes.includes(i)));
       return turn({ ...page, fixes: [...others, action.fix] });
     }
+    case 'say': return turn(reword(page, { strokes: action.strokes, said: action.said }));
     // Escribir letra a letra es un solo paso al deshacer.
     case 'type': {
-      if (!page.strokes.length) return state;
-      const next = { ...page, typed: action.text.slice(0, TYPED_LIMIT) };
-      return page.typed === undefined ? turn(next) : { page: next, past, next: [] };
+      if (!action.strokes.length) return state;
+      const before = wordOf(page.words, action.strokes), next = reword(page, { strokes: action.strokes, ...(before?.said && { said: before.said }), typed: action.text.slice(0, TYPED_LIMIT) });
+      return before?.typed === undefined ? turn(next) : { page: next, past, next: [] };
     }
-    case 'open': return turn(action.page);
-    case 'say': return turn({ ...page, said: action.said });
     case 'undo': return past.length ? { page: past.at(-1)!, past: past.slice(0, -1), next: [...undone, page] } : state;
     case 'redo': return undone.length ? { page: undone.at(-1)!, past: [...past, page], next: undone.slice(0, -1) } : state;
     case 'clear': return page.strokes.length ? turn(emptyPage) : state;

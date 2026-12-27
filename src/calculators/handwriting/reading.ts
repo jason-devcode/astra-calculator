@@ -1,6 +1,6 @@
 /** Una fórmula leída, venga del lector que venga: la pantalla no distingue. */
 import type { Box } from '@/ui/math';
-import type { Action } from './engine';
+import type { Fix } from './engine';
 import { boxOf as boxOfRow, latexOf as latexOfRow } from './latex';
 import type { Glyph, Option } from './layout';
 import type { StrokeReading } from './reader';
@@ -11,17 +11,19 @@ import { boxOf, latexOf } from './tex';
 import { tokensOf } from './typed';
 import type { Token } from './vision';
 
+/** Con los trazos numerados dentro de su expresión. */
+export type Correction = { readonly said: Said } | { readonly fix: Fix };
 export interface Reading {
   /** null si no hay nada. */
   readonly box: Box | null;
   readonly latex: string;
   /** Lo que puede ser el símbolo que la fórmula dibujada llama `at`. */
   options(at: number): readonly Option[];
-  /** Qué hacer si el usuario dice que ese símbolo es otro. */
-  fix(at: number, label: string): Action;
+  /** Qué queda corregido si el usuario dice que ese símbolo es otro. */
+  fix(at: number, label: string): Correction | null;
 }
 
-export const blank: Reading = { box: null, latex: '', options: () => [], fix: () => ({ type: 'undo' }) };
+export const blank: Reading = { box: null, latex: '', options: () => [], fix: () => null };
 
 /** Símbolo a símbolo: cada uno sale de sus trazos. */
 export function fromStrokes({ row, glyphs }: StrokeReading): Reading {
@@ -29,7 +31,7 @@ export function fromStrokes({ row, glyphs }: StrokeReading): Reading {
   return {
     box: boxOfRow(row, (glyph: Glyph) => glyphs.indexOf(glyph as Found)), latex: latexOfRow(row),
     options: (at) => glyphs[at]!.options,
-    fix: (at, label) => ({ type: 'fix', fix: { strokes: glyphs[at]!.strokes, label } }),
+    fix: (at, label) => ({ fix: { strokes: glyphs[at]!.strokes, label } }),
   };
 }
 
@@ -45,7 +47,7 @@ export function fromImage(tokens: readonly Token[], before: Said | undefined): R
   return {
     box: boxOf(said.tokens), latex: latexOf(said.tokens),
     options: (at) => (said.sure.includes(at) ? settled(said.tokens[at]!, tokens[at]!.options) : tokens[at]!.options).filter(({ label }) => isSymbol(label)),
-    fix: (at, label) => ({ type: 'say', said: say(said, at, letter.exec(label)?.[1] ?? label) }),
+    fix: (at, label) => ({ said: say(said, at, letter.exec(label)?.[1] ?? label) }),
   };
 }
 
@@ -53,5 +55,5 @@ export function fromImage(tokens: readonly Token[], before: Said | undefined): R
 export function fromText(text: string): Reading {
   const tokens = tokensOf(text);
   if (!tokens.length) return blank;
-  return { box: boxOf(tokens), latex: text.trim(), options: (at) => [{ label: tokens[at]!, score: 0 }], fix: () => ({ type: 'undo' }) };
+  return { box: boxOf(tokens), latex: text.trim(), options: (at) => [{ label: tokens[at]!, score: 0 }], fix: () => null };
 }
