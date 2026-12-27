@@ -42,6 +42,7 @@ const STEP = 1.25;
 const APART = 120;
 /** Alto de la letra de un texto por cada unidad de grosor del lápiz. */
 const LETTER = 4.8;
+const TOOLS = ['pen', 'eraser', 'hand', 'select', 'text', ...SHAPES] as const;
 const PANELS = ['pen', 'shapes', 'menu', 'paper', 'layers'] as const;
 const AIDS = ['none', 'loupe', 'offset'] as const;
 /** Con la tinta separada, cuánto sale por encima del dedo. */
@@ -57,22 +58,22 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   let disposed = false;
   /** Si hay un trazo a medias. */
   let live = false;
-  let size = SIZES.find((value) => value === storage.get('size')) ?? SIZES[1]!;
-  let tool: 'pen' | 'eraser' | 'hand' | 'select' | 'text' | Shape = 'pen', neat = storage.get('neat') !== false;
+  let size = SIZES[1]!;
+  let tool: (typeof TOOLS)[number] = 'pen', neat = true;
   /** Lo que lleva tocado la goma desde que se apoyó. */
   let fading: ReadonlySet<number> = new Set(), rubbed: ReadonlySet<Figure> = new Set();
   /** Los trazos seleccionados, y lo que se llevan arrastrados. */
   let picked: ReadonlySet<Stroke> = new Set(), pickedFigures: ReadonlySet<Figure> = new Set(), drag: { x: number; y: number; dx: number; dy: number } | null = null;
   let read: ReturnType<typeof createReader> | undefined;
   let reading: Reading = blank;
-  let view: View | undefined = storage.get('view') ? readView(storage.get('view')) : undefined;
-  let paper = readPaper(storage.get('paper'));
+  let view: View | undefined;
+  let paper = readPaper(undefined);
   /** El panel desplegado bajo las herramientas: solo uno a la vez. */
   let panel: (typeof PANELS)[number] | '' = '', zooming = false;
   /** Si la fórmula y sus botones, abajo, están recogidos. */
-  let folded = storage.get('folded') === true;
+  let folded = false;
   /** A pantalla completa solo quedan el papel y las herramientas; la fórmula, si se pide. */
-  let full = storage.get('full') === true, fullFormula = storage.get('fullFormula') === true;
+  let full = false, fullFormula = false;
   /** Si se enseña la vista previa de la expresión actual, junto a ella. */
   let peeking = false;
   /** Dónde está cada expresión ya leída, para poner su botón. */
@@ -81,9 +82,24 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   let chips: readonly { action: string }[] = [];
   const unfolded = (): boolean => lens.open || (full ? fullFormula : !folded);
   /** Si se ven las fórmulas en limpio en vez de la letra. */
-  let cleaned = storage.get('clean') === true;
+  let cleaned = false;
   /** Cómo se ve lo que tapa el dedo. */
-  let aid = AIDS.find((name) => name === storage.get('aid')) ?? 'loupe';
+  let aid: (typeof AIDS)[number] = 'loupe';
+  /** Deja la mesa como estaba guardada. Lo que no se entienda, como al principio. */
+  function arrange(): void {
+    size = SIZES.find((value) => value === storage.get('size')) ?? SIZES[1]!;
+    tool = TOOLS.find((name) => name === storage.get('tool')) ?? 'pen';
+    neat = storage.get('neat') !== false;
+    view = storage.get('view') ? readView(storage.get('view')) : undefined;
+    paper = readPaper(storage.get('paper'));
+    zooming = storage.get('zooming') === true;
+    folded = storage.get('folded') === true;
+    full = storage.get('full') === true;
+    fullFormula = storage.get('fullFormula') === true;
+    cleaned = storage.get('clean') === true;
+    aid = AIDS.find((name) => name === storage.get('aid')) ?? 'loupe';
+  }
+  arrange();
   /** Las expresiones de la hoja, y un trazo de la que se está usando. */
   let groups: readonly (readonly number[])[] = [], groupedFor: Page | undefined, anchor: Stroke | undefined;
   /** Símbolo que se está corrigiendo. */
@@ -404,7 +420,8 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   function take(next: string | number): void {
     finish();
     panel = '';
-    tool = next === 'eraser' || next === 'hand' || next === 'select' || next === 'text' || isShape(String(next)) ? next as typeof tool : 'pen';
+    tool = TOOLS.find((name) => name === next) ?? 'pen';
+    storage.set('tool', tool);
     if (tool !== 'select') select([]);
     if (tool === 'pen') {
       size = Number(next);
@@ -749,7 +766,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
       else storage.set('folded', folded = false);
       if (!typing) typeLatex();
     },
-    zooming() { zooming = !zooming; paint(); },
+    zooming() { storage.set('zooming', zooming = !zooming); paint(); },
     layer: () => switchTo(() => store.dispatch({ type: 'layer', name: '' })),
     folder: () => store.dispatch({ type: 'folder', name: '' }),
     use: (id) => switchTo(() => store.dispatch({ type: 'use', id: Number(id) })),
@@ -856,6 +873,12 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     if (act) { select([]); event.preventDefault(); store.dispatch({ type: act }); }
   }, { signal: stop.signal });
 
+  // Al dejar la app no se pierde lo que estaba a medias: un texto abierto, o por dónde se iba.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'hidden') return;
+    finish();
+    if (view) storage.set('view', view);
+  }, { signal: stop.signal });
   // Salir con Escape o desde el sistema cuenta igual.
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) fill(false); }, { signal: stop.signal });
 

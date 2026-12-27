@@ -203,6 +203,21 @@ test('cada expresión tiene un botón con la vista previa de su LaTeX', async ({
   await expect(card).toBeHidden();
 });
 
+test('al volver, todo está como se dejó, hasta un texto a medias', async ({ page }) => {
+  await write(page, seven(60, 90));
+  await zoom(page).click();
+  await page.getByRole('button', { name: 'Acercar' }).click();
+  await page.getByRole('button', { name: 'Texto y figuras' }).click();
+  await page.getByRole('button', { name: 'Texto', exact: true }).click();
+  await write(page, [[60, 260]]);
+  await page.keyboard.type('sin acabar');
+  await page.reload(); // sin cerrar el texto ni esperar
+  await expect(zoom(page)).toHaveText('125 %');
+  await expect(page.getByRole('button', { name: 'Acercar' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Texto y figuras' })).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('astra.handwriting.page')!).figures[0].text)).toBe('sin acabar');
+});
+
 test('dos fórmulas separadas se leen cada una por su lado', async ({ page }) => {
   await write(page, seven(30, 40), ...plus(85, 44), seven(150, 40));
   await expect(formula(page)).toHaveText('7+7');
