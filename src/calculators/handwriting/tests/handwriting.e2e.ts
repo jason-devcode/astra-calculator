@@ -22,6 +22,7 @@ const seven = (x: number, y: number): [number, number][] => [[x, y], [x + 30, y]
 const plus = (x: number, y: number): [number, number][][] => [[[x, y + 20], [x + 40, y + 20]], [[x + 20, y], [x + 20, y + 40]]];
 /** Pulsa algo del panel «Más» o de las opciones del lápiz. */
 async function more(page: Page, name: string): Promise<void> {
+  await page.locator('[data-calculator=handwriting][data-mounted]').waitFor(); // recién recargada, aún no responde
   await page.getByRole('button', { name: 'Más', exact: true }).click();
   await page.locator('.ink-menu').getByRole('button', { name }).click();
 }
@@ -731,6 +732,27 @@ for (const mode of ['fórmulas', 'dibujo']) test(`una figura se levanta manteni�
   await finger('touchEnd');
   await expect.poll(async () => { const { strokes, figures } = await page0(page); return [strokes.length, ...figures!.map(({ x, y }) => [Math.round(x), Math.round(y)])]; }).toEqual([0, [100, 140]]);
   await expect(page.getByRole('button', { name: 'Duplicar' })).toBeVisible(); // queda seleccionada
+});
+
+test('al volver a abrir, lo leído está ya en LaTeX aunque el lector no cargue, y solo se relee lo que cambia', async ({ page }) => {
+  await write(page, seven(60, 60), ...plus(115, 64));
+  await write(page, seven(60, 300));
+  await expect(page.locator('.ink-tag')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Vista previa del LaTeX' }).first().click();
+  await page.locator('.ink-peek').getByRole('button', { name: 'Pasar a LaTeX' }).click();
+  await page.keyboard.press('Escape');
+  await expect(formula(page)).toHaveText('7+');
+  const letters = await inked(page);
+  await page.route(/\.onnx$/, (route) => route.abort()); // sin modelo, nada se puede leer de nuevo
+  await page.route(/symbols\.bin$/, (route) => route.abort());
+  await page.reload();
+  await expect(page.locator('.ink-tag')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Vista previa del LaTeX' }).first().click();
+  await expect(page.locator('.ink-peek code')).toHaveText('7+');
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => Math.abs(await inked(page) - letters) / letters).toBeLessThan(0.02); // igual que se dejó: en LaTeX
+  await write(page, [[70, 330], [100, 330], [130, 332]]); // cambia la de abajo: la suya ya no vale; la otra, sí
+  await expect(page.locator('.ink-tag')).toHaveCount(1);
 });
 
 test('en papel rayado lo escrito se apoya en la línea al parar', async ({ page }) => {
