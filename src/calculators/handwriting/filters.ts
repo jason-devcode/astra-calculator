@@ -1,5 +1,6 @@
 /** Filtros de imagen: dejan la tinta sola. Trabajan con cuánto se aparta cada punto del papel, de 0 a 1, y así valen igual para papel y pizarra. */
 import type { Gray } from './photo';
+import { curvesOf, traced } from './vector';
 import { activeOf, toned, type Filter, type Kind, type Tone } from './tone';
 
 /** Píxeles en color, como los da un lienzo. */
@@ -270,6 +271,7 @@ function applied(colors: Colors, { kind, value }: Filter, { width, height }: { r
     case 'bright': case 'contrast': case 'gamma': return colors.map((color) => color.map((light) => toned(kind, value, light)));
     case 'blur': return colors.map((ink) => blurred({ width, height, ink }, value * unit));
     case 'smooth': return colors.map((ink) => rounded({ width, height, ink }, value * unit));
+    case 'vector': return colors.map((color) => Float32Array.from(traced(curvesOf({ width, height, light: Uint8Array.from(color, (light) => Math.round(light * 255)) }, unit), width, height).light, (light) => light / 255));
     case 'sharp': return colors.map((ink) => { const soft = blurred({ width, height, ink }, softness(unit)); return ink.map((light, i) => clamp(light + value * (light - soft[i]!))); });
     case 'paper': return inked(apart(colors, width, height, unit, value * STAIN).ink);
     case 'grid': {

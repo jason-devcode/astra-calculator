@@ -1158,6 +1158,21 @@ test('los filtros se ordenan y se ocultan como capas, y se recuerdan', async ({ 
   await expect.poll(() => stack(page)).toEqual(before);
 });
 
+test('una foto se vectoriza: se ven los trazos limpios, y pasan a la hoja con su grosor', async ({ page }) => {
+  await give(page, 'paste', await paper(page));
+  await page.getByRole('button', { name: 'Ajustes de imagen' }).click();
+  await pickFilter(page, 'Vectorizar');
+  // El papel tenía una sombra; ya vectorizado, su fondo es blanco del todo.
+  const shot = page.locator('.ink-shot'), corner = () => shot.evaluate((canvas: HTMLCanvasElement) => { const { width, height } = canvas, scale = Math.min(width / 2400, height / 1600); return [...canvas.getContext('2d')!.getImageData(Math.round(width / 2 + 1100 * scale), Math.round(height / 2 + 700 * scale), 1, 1).data.slice(0, 3)]; });
+  await expect.poll(corner, { timeout: 10_000 }).toEqual([255, 255, 255]);
+  await page.getByRole('button', { name: 'Leer entera' }).click();
+  await expect(formula(page)).toHaveText('7+7', { timeout: 15_000 });
+  const nibs = await page.evaluate(() => JSON.parse(localStorage.getItem('astra.handwriting.page')!).nibs as number[][]);
+  expect(nibs.length).toBeGreaterThan(0);
+  // Guardado, un lápiz es su tamaño, en negativo si viene de una foto, y lo que aprieta en cada punto.
+  expect(nibs.every(([size, ...force]) => size! < 0 && force.length > 1)).toBe(true);
+});
+
 test('en papel cuadriculado, el ajuste automático quita la cuadrícula y se lee lo escrito', async ({ page }) => {
   const squared = Buffer.from(await page.evaluate(() => {
     const canvas = Object.assign(document.createElement('canvas'), { width: 1600, height: 1200 }), pen = canvas.getContext('2d')!;

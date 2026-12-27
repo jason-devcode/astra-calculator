@@ -21,6 +21,7 @@ export default {
   'filter.grid': 'Quitar cuadrícula',
   'filter.edges': 'Bordes',
   'filter.smooth': 'Suavizar',
+  'filter.vector': 'Vectorizar',
   'filter.blur': 'Desenfoque',
   'filter.sharp': 'Nitidez',
   'filter.bright': 'Brillo',

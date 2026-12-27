@@ -1,6 +1,6 @@
 /** Los filtros en la gráfica, para verlos cambiar al momento. Hace las cuentas de filters.ts, que es quien lee; un test compara las dos. */
 import { AROUND, FIRM, NARROW, needsColor, RIDGE, softness, STAIN, WIDE, type Tiles } from './filters';
-import type { Tone } from './tone';
+import { isSwitch, type Tone } from './tone';
 
 export interface View {
   readonly source: TexImageSource;
@@ -13,7 +13,7 @@ export interface View {
   readonly still: boolean;
 }
 export interface Glass {
-  /** Dibuja la imagen con esos filtros, sin la cuadrícula, que no sabe quitar. El lienzo vale hasta la próxima vez. */
+  /** Dibuja la imagen con esos filtros, sin la cuadrícula ni los trazos, que no sabe hacer. El lienzo vale hasta la próxima vez. */
   draw(view: View, steps: Tone, unit: number, papers: ReadonlyMap<number, Tiles>): HTMLCanvasElement;
   /** Si el sistema se ha llevado la gráfica, como hace un móvil con una app en segundo plano: hay que abrir otra. */
   readonly lost: boolean;
@@ -160,7 +160,7 @@ export function createGlass(): Glass | null {
       pass(OPS.copy, now, { image: source });
       steps.forEach(({ kind, value }, at) => {
         const gray = !needsColor(steps, at), tiles = papers.get(at);
-        if (kind === 'grid') return;
+        if (isSwitch(kind)) return;
         if (kind === 'paper' || kind === 'edges') {
           if (!tiles) return;
           lay(tiles);
@@ -182,7 +182,7 @@ export function createGlass(): Glass | null {
           return turn();
         }
         if (kind === 'sharp') { blur(now, near, spare, softness(unit)); pass(OPS.sharp, next, { image: now.texture, soft: near.texture }, value); return turn(); }
-        pass(OPS[kind], next, { image: now.texture }, value);
+        pass(OPS[kind as 'bright' | 'contrast' | 'gamma'], next, { image: now.texture }, value);
         turn();
       });
       pass(OPS.bright, null, { image: now.texture }, 1);

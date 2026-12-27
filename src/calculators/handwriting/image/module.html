@@ -14,6 +14,7 @@
     <tr><td><code>eye.ts</code>, <code>focus.ts</code></td><td>Cuándo leer en vivo, y el recuadro de enfoque.</td></tr>
     <tr><td><code>tone.ts</code>, <code>settings.ts</code></td><td>La lista de filtros, con su orden y sus valores, y lo que se recuerda.</td></tr>
     <tr><td><code>filters.ts</code>, <code>auto.ts</code></td><td>Lo que hace cada filtro con los píxeles, y elegirlos solos.</td></tr>
+    <tr><td><code>vector.ts</code></td><td>De lo escrito en una imagen a trazos limpios con su grosor, y de vuelta a una imagen.</td></tr>
     <tr><td><code>glass.ts</code></td><td>Los mismos filtros en la gráfica (WebGL), para enseñarlos.</td></tr>
     <tr><td><code>darkroom.ts</code></td><td>Aplica los filtros y busca los trazos en su propio worker, y prepara en otro la cuadrícula que se enseña.</td></tr>
     <tr><td><code>likely.ts</code></td><td>En una foto, lo más corriente cuando el lector duda.</td></tr>
@@ -41,6 +42,7 @@
   <ul>
     <li>Lo que se ve es lo que se lee. Lo que se lee sale de <code>filtered</code>, en el procesador; lo que se ve, de <code>glass.ts</code>, que hace las mismas cuentas en la gráfica. Un test compara los dos con cada filtro y con todos a la vez: si cambia uno, cambia el otro. Sin gráfica se enseña lo del procesador. Brillo y contraste solos los pinta el navegador.</li>
     <li>Quitar la cuadrícula no pasa a la gráfica: se calcula una vez por imagen quieta y se guarda, y los filtros que van detrás se aplican sobre ella. Por eso va la primera. Con seis filtros, un cambio tardaba 1,8 s en verse en un portátil; ahora, 5 ms, y 17 ms con el procesador seis veces más lento. En vivo, con la cuadrícula puesta, sigue costando unos 0,16 s por imagen.</li>
+    <li>Vectorizar tampoco pasa a la gráfica: en una foto entera tarda de 0,2 a 0,5 s. Al mover un control se ven los demás filtros en el momento, y los trazos llegan al parar.</li>
     <li>Mientras se mueve un control no se lee: se espera un cuarto de segundo a que pare.</li>
   </ul>
 </section>
@@ -52,6 +54,7 @@
     <li>Quitar papel, quitar cuadrícula y bordes miden cuánto se aparta cada punto del color que más se repite en su zona, en el canal en que más: valen igual para papel de color y pizarra, y dejan tinta oscura sobre blanco.</li>
     <li>La cuadrícula son rayas largas, rectas y más pálidas que el boli. Se prueban inclinaciones, y algo de más por la perspectiva. Cada dirección necesita al menos tres: si no, los palos de las letras parecían rayas. Donde el boli sigue al otro lado de la raya, no se corta. Si no hay cuadrícula, la imagen no se toca.</li>
     <li>Suavizar redondea los escalones de los píxeles y deja el borde nítido, como los filtros de los emuladores de consolas (hqx, xBR): desenfoca y vuelve a separar entre lo claro y lo oscuro de alrededor. En 90 fotos simuladas y pixeladas se leen enteras el 62 % con un valor de 2, el 52 % sin él y otra vez el 52 % al máximo. Un desenfoque de 2 da 64 %: para leer vale igual, y no entra en el automático.</li>
+    <li>Vectorizar cambia lo escrito por trazos: rectas rectas, círculos redondos y curvas sin escalones, con las reglas del trazo inteligente (<code>tidy.ts</code>), y lo ancho de cada punto, medido hasta el borde de la tinta. Si es el último, los trazos pasan a la hoja tal cual, con su grosor. Da nitidez, no lectura: en 180 fotos simuladas, 71,7 % enteras frente al 72,8 % sin él, un empate.</li>
     <li>No hay tono de color: se lee en gris, y no cambiaría nada.</li>
     <li>«Automático», puesto de inicio, quita la cuadrícula si es marcada y estira la luz; nada más. Mueve los mismos controles, y al tocar uno se apaga. Quien ya tenía sus ajustes los conserva.</li>
   </ul>

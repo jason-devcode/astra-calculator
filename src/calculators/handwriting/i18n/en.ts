@@ -23,6 +23,7 @@ export default {
   'filter.grid': 'Remove grid',
   'filter.edges': 'Edges',
   'filter.smooth': 'Smooth',
+  'filter.vector': 'Vectorize',
   'filter.blur': 'Blur',
   'filter.sharp': 'Sharpness',
   'filter.bright': 'Brightness',
