@@ -423,6 +423,34 @@ test('texto y figuras acompañan a la fórmula sin que el lector los mire', asyn
   await expect(formula(page)).toHaveText('7+7');
 });
 
+// Con toques de verdad, no eventos simulados: así llegan en un teléfono.
+for (const [name, tool, wait, before] of [['a la vez', 'pen', 0, 0], ['con el segundo dedo tarde y el primero ya en marcha', 'pen', 350, 24], ['después de un trazo largo, que se queda', 'pen', 600, 90], ['con la mano', 'tool:hand', 350, 0], ['con la goma', 'tool:eraser', 350, 10], ['con figuras', 'tool:box', 350, 24]] as const) {
+  test(`pellizcar amplía y mueve el papel ${name}`, async ({ page }) => {
+    if (tool === 'tool:box') await page.getByRole('button', { name: 'Texto y figuras' }).click();
+    if (tool !== 'pen') await page.locator(`[data-calculator=handwriting] [data-do="${tool}"]`).click();
+    const box = (await page.locator('.ink-canvas').boundingBox())!, client = await page.context().newCDPSession(page);
+    const fingers = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: [number, number][]) => client.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x: box.x + x, y: box.y + y, id })) });
+    let x = 100;
+    await fingers('touchStart', [x, 200]);
+    for (; x < 100 + before; x += 3) await fingers('touchMove', [x, 200]);
+    await page.waitForTimeout(wait);
+    await fingers('touchStart', [x, 200], [x + 50, 200]);
+    for (let i = 1; i <= 10; i++) await fingers('touchMove', [x, 200 + i * 4], [x + 50 + i * 5, 200 + i * 4]);
+    await fingers('touchEnd');
+    await expect(zoom(page)).toHaveText('200 %');
+    // El punto bajo el primer dedo sigue bajo él: se ha ampliado y también movido.
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('astra.handwriting.view') ?? 'null')?.y as number)).toBeCloseTo(200 - 240 / 2, 0);
+    const kept = await page.evaluate(() => { const { strokes = [], figures = [] } = JSON.parse(localStorage.getItem('astra.handwriting.page') ?? '{}'); return strokes.length + figures.length; });
+    expect(kept).toBe(before > 80 ? 1 : 0);
+    // Y después, con un dedo, se escribe otra vez.
+    if (tool !== 'pen') return;
+    await fingers('touchStart', [60, 300]);
+    for (let i = 1; i <= 8; i++) await fingers('touchMove', [60 + i * 10, 300]);
+    await fingers('touchEnd');
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('astra.handwriting.page') ?? '{"strokes":[]}').strokes.length)).toBe(kept + 1);
+  });
+}
+
 test('en papel rayado lo escrito se apoya en la línea al parar', async ({ page }) => {
   await more(page, 'Papel');
   await page.getByRole('button', { name: 'Líneas' }).click();

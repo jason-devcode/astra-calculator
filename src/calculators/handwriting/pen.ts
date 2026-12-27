@@ -28,10 +28,10 @@ export const pressed = (before: number, distance: number): number => {
   return Math.min(before + (1 - speed - before) * speed * EASE, 1);
 };
 
-/** Un segundo dedo que llega antes de este tiempo, en milisegundos, es para mover el papel: lo empezado no era un trazo. */
-const PINCH = 250;
+/** Al llegar un segundo dedo, lo que lleve menos de estos milisegundos o de estos píxeles no era un trazo. */
+const PINCH = 500, SHORT = 40;
 
-/** Un trazo cada vez con dedo, lápiz o ratón. Un segundo dedo que llega tarde se ignora: suele ser la palma. */
+/** Un trazo cada vez con dedo, lápiz o ratón. Escribiendo con un dedo, el segundo es siempre para mover el papel. */
 export function bindPen(host: HTMLElement, pen: Pen): Dispose {
   const stop = new AbortController();
   const { signal } = stop;
@@ -66,11 +66,16 @@ export function bindPen(host: HTMLElement, pen: Pen): Dispose {
   host.addEventListener('pointerdown', (event) => {
     const touch = event.pointerType === 'touch';
     if (touch) {
+      if (event.isPrimary) { fingers.clear(); pinching = false; } // el primero que se apoya: no queda ninguno de antes
       fingers.add(event.pointerId);
-      if (active?.touch && event.timeStamp - active.since < PINCH) {
+      if (active?.touch && active.id !== event.pointerId) {
+        const { points, since } = active, done = trail();
+        const path = points.reduce((sum, value, i) => (i < 2 || i % 2 ? sum : sum + Math.hypot(value - points[i - 2]!, points[i + 1]! - points[i - 1]!)), 0);
         active = null;
         pinching = true;
-        pen.move(null);
+        // Lo que ya era un trazo se queda; lo recién empezado, no.
+        if (event.timeStamp - since < PINCH || path < SHORT) pen.move(null);
+        else pen.end(done);
       }
       if (pinching || fingers.size > 1) return;
     }
