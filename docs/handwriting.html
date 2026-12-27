@@ -10,7 +10,7 @@
 <nav><a href="index.html">Inicio</a> · <a href="architecture.html">Arquitectura</a> · <a href="testing.html">Tests</a> · <a href="dependencies.html">Dependencias</a> · <a href="handwriting.html">Escritura a mano</a> · <a href="tasks.html">Tareas</a></nav>
 <main>
 <h1>Escritura a mano</h1>
-<p>Módulo en preparación: escribir fórmulas en un lienzo, o fotografiarlas, y obtener su LaTeX. Todavía no hay código en la app. Cuando exista, lo propio del módulo pasará a su <code>module.html</code>. Aparte: <a href="handwriting-models.html">datos y modelos</a>, <a href="handwriting-sources.html">fuentes</a> y <a href="tasks.html#task-handwriting">tareas</a>.</p>
+<p>Escribir fórmulas en un lienzo, o fotografiarlas, y obtener su LaTeX. El lienzo está en el módulo <a href="../src/calculators/handwriting/module.html">Escritura</a>; las fotos, por hacer. Aparte: <a href="handwriting-models.html">datos y modelos</a>, <a href="handwriting-sources.html">fuentes</a> y <a href="tasks.html#task-handwriting">tareas</a>.</p>
 <section id="handwriting-design" data-kind="rules">
   <h2>Cómo debe usarse</h2>
   <p>Se escribe como en papel; el sistema solo interviene cuando ahorra trabajo.</p>
@@ -34,6 +34,7 @@
       <tr><td>Foto</td><td>Un modelo de imagen lee la fórmula entera. Una fórmula por imagen.</td></tr>
     </tbody>
   </table>
+  <p>Leer símbolo a símbolo permite corregir con un toque, pero acierta menos fórmulas enteras. Lo siguiente es unirlos también en el lienzo: el modelo de imagen lee la fórmula y el de símbolos dice qué trazo es cada parte (<a href="handwriting-models.html#handwriting-symbols">cifras</a>).</p>
   <p>Una raya horizontal no se decide al dibujarla: con algo encima o debajo es una fracción; entre símbolos, un menos. Lo mismo con <code>x</code> y <code>\times</code>: se guardan varias opciones y decide el resto de la fórmula.</p>
 </section>
 </main>

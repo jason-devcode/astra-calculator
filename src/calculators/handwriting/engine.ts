@@ -1,0 +1,55 @@
+/** Lo escrito y lo corregido. No sabe de pantallas ni de redes. */
+import { scratched, simplify, type Stroke } from './ink';
+
+/** «Estos trazos son este símbolo», dicho por el usuario. */
+export interface Fix { readonly strokes: readonly number[]; readonly label: string }
+export interface Page { readonly strokes: readonly Stroke[]; readonly fixes: readonly Fix[] }
+export interface State {
+  readonly page: Page;
+  /** Páginas anteriores, para deshacer. No se guardan entre sesiones. */
+  readonly past: readonly Page[];
+}
+export type Action =
+  | { readonly type: 'draw'; readonly stroke: Stroke }
+  | { readonly type: 'fix'; readonly fix: Fix }
+  | { readonly type: 'undo' | 'clear' };
+
+export const STROKES = 400;
+const UNDO = 100;
+/** Desvío, en píxeles, que nadie nota y ahorra casi todos los puntos. */
+const SMOOTH = 0.4;
+
+export const emptyPage: Page = { strokes: [], fixes: [] };
+export const initialState: State = { page: emptyPage, past: [] };
+
+const same = (a: readonly number[], b: readonly number[]): boolean => a.length === b.length && a.every((value) => b.includes(value));
+
+function without({ strokes, fixes }: Page, gone: readonly number[]): Page {
+  const kept = strokes.flatMap((_, i) => (gone.includes(i) ? [] : [i]));
+  return {
+    strokes: kept.map((i) => strokes[i]!),
+    fixes: fixes.filter((fix) => !fix.strokes.some((i) => gone.includes(i))).map((fix) => ({ ...fix, strokes: fix.strokes.map((i) => kept.indexOf(i)) })),
+  };
+}
+
+export function reduce(state: State, action: Action): State {
+  const { page, past } = state;
+  const turn = (next: Page): State => ({ page: next, past: [...past, page].slice(-UNDO) });
+  switch (action.type) {
+    case 'draw': {
+      const gone = scratched(action.stroke, page.strokes);
+      if (gone) return turn(without(page, gone));
+      if (page.strokes.length >= STROKES) return state;
+      return turn({ ...page, strokes: [...page.strokes, simplify(action.stroke, SMOOTH)] });
+    }
+    case 'fix': {
+      const others = page.fixes.filter((fix) => !fix.strokes.some((i) => action.fix.strokes.includes(i)));
+      return turn({ ...page, fixes: [...others, action.fix] });
+    }
+    case 'undo': return past.length ? { page: past.at(-1)!, past: past.slice(0, -1) } : state;
+    case 'clear': return page.strokes.length ? turn(emptyPage) : state;
+  }
+}
+
+/** Lo que el usuario dijo que es ese grupo de trazos, si dijo algo. */
+export const fixOf = (fixes: readonly Fix[], strokes: readonly number[]): string | undefined => fixes.find((fix) => same(fix.strokes, strokes))?.label;

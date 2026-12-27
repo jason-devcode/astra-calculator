@@ -1,0 +1,32 @@
+---
+import AppBar from '@/ui/AppBar.astro';
+import Icon from '@/ui/Icon.astro';
+import Key from '@/ui/Key.astro';
+import { mark, textOf, texts } from '@/ui/text';
+import es from './i18n/es';
+import manifest from './manifest';
+import '@/ui/math.css';
+import './style.css';
+
+const t = texts(manifest.id, es);
+---
+<div class="ink">
+  <AppBar title={manifest.title} />
+  <div class="ink-page">
+    <div class="ink-canvas" role="img" {...mark({ label: t('canvas') })}></div>
+    <p class="ink-hint" data-show="empty" {...mark({ text: t('hint') })}>{textOf(t('hint'))}</p>
+  </div>
+  <div class="ink-choices" data-show="choosing" role="group" {...mark({ label: t('choices') })} hidden>
+    <div data-each="choices"><template><button type="button" class="key math" data-text="text" data-set="do=action"></button></template></div>
+    <button type="button" class="icon-button" data-do="dismiss" {...mark({ label: t('dismiss'), title: t('dismiss') })}><Icon name="close" /></button>
+  </div>
+  <div class="ink-result">
+    <div class="ink-formula math" role="group" {...mark({ label: t('formula') })}></div>
+    <p class="ink-status" role="status" data-text="status"></p>
+  </div>
+  <div class="ink-keys">
+    <Key do="undo" name={t('undo')} enabled="canUndo"><Icon drawing={{ d: 'M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-4' }} /></Key>
+    <Key do="clear" name={t('clear')} enabled="filled"><Icon name="delete" /></Key>
+    <button type="button" class="key key-primary ink-copy" data-do="copy" data-enabled="filled" {...mark({ text: t('copy') })}>{textOf(t('copy'))}</button>
+  </div>
+</div>

@@ -14,6 +14,7 @@ const latex = (box: Box): string => {
     case 'root': return `\\sqrt{${a}}`;
     case 'cube-root': return `\\sqrt[3]{${a}}`;
     case 'hole': return '□';
+    default: throw new Error(`La gráfica no compone «${box.kind}»`);
   }
 };
 const show = (text: string): string | null => {

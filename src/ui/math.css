@@ -15,3 +15,8 @@
 .math-cube-root::after { content: '3'; order: -1; align-self: flex-start; margin-right: -0.45em; font-size: 0.55em; }
 .math-upright { font-style: normal; padding-left: 0.12em; }
 .math-hole { width: 0.7em; height: 0.9em; margin: 0 1px; border: 1px dashed var(--on-variant); }
+.math-index { display: inline-flex; align-items: flex-end; }
+.math-index > span + span { font-size: 0.7em; translate: 0 0.3em; }
+.math-scripts { display: inline-grid; grid-template-columns: auto auto; align-items: center; }
+.math-scripts > span:first-child { grid-row: span 2; }
+.math-scripts > span + span { font-size: 0.7em; }

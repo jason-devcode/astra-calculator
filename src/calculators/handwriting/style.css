@@ -1,0 +1,30 @@
+/* La hoja ocupa todo lo que sobra; la fórmula y los botones van abajo, al alcance del pulgar. */
+.ink {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.ink-page { position: relative; flex: 1; min-height: 0; background: var(--digit); }
+.ink-canvas { position: absolute; inset: 0; touch-action: none; cursor: crosshair; }
+.ink-hint { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; color: var(--on-variant); text-align: center; pointer-events: none; }
+.ink-choices { display: flex; align-items: center; padding: 8px 8px 0; }
+.ink-choices > div { display: grid; flex: 1; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
+.ink-choices .key { height: 48px; font-size: 24px; background: var(--container-high); }
+.ink-result { flex-shrink: 0; padding: 8px; }
+.ink-formula { display: flex; align-items: center; min-height: 72px; padding: 8px 12px; overflow: auto; border-radius: var(--corner); background: var(--container); font-size: 28px; }
+/* Una parte fina, como un menos, también se puede tocar. */
+.ink-formula button { min-width: 24px; min-height: 40px; border-radius: var(--corner); font: inherit; }
+.ink-formula .math-variable { font-style: italic; }
+.ink-formula button[data-doubt='true'] { text-decoration: underline 2px dotted var(--primary); text-underline-offset: 6px; }
+.ink-formula button[aria-pressed='true'] { background: var(--container-high); color: var(--primary); }
+.ink-status { min-height: 20px; padding-top: 4px; color: var(--on-variant); font-size: 13px; }
+.ink-keys { display: grid; flex-shrink: 0; grid-template-columns: 1fr 1fr 2fr; gap: 4px; height: 64px; padding: 0 8px 8px; }
+.ink-copy { font-size: 16px; font-weight: 500; }
+
+@media (max-height: 520px) {
+  .ink .app-bar { height: 40px; }
+  .ink-formula { min-height: 52px; }
+  .ink-keys { height: 52px; }
+  .ink-status { min-height: 0; }
+}

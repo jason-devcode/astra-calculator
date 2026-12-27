@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><title>Módulo · Escritura</title></head>
+<body>
+<main>
+<h1>Módulo: Escritura</h1>
+<section id="handwriting-purpose" data-kind="module">
+  <h2>Propósito</h2>
+  <p>Escribir una fórmula a mano y obtener su LaTeX. El porqué del diseño está en <a href="../../../docs/handwriting.html">Escritura a mano</a>; cómo se entrenó la red, en <a href="../../../docs/handwriting-models.html#handwriting-symbols">modelos</a>.</p>
+</section>
+<section id="handwriting-files" data-kind="map">
+  <h2>Archivos</h2>
+  <p>En el orden en que pasa lo escrito:</p>
+  <table>
+    <tr><td><code>pen.ts</code></td><td>Dedo, lápiz o ratón: puntos de cada trazo.</td></tr>
+    <tr><td><code>engine.ts</code>, <code>codecs.ts</code></td><td>Trazos y correcciones, deshacer y guardado.</td></tr>
+    <tr><td><code>ink.ts</code></td><td>Geometría de los trazos: caja, simplificar, cortes y tachones.</td></tr>
+    <tr><td><code>segment.ts</code></td><td>Qué trazos forman cada símbolo.</td></tr>
+    <tr><td><code>raster.ts</code>, <code>network.ts</code></td><td>Lo que ve la red y la red, sin dependencias. El archivo es <code>model/symbols.bin</code>.</td></tr>
+    <tr><td><code>layout.ts</code></td><td>De símbolos con su sitio a fracciones, exponentes, índices y raíces.</td></tr>
+    <tr><td><code>latex.ts</code>, <code>symbols.ts</code></td><td>LaTeX y dibujo de la fórmula, y lo que se sabe de cada símbolo.</td></tr>
+    <tr><td><code>reader.ts</code></td><td>Une los pasos anteriores y recuerda lo ya reconocido.</td></tr>
+    <tr><td><code>view-model.ts</code>, <code>client.ts</code></td><td>Otras lecturas y conexión de todo.</td></tr>
+  </table>
+  <p>Cuando la app lea mal algo escrito de verdad, sus trazos se añaden a <code>tests/real.json</code> con el LaTeX correcto.</p>
+</section>
+<section id="handwriting-behavior" data-kind="rules">
+  <h2>Comportamiento</h2>
+  <ul>
+    <li>Los trazos se agrupan en orden de escritura, de uno a cuatro, eligiendo el reparto que la red ve más probable en conjunto. Un trazo que cruza otro anterior va con él.</li>
+    <li>La red tiene una respuesta para «esto no es un símbolo»: así no junta dos que están cerca.</li>
+    <li>Una raya larga no forma símbolo con un trazo mucho menor que no la toca: es la de una fracción. Encogidos juntos, la red vería un =.</li>
+    <li>Una raya es fracción si tiene algo encima y debajo, o si cubre de lado a lado lo único que hay; si no, es un menos.</li>
+    <li>Entre una letra y su mayúscula de igual dibujo decide el tamaño de lo que la rodea.</li>
+    <li>Tocar un símbolo de la fórmula ofrece otras tres lecturas. La elegida vale para esos trazos aunque se escriba o se tache alrededor.</li>
+    <li>Se subraya lo que la red da por debajo del 60 %.</li>
+    <li>Tachar en zigzag borra los trazos cuyo centro queda debajo.</li>
+  </ul>
+</section>
+<section id="handwriting-limits" data-kind="rules">
+  <h2>Lo que no hace</h2>
+  <p>Límites encima y debajo de sumatorios, matrices, acentos sobre una letra y fotos. Tampoco aprende todavía de las correcciones. Lo pendiente está en <a href="../../../docs/tasks.html#task-handwriting">tareas</a>.</p>
+</section>
+</main>
+</body>
+</html>

@@ -14,7 +14,7 @@
 <section id="handwriting-data" data-kind="guide">
   <h2>Datos y licencia</h2>
   <p><a href="https://arxiv.org/abs/2404.10690">MathWriting</a> (Google, 2024): 229.864 fórmulas a mano y 396.014 sintéticas para entrenar, 15.674 de validación, 7.644 de examen y 6.423 símbolos sueltos de 229 clases, con entre 1 y 60 ejemplos cada una.</p>
-  <p>Licencia CC BY-NC-SA 4.0: sin uso comercial y citando la fuente. El código de la app es MIT, así que un modelo entrenado con estos datos se publicará como descarga aparte, con la licencia de los datos.</p>
+  <p>Licencia CC BY-NC-SA 4.0: sin uso comercial y citando la fuente. El código de la app es MIT, así que un modelo entrenado con estos datos va en su propio archivo con la licencia de los datos al lado (<code>model/LICENSE.md</code>). Quien use la app con fines comerciales debe quitarlo.</p>
 </section>
 <section id="handwriting-model" data-kind="guide">
   <h2>Modelo de imagen</h2>
@@ -34,16 +34,23 @@
   <p>De los fallos, el 53 % son solo símbolos cambiados por otros parecidos (sobre todo mayúscula por minúscula, <code>ω</code> por <code>w</code> y <code>ρ</code> por <code>p</code>), el 8 % son solo de estructura y el resto, mezcla. El LaTeX sale casi siempre con las llaves bien cerradas.</p>
 </section>
 <section id="handwriting-symbols" data-kind="guide">
-  <h2>Reconocedor de símbolos</h2>
-  <p>Red convolucional de 580.000 parámetros (unos 0,6 MB en 8 bits) que mira un símbolo suelto en 32×32, separando los trazos por dirección. Entrenada con 7.810 ejemplos de 238 clases, con variaciones.</p>
+  <h2>Lector de símbolos</h2>
+  <p>Un solo archivo de 391 KB en 8 bits, <code>src/calculators/handwriting/model/symbols.bin</code>, con tres partes:</p>
+  <ul>
+    <li><strong>Símbolos:</strong> red convolucional que mira un grupo de trazos en 32×32, separados por dirección, y dice cuál de 238 símbolos es, o que no es ninguno.</li>
+    <li><strong>Posiciones:</strong> red de una capa que decide si un símbolo sigue la línea, sube o baja. Acierta el 96,4 %.</li>
+    <li><strong>Parejas:</strong> qué símbolo suele seguir a cuál, contado en las fórmulas de entrenamiento.</li>
+  </ul>
+  <p>MathWriting trae solo 6.423 símbolos sueltos. Los demás ejemplos salen de fórmulas completas: se alinean los trazos, en orden de escritura, con los símbolos de su LaTeX. Así se obtienen 725.128, y también ejemplos de grupos mal hechos, sin los que la red se inventa símbolos al agrupar.</p>
   <table>
-    <thead><tr><th>Prueba</th><th>A la primera</th><th>Entre las tres primeras</th></tr></thead>
+    <thead><tr><th>Prueba, con fórmulas de validación</th><th>Resultado</th></tr></thead>
     <tbody>
-      <tr><td>233 símbolos de validación y examen</td><td>78,5 %</td><td>95,7 %</td></tr>
-      <tr><td>868 símbolos apartados del entrenamiento</td><td>74,2 %</td><td>93,0 %</td></tr>
+      <tr><td>Símbolos sueltos: a la primera, y entre tres</td><td>76,8 % y 94,8 %</td></tr>
+      <tr><td>Fórmulas enteras, sin acentos ni matrices: perfectas</td><td>26,1 %</td></tr>
+      <tr><td>Las mismas, con un fallo como mucho</td><td>38,5 %</td></tr>
     </tbody>
   </table>
-  <p>De los 50 fallos de la primera prueba, 29 son parejas que solas se escriben igual o casi: <code>x</code> y <code>X</code>, <code>c</code> y <code>C</code>, <code>0</code> y <code>o</code>. La red no ve el tamaño real; debe decidirlo la fórmula, comparando con los símbolos vecinos. Resolverlas todas daría un 91 % como máximo. La muestra es pequeña: unos 5 puntos de margen.</p>
+  <p>Con 621 fórmulas, el margen es de unos 3 puntos, y los pesos se eligieron con parte de ellas. En fórmulas enteras queda lejos del <a href="#handwriting-model">modelo de imagen</a>: lo suyo es saber qué trazo es cada símbolo, para poder corregirlo.</p>
 </section>
 <section id="handwriting-reference" data-kind="guide">
   <h2>Con qué se compara</h2>
