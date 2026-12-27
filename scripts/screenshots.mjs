@@ -38,10 +38,10 @@ try {
     const { type, press, shot } = await open(browser, 'programmer', { ...desktop, height: 780 });
     await press('base:16');
     await type('1<1F=');
-    await type('CAFEBABE^FFFFFFFF=');
-    await type('DEADBEEF>10=');
+    await type('12345678^FFFFFFFF=');
+    await type('9A3C5E70>10=');
     await type('(FF12345A&FFFF)|C0000000=');
-    await type('DEADBEEF&FF00FF00');
+    await type('7A5B3C1D&FF00FF00');
     await shot('programmer-desktop');
   }
   {
