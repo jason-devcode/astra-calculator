@@ -10,14 +10,17 @@ export interface Darkroom {
   dispose: Dispose;
 }
 
-/** Habla con el worker de los filtros. Se abre la primera vez que hace falta: sin fotos no gasta nada. */
+/** Habla con los workers de los filtros: uno para leer y otro para enseñar, que así no espera al primero. Se abren la primera vez que hacen falta: sin fotos no gastan nada. */
 export function createDarkroom(): Darkroom {
   const waiting = new Map<number, (print: Print | null) => void>();
-  let worker: Worker | undefined, count = 0;
+  const workers = new Map<Order['want'], Worker>();
+  let count = 0;
   const send = (want: Order['want'], plate: Plate, tone: Tone | undefined): Promise<Print | null> => {
+    let worker = workers.get(want);
     if (!worker) {
       worker = new Worker(new URL('./darkroom.worker.ts', import.meta.url), { type: 'module' });
       worker.onmessage = ({ data }: MessageEvent<Print | Failure>) => { waiting.get(data.id)?.('failed' in data ? null : data); waiting.delete(data.id); };
+      workers.set(want, worker);
     }
     const id = ++count;
     worker.postMessage({ id, want, tone, ...plate } satisfies Order, [plate.image.data.buffer]);
@@ -27,8 +30,8 @@ export function createDarkroom(): Darkroom {
     strokes: (plate, tone) => send('strokes', plate, tone),
     light: (plate, tone) => send('light', plate, tone),
     dispose() {
-      worker?.terminate();
-      worker = undefined;
+      for (const worker of workers.values()) worker.terminate();
+      workers.clear();
       for (const resolve of waiting.values()) resolve(null);
       waiting.clear();
     },

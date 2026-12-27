@@ -5,7 +5,9 @@ import { hasCamera, openCamera, type Camera } from './camera';
 import { createChooser, type Choice } from './chooser';
 import { createEye } from './eye';
 import { bindFocus, type Box } from './focus';
-import type { Stroke } from './ink';
+import { needsColor, papersOf, unitOf } from './filters';
+import { createGlass, type Glass } from './glass';
+import type { Frame, Stroke } from './ink';
 import { createDarkroom } from './darkroom';
 import { bindIntake, canPaste, pasted } from './intake';
 import { cutOf, drawGray, openPhoto, plateOf } from './snapshot';
@@ -37,6 +39,12 @@ const GLANCE = 150;
 const MESSY = 500;
 /** En vivo se mira algo reducido: tarda menos. Para enseñarla con filtros mientras se mueve, aún más. */
 const LIVE = 1200, SEEN = 700;
+/** Para saber de qué color es el papel basta una imagen así de reducida. */
+const PAPER = 0.25;
+/** Mientras se mueve un control no se lee: solo cuando para, en milisegundos. */
+const REST = 250;
+
+interface Size { readonly width: number; readonly height: number }
 
 export function createLens(root: HTMLElement, storage: KeyValueStore, desk: Desk): Lens {
   const part = <T extends HTMLElement>(name: string): T => root.querySelector<T>(name)!;
@@ -50,7 +58,7 @@ export function createLens(root: HTMLElement, storage: KeyValueStore, desk: Desk
   let settings = settingsCodec.decode(storage.get('lens')) ?? initialSettings;
   let tuning = false, disposed = false, timer = 0, busy = false;
   /** Cambia cuando lo que se está leyendo deja de valer; `urgent`, si hay que leer aunque la imagen se mueva. */
-  let turn = 0, urgent = false;
+  let turn = 0, urgent = false, quiet = 0;
   /** Si aún hay que elegir los filtros para la foto que se acaba de abrir. */
   let asking = false;
 
@@ -126,35 +134,62 @@ export function createLens(root: HTMLElement, storage: KeyValueStore, desk: Desk
     return print.strokes!.map((stroke) => stroke.map((value, i) => value / scale + (i % 2 ? top : left))).filter((stroke) => !choice || choice.has(stroke));
   }
 
+  /** La imagen con sus filtros, para enseñarla. Lo que hay hasta quitar la cuadrícula tarda, y se guarda si la imagen está quieta; lo demás lo hace la gráfica en el momento. */
+  let glass: Glass | null | undefined, cleared: { source: object; key: string; canvas: HTMLCanvasElement } | undefined, papers: { source: object; key: string; found: ReturnType<typeof papersOf> } | undefined;
+  async function filteredView(source: ImageBitmap | HTMLVideoElement, size: Size, frame: Frame | undefined, still: boolean): Promise<HTMLCanvasElement | undefined> {
+    const steps = activeOf(settings.tone), largest = still ? LIVE : SEEN, printed = async (tone: Tone): Promise<HTMLCanvasElement | undefined> => {
+      const print = await darkroom.light(plateOf(source, size, frame, largest, frame !== undefined && looksWide()), tone);
+      return print ? drawGray(document.createElement('canvas'), print.gray!) : undefined;
+    };
+    if (glass === undefined || glass?.lost) glass = createGlass();
+    if (!glass) return printed(steps);
+    const after = steps.findLastIndex(({ kind }) => kind === 'grid') + 1, rest = steps.slice(after), where = JSON.stringify(frame ?? '');
+    let base: ImageBitmap | HTMLVideoElement | HTMLCanvasElement = source, whole = size, part = frame ?? { left: 0, top: 0, right: size.width, bottom: size.height }, scale = Math.min(largest / Math.max(part.right - part.left, part.bottom - part.top), 1);
+    if (after) {
+      const key = where + JSON.stringify(steps.slice(0, after)), kept = still && cleared?.source === source && cleared.key === key ? cleared.canvas : undefined, canvas = kept ?? await printed(steps.slice(0, after));
+      if (!canvas) return undefined;
+      if (still) cleared = { source, key, canvas };
+      if (!rest.length) return canvas;
+      // Lo que ya está recortado y reducido conserva la medida de los filtros.
+      base = canvas;
+      scale = 1;
+      whole = { width: canvas.width, height: canvas.height };
+      part = { left: 0, top: 0, right: canvas.width, bottom: canvas.height };
+    }
+    const across = part.right - part.left, down = part.bottom - part.top;
+    const unit = after ? (unitOf(size.width, size.height) * whole.width) / ((frame ? frame.right - frame.left : size.width)) : unitOf(size.width, size.height, scale);
+    const needs = needsColor(rest, 0), key = where + JSON.stringify(rest.slice(0, rest.findLastIndex((_, at) => needsColor(rest, at)) + 1)) + after;
+    if (needs && !(still && papers?.source === base && papers.key === key)) {
+      const small = plateOf(base, whole, part, Math.max(across, down) * scale * Math.min(PAPER / unit, 1));
+      papers = { source: base, key, found: papersOf(small.image, rest, unit * (small.image.width / (across * scale))) };
+    }
+    return glass.draw({ source: base, width: Math.max(Math.round(across * scale), 1), height: Math.max(Math.round(down * scale), 1), still, part: { x: part.left / whole.width, y: part.top / whole.height, width: across / whole.width, height: down / whole.height } }, rest, unit, needs ? papers!.found : new Map());
+  }
   /** Enseña la imagen con sus filtros. Los sencillos los pone el navegador (cssOf). */
   async function develop(): Promise<void> {
     if (stage === 'pick' && photo) {
       const shown = photo;
-      if (!asking && isSimple(settings.tone)) return chooser.show(shown);
-      const print = await darkroom.light(plateOf(shown, shown), asking ? undefined : settings.tone);
-      if (!print || stage !== 'pick' || shown !== photo) return;
-      if (asking) { adopt(print.tone); asking = false; desk.changed(''); }
-      if (isSimple(print.tone)) return chooser.show(shown);
-      const canvas = document.createElement('canvas');
-      drawGray(canvas, print.gray!);
-      return chooser.show(shown, canvas);
-    }
-    if (!camera || (!frozen && isSimple(settings.tone))) { seen.hidden = true; return; }
-    seen.style.filter = '';
-    if (frozen && isSimple(settings.tone)) {
-      // La imagen tal como salió de la cámara: sobre ella se van poniendo los filtros.
-      const { left, top, width, height } = area();
-      Object.assign(seen, { width: frozen.width, height: frozen.height });
-      seen.getContext('2d')!.drawImage(frozen, 0, 0);
-      Object.assign(seen.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`, filter: cssOf(settings.tone) });
-      seen.hidden = false;
+      if (asking) {
+        const print = await darkroom.light(plateOf(shown, shown), undefined);
+        if (stage !== 'pick' || shown !== photo) return;
+        if (print && asking) adopt(print.tone);
+        asking = false;
+        desk.changed('');
+      }
+      if (isSimple(settings.tone)) return chooser.show(shown);
+      const canvas = await filteredView(shown, shown, undefined, true);
+      if (canvas && stage === 'pick' && shown === photo) chooser.show(shown, canvas);
       return;
     }
-    const size = { width: video.videoWidth, height: video.videoHeight }, { left, top, width, height } = area(), box = settings.boxed ? settings.box : { x: 0, y: 0, width: 1, height: 1 };
-    const print = await darkroom.light(plateOf(frozen ?? video, size, settings.boxed ? framed(size).frame : undefined, frozen ? LIVE : SEEN, settings.boxed && looksWide()), settings.tone);
-    if (!print || !camera) return;
-    drawGray(seen, print.gray!);
-    Object.assign(seen.style, { left: `${left + box.x * width}px`, top: `${top + box.y * height}px`, width: `${box.width * width}px`, height: `${box.height * height}px` });
+    if (!camera || (!frozen && isSimple(settings.tone))) { seen.hidden = true; return; }
+    const source = frozen ?? video, size = { width: video.videoWidth, height: video.videoHeight }, simple = isSimple(settings.tone), box = settings.boxed && !simple ? settings.box : { x: 0, y: 0, width: 1, height: 1 };
+    // Congelada y sin filtros es la imagen tal como salió de la cámara: sobre ella se van poniendo.
+    const canvas = simple ? frozen : await filteredView(source, size, settings.boxed ? framed(size).frame : undefined, frozen !== undefined);
+    if (!canvas || !camera || source !== (frozen ?? video)) return;
+    const { left, top, width, height } = area();
+    Object.assign(seen, { width: canvas.width, height: canvas.height });
+    seen.getContext('2d')!.drawImage(canvas, 0, 0);
+    Object.assign(seen.style, { left: `${left + box.x * width}px`, top: `${top + box.y * height}px`, width: `${box.width * width}px`, height: `${box.height * height}px`, filter: cssOf(settings.tone) });
     seen.hidden = !frozen && isSimple(settings.tone);
   }
   /** Una imagen cada vez: con la cámara en marcha, tan seguidas como dé el aparato. */
@@ -223,6 +258,7 @@ export function createLens(root: HTMLElement, storage: KeyValueStore, desk: Desk
     clearTimeout(timer);
     timer = window.setTimeout(() => {
       if (!camera) return;
+      if (performance.now() < quiet && !urgent) return watch();
       const seen = settings.mode === 'live' && !busy && eye.glance(camera.sketch(settings.boxed ? settings.box : { x: 0, y: 0, width: 1, height: 1 }));
       if (!seen && !(urgent && !busy)) return watch();
       busy = true;
@@ -263,6 +299,7 @@ export function createLens(root: HTMLElement, storage: KeyValueStore, desk: Desk
   }
   /** A mano: desde aquí ya no se eligen solos. */
   function tune(tone: Tone): void {
+    quiet = performance.now() + REST;
     set({ tone, auto: false });
     asking = false;
     show();
@@ -370,6 +407,7 @@ export function createLens(root: HTMLElement, storage: KeyValueStore, desk: Desk
       disposed = true;
       closeCamera();
       darkroom.dispose();
+      glass?.dispose();
       resized.disconnect();
       stopFocus();
       stopIntake();

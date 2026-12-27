@@ -1071,6 +1071,32 @@ test('con el móvil tumbado, la cámara y sus controles van uno al lado del otro
   expect([film.height > 300, tools.x >= film.x + film.width, result.y + result.height <= 360]).toEqual([true, true, true]);
 });
 
+test('la gráfica enseña lo mismo que se lee, con cualquier filtro', async ({ page }) => {
+  // En el servidor de desarrollo los módulos se piden sueltos: así se comparan las dos cuentas sobre la misma imagen.
+  const far = await page.evaluate(async () => {
+    const at = '/src/calculators/handwriting/', [{ filtered, papersOf }, { createGlass }, { toneOf, activeOf, moved }] = await Promise.all(['filters', 'glass', 'tone'].map((name) => import(`${at}${name}.ts`)));
+    const width = 640, height = 400, canvas = Object.assign(document.createElement('canvas'), { width, height }), pen = canvas.getContext('2d')!, shade = pen.createLinearGradient(0, 0, width, height);
+    shade.addColorStop(0, '#f0e6c8');
+    shade.addColorStop(1, '#8f8a80');
+    pen.fillStyle = shade;
+    pen.fillRect(0, 0, width, height);
+    Object.assign(pen, { strokeStyle: '#23305f', lineWidth: 6, lineCap: 'round' });
+    pen.stroke(new Path2D('M120 100h120l-70 200M300 210h110M355 150v120M460 100h120l-70 200'));
+    const image = pen.getImageData(0, 0, width, height), glass = createGlass(), unit = 0.8, out: Record<string, number[]> = {};
+    const tones: Record<string, unknown> = Object.fromEntries(Object.entries({ bright: 1.4, contrast: 2, gamma: 0.5, paper: 0.5, edges: 0.6, blur: 2.6, sharp: 2 }).map(([kind, value]) => [kind, toneOf({ [kind]: value })]));
+    tones['todos'] = toneOf({ paper: 0.3, edges: 0.4, blur: 1.5, sharp: 1.5, bright: 1.2, contrast: 1.4, gamma: 0.7 });
+    tones['otro orden'] = moved(moved(tones['todos'], 'bright', -1), 'bright', -1);
+    for (const [name, tone] of Object.entries(tones)) {
+      const steps = activeOf(tone), read = filtered(image, tone, unit).light as Uint8Array, shown = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d')!;
+      shown.drawImage(glass.draw({ source: canvas, width, height, still: true, part: { x: 0, y: 0, width: 1, height: 1 } }, steps, unit, papersOf(image, steps, unit)), 0, 0);
+      const { data } = shown.getImageData(0, 0, width, height), away = Array.from(read, (light, i) => Math.abs(light - data[i * 4]!)).sort((a, b) => a - b);
+      out[name] = [away.reduce((sum, value) => sum + value, 0) / away.length, away[Math.floor(away.length * 0.99)]!];
+    }
+    return out;
+  });
+  for (const [name, [mean, most]] of Object.entries(far)) expect([name, mean! < 1.5, most! <= 6, mean, most]).toEqual([name, true, true, mean, most]);
+});
+
 /** Los filtros, como se ven: su nombre en el orden en que se aplican. */
 const stack = (page: Page) => page.locator('.ink-chip').allTextContents();
 

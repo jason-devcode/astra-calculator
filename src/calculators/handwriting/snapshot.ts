@@ -59,9 +59,10 @@ export function plateOf(photo: CanvasImageSource, size: { readonly width: number
 }
 
 /** Una imagen en gris, para enseñarla. */
-export function drawGray(canvas: HTMLCanvasElement, { width, height, light }: Gray): void {
+export function drawGray(canvas: HTMLCanvasElement, { width, height, light }: Gray): HTMLCanvasElement {
   const image = new ImageData(width, height);
   for (let at = 0; at < light.length; at++) { image.data[at * 4] = image.data[at * 4 + 1] = image.data[at * 4 + 2] = light[at]!; image.data[at * 4 + 3] = 255; }
   Object.assign(canvas, { width, height });
   canvas.getContext('2d')!.putImageData(image, 0, 0);
+  return canvas;
 }

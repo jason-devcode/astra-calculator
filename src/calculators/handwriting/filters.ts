@@ -1,6 +1,6 @@
 /** Filtros de imagen: dejan la tinta sola. Trabajan con cuánto se aparta cada punto del papel, de 0 a 1, y así valen igual para papel y pizarra. */
 import type { Gray } from './photo';
-import { activeOf, toned, type Tone } from './tone';
+import { activeOf, toned, type Filter, type Kind, type Tone } from './tone';
 
 /** Píxeles en color, como los da un lienzo. */
 export interface Pixels { readonly width: number; readonly height: number; readonly data: Uint8ClampedArray }
@@ -14,7 +14,7 @@ const NOMINAL = 1600;
 /** Lado de las zonas en que se busca el color del papel, y tonos en que se agrupa. */
 const TILE = 80, TONES = 32;
 /** Lo que se aparta del papel y aún es papel, con el filtro al máximo. */
-const STAIN = 0.45;
+export const STAIN = 0.45;
 /** Qué parte de la imagen, como poco, es tinta. */
 const INKED = 0.002;
 /** Una raya de cuadrícula es recta en este largo, y más pálida que esta parte de la tinta. */
@@ -27,35 +27,31 @@ const HALF = 2;
 const BRIDGE = 12, WAYS = Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 8), Math.sin((i * Math.PI) / 8)] as const);
 /** Inclinaciones que se prueban, y cuánto puede variar por la perspectiva. */
 const TILT = 0.24, STEP = 0.01, LEAN = [-0.03, -0.015, 0, 0.015, 0.03];
-/** Lo ancho de un trazo y de lo que tiene alrededor, para realzar bordes. */
-const NARROW = 1, WIDE = 14;
+/** Lo ancho de un trazo y de lo que tiene alrededor, para realzar bordes, y cuánto se realza lo que destaca. */
+export const NARROW = 1, WIDE = 14, RIDGE = 3;
+/** Lo que se desenfoca para separar un borde de lo que tiene al lado. */
+export const softness = (unit: number): number => Math.max(2 * unit, 1);
 
 const clamp = (value: number, from = 0, to = 1): number => (value < from ? from : value > to ? to : value);
 
-/** Media en un cuadrado de `reach` a cada lado. */
+/** Media en un cuadrado de `reach` a cada lado. Si no es entero, los puntos del borde cuentan en parte. */
 function mean({ width, height, ink }: Plate, reach: number): Float32Array {
-  const across = new Float32Array(ink.length), out = new Float32Array(ink.length);
-  if (reach < 1) return ink.slice();
+  const across = new Float32Array(ink.length), out = new Float32Array(ink.length), low = Math.floor(reach), part = reach - low, total = 2 * reach + 1;
+  if (reach <= 0) return ink.slice();
   const pass = (from: Float32Array, to: Float32Array, count: number, length: number, next: number, other: number): void => {
     for (let line = 0; line < count; line++) {
       const start = line * other, at = (i: number): number => from[start + clamp(i, 0, length - 1) * next]!;
       let sum = 0;
-      for (let i = -reach; i <= reach; i++) sum += at(i);
-      for (let i = 0; i < length; i++) { to[start + i * next] = sum / (2 * reach + 1); sum += at(i + reach + 1) - at(i - reach); }
+      for (let i = -low; i <= low; i++) sum += at(i);
+      for (let i = 0; i < length; i++) { to[start + i * next] = (sum + part * (at(i - low - 1) + at(i + low + 1))) / total; sum += at(i + low + 1) - at(i - low); }
     }
   };
   pass(ink, across, height, width, 1, width);
   pass(across, out, width, height, width, 1);
   return out;
 }
-/** Dos medias seguidas se parecen a un desenfoque de verdad. Entre dos radios enteros, algo de cada uno. */
-function blurred(plate: Plate, radius: number): Float32Array {
-  const low = Math.floor(radius), part = radius - low, soft = (reach: number): Float32Array => (reach < 1 ? plate.ink : mean({ ...plate, ink: mean(plate, reach) }, reach));
-  const near = soft(low);
-  if (!part) return near;
-  const far = soft(low + 1);
-  return near.map((value, at) => value * (1 - part) + far[at]! * part);
-}
+/** Dos medias seguidas se parecen a un desenfoque de verdad. */
+const blurred = (plate: Plate, reach: number): Float32Array => mean({ ...plate, ink: mean(plate, reach) }, reach);
 
 /** El valor que solo supera esa parte de los puntos. */
 export function topOf(values: Float32Array, part: number): number {
@@ -69,12 +65,15 @@ export function topOf(values: Float32Array, part: number): number {
 const colorsOf = ({ data }: Pixels): Colors => [0, 1, 2].map((c) => { const color = new Float32Array(data.length / 4); for (let at = 0; at < color.length; at++) color[at] = data[at * 4 + c]! / 255; return color; });
 const grayOf = (colors: Colors): Float32Array => { const [red, green, blue] = colors; return green && blue ? red!.map((value, at) => value * 0.3 + green[at]! * 0.59 + blue[at]! * 0.11) : red!; };
 
-/** El color que más se repite en cada zona: el del papel. Entre zonas cambia poco a poco, como una sombra. */
-function paperOf(colors: Colors, light: Float32Array, width: number, height: number, tile: number): (x: number, y: number, channel: number) => number {
+/** El color del papel en cada zona, de izquierda a derecha y de arriba abajo, por canales. */
+export interface Tiles { readonly across: number; readonly down: number; readonly colors: Colors }
+/** El color que más se repite en cada zona: el del papel. */
+function tilesOf(colors: Colors, width: number, height: number, unit: number): Tiles {
+  const light = grayOf(colors), tile = Math.max(TILE * unit, 16), skip = tile < 40 ? 1 : 2;
   const across = Math.max(Math.round(width / tile), 1), down = Math.max(Math.round(height / tile), 1), found = colors.map(() => new Float32Array(across * down));
   for (let v = 0; v < down; v++) for (let u = 0; u < across; u++) {
     const counts = new Uint32Array(TONES), sums = colors.map(() => new Float64Array(TONES));
-    for (let y = Math.floor((v * height) / down); y < Math.floor(((v + 1) * height) / down); y += 2) for (let x = Math.floor((u * width) / across); x < Math.floor(((u + 1) * width) / across); x += 2) {
+    for (let y = Math.floor((v * height) / down); y < Math.floor(((v + 1) * height) / down); y += skip) for (let x = Math.floor((u * width) / across); x < Math.floor(((u + 1) * width) / across); x += skip) {
       const at = y * width + x, tone = Math.min(Math.floor(light[at]! * TONES), TONES - 1);
       counts[tone]!++;
       for (let c = 0; c < colors.length; c++) sums[c]![tone]! += colors[c]![at]!;
@@ -85,16 +84,20 @@ function paperOf(colors: Colors, light: Float32Array, width: number, height: num
     for (let tone = 1; tone < TONES; tone++) if (weight(tone) > weight(best)) best = tone;
     sums.forEach((sum, c) => { found[c]![v * across + u] = ((sum[best - 1] ?? 0) + sum[best]! + (sum[best + 1] ?? 0)) / Math.max(weight(best), 1); });
   }
+  return { across, down, colors: found };
+}
+/** Entre zonas, el papel cambia poco a poco, como una sombra. */
+function paperOf({ across, down, colors }: Tiles, width: number, height: number): (x: number, y: number, channel: number) => number {
   return (x, y, c) => {
     const px = clamp((x / width) * across - 0.5, 0, across - 1), py = clamp((y / height) * down - 0.5, 0, down - 1), u = Math.floor(px), v = Math.floor(py), a = px - u, b = py - v;
-    const at = (du: number, dv: number): number => found[c]![Math.min(v + dv, down - 1) * across + Math.min(u + du, across - 1)]!;
+    const at = (du: number, dv: number): number => colors[c]![Math.min(v + dv, down - 1) * across + Math.min(u + du, across - 1)]!;
     return (at(0, 0) * (1 - a) + at(1, 0) * a) * (1 - b) + (at(0, 1) * (1 - a) + at(1, 1) * a) * b;
   };
 }
 
 /** Cuánto se aparta cada punto del color del papel. Cuenta el canal en que más: un boli azul se ve mejor en el rojo. */
 function apart(colors: Colors, width: number, height: number, unit: number, spare = 0): Plate {
-  const paper = paperOf(colors, grayOf(colors), width, height, Math.max(TILE * unit, 16)), ink = new Float32Array(width * height), CELL = 4;
+  const paper = paperOf(tilesOf(colors, width, height, unit), width, height), ink = new Float32Array(width * height), CELL = 4;
   const behind = colors.map(() => 0);
   for (let top = 0; top < height; top += CELL) for (let left = 0; left < width; left += CELL) {
     for (let c = 0; c < behind.length; c++) behind[c] = paper(left + CELL / 2, top + CELL / 2, c);
@@ -229,34 +232,52 @@ export function clearedOf(image: Pixels, unit: number): ReturnType<typeof withou
   return cleared;
 }
 
+/** Si a partir de ahí algún filtro distingue la tinta por su color. Si no, basta con la luz. */
+const TINTED = new Set<Kind>(['paper', 'grid', 'edges']);
+export const needsColor = (steps: Tone, at: number): boolean => steps.slice(at).some(({ kind }) => TINTED.has(kind));
+
+/** Un filtro. glass.ts hace las mismas cuentas en la gráfica: si cambia uno, cambia el otro. */
+function applied(colors: Colors, { kind, value }: Filter, { width, height }: { readonly width: number; readonly height: number }, unit: number, first?: Pixels): Colors {
+  const inked = (ink: Float32Array): Colors => [ink.map((dark) => 1 - clamp(dark))];
+  switch (kind) {
+    case 'bright': case 'contrast': case 'gamma': return colors.map((color) => color.map((light) => toned(kind, value, light)));
+    case 'blur': return colors.map((ink) => blurred({ width, height, ink }, value * unit));
+    case 'sharp': return colors.map((ink) => { const soft = blurred({ width, height, ink }, softness(unit)); return ink.map((light, i) => clamp(light + value * (light - soft[i]!))); });
+    case 'paper': return inked(apart(colors, width, height, unit, value * STAIN).ink);
+    case 'grid': {
+      // Sin cuadrícula que quitar, la imagen se queda como está: aplanarla solo le quitaría detalle a una pizarra borrosa.
+      const { plate, found } = first ? clearedOf(first, unit) : withoutGrid(apart(colors, width, height, unit), unit);
+      return found ? inked(plate.ink) : colors;
+    }
+    case 'edges': {
+      // Lo que es más oscuro que su alrededor, si mide lo que un trazo: así no sale cada borde por su lado.
+      const plate = apart(colors, width, height, unit), near = blurred(plate, NARROW * unit), far = blurred(plate, WIDE * unit);
+      return inked(plate.ink.map((ink, i) => ink * (1 - value) + clamp((near[i]! - far[i]!) * RIDGE) * value));
+    }
+  }
+}
+
 /** La luz que queda tras los filtros, uno detrás de otro. `unit` sale de `unitOf`. */
 export function filtered(image: Pixels, tone: Tone, unit: number): Gray {
-  const { width, height, data } = image, inked = (ink: Float32Array): Colors => [ink.map((value) => 1 - clamp(value))];
-  const steps = activeOf(tone);
+  const { width, height, data } = image, steps = activeOf(tone), light = new Uint8Array(width * height);
   if (!steps.length) {
-    const light = new Uint8Array(width * height);
     for (let at = 0; at < light.length; at++) light[at] = Math.round(data[at * 4]! * 0.3 + data[at * 4 + 1]! * 0.59 + data[at * 4 + 2]! * 0.11);
     return { width, height, light };
   }
   let colors = colorsOf(image);
-  const needsColor = (at: number): boolean => steps.slice(at).some(({ kind }) => kind === 'paper' || kind === 'grid' || kind === 'edges');
-  steps.forEach(({ kind, value }, at) => {
-    if (!needsColor(at)) colors = [grayOf(colors)]; // de aquí en adelante basta con la luz
-    if (kind === 'bright' || kind === 'contrast' || kind === 'gamma') colors = colors.map((color) => color.map((light) => toned(kind, value, light)));
-    else if (kind === 'blur') colors = colors.map((ink) => blurred({ width, height, ink }, value * unit));
-    else if (kind === 'sharp') colors = colors.map((ink) => { const soft = blurred({ width, height, ink }, Math.max(2 * unit, 1)); return ink.map((light, i) => clamp(light + value * (light - soft[i]!))); });
-    else if (kind === 'paper') colors = inked(apart(colors, width, height, unit, value * STAIN).ink);
-    else if (kind === 'grid') {
-      // Sin cuadrícula que quitar, la imagen se queda como está: aplanarla solo le quitaría detalle a una pizarra borrosa.
-      const { plate, found } = at ? withoutGrid(apart(colors, width, height, unit), unit) : clearedOf(image, unit);
-      if (found) colors = inked(plate.ink);
-    } else {
-      // Lo que es más oscuro que su alrededor, si mide lo que un trazo: así no sale cada borde por su lado.
-      const plate = apart(colors, width, height, unit), near = blurred(plate, NARROW * unit), far = blurred(plate, WIDE * unit), ridge = near.map((ink, i) => Math.max(ink - far[i]!, 0)), most = Math.max(topOf(ridge, INKED), 0.05);
-      colors = inked(plate.ink.map((ink, i) => ink * (1 - value) + clamp(ridge[i]! / most) * value));
-    }
-  });
-  const gray = grayOf(colors), light = new Uint8Array(gray.length);
+  steps.forEach((step, at) => { colors = applied(needsColor(steps, at) ? colors : [grayOf(colors)], step, image, unit, at ? undefined : image); });
+  const gray = grayOf(colors);
   for (let at = 0; at < light.length; at++) light[at] = Math.round(gray[at]! * 255);
   return { width, height, light };
+}
+
+/** El papel que encuentra cada filtro que lo necesita, por su puesto en la lista. Con una imagen reducida sale el mismo. */
+export function papersOf(image: Pixels, steps: Tone, unit: number): ReadonlyMap<number, Tiles> {
+  const papers = new Map<number, Tiles>(), last = steps.findLastIndex(({ kind }) => TINTED.has(kind));
+  let colors = colorsOf(image);
+  steps.slice(0, last + 1).forEach((step, at) => {
+    if (TINTED.has(step.kind)) papers.set(at, tilesOf(colors, image.width, image.height, unit));
+    if (at < last) colors = applied(colors, step, image, unit);
+  });
+  return papers;
 }

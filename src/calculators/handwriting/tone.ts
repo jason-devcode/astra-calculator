@@ -2,10 +2,10 @@
 
 /** De cuánto a cuánto va cada uno, y cómo está sin tocar. El orden es el de partida: primero queda la tinta sola, y después se retoca. */
 export const RANGES = {
+  /** Quita las rayas impresas: está o no está. La primera, porque es la que más tarda: así lo demás no obliga a repetirla. */
+  grid: [0, 1, 0],
   /** Quita el color que más se repite, el del papel. */
   paper: [0, 1, 0],
-  /** Quita las rayas impresas: está o no está. */
-  grid: [0, 1, 0],
   /** Realza lo que tiene la forma de un trazo. */
   edges: [0, 1, 0],
   blur: [0, 5, 0],
