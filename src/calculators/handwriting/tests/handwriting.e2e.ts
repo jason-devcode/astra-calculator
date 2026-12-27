@@ -1334,6 +1334,27 @@ for (const [width, height] of [[320, 568], [390, 780], [780, 360], [1280, 800]] 
   });
 }
 
+test('en una pantalla ancha las herramientas van en la barra del título, y el papel gana su fila', async ({ page }) => {
+  const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
+  for (const [width, height] of [[840, 600], [1920, 1000], [900, 400]] as const) {
+    await page.setViewportSize({ width, height });
+    const bar = await box('.ink .app-bar'), tools = await box('.ink-pens'), title = await page.locator('.ink .app-bar h1').evaluate((each) => { const range = document.createRange(); range.selectNodeContents(each); return range.getBoundingClientRect().right; });
+    expect([tools.y >= bar.y, tools.y + tools.height <= bar.y + bar.height]).toEqual([true, true]);
+    expect(tools.x).toBeGreaterThan(title);
+    expect(tools.x + tools.width).toBeLessThan((await box('.ink .app-bar [data-theme-toggle]')).x);
+    expect((await box('.ink-page')).y).toBeCloseTo(bar.y + bar.height, 0);
+    // Lo desplegado cabe y sigue encima del papel, y la barra se puede pulsar.
+    await page.locator('[data-do="panel:shapes"]').first().click();
+    const panel = await box('.ink-shapes');
+    expect([panel.width > 400, panel.y >= bar.y + bar.height - 1, panel.x >= 0]).toEqual([true, true, true]);
+    await page.locator('[data-do="panel:shapes"]').first().click();
+    await page.locator('.ink .app-bar [data-lang-toggle]').click({ trial: true });
+    await page.locator('.ink .app-bar [popovertarget=nav]').click({ trial: true });
+  }
+  await page.setViewportSize({ width: 393, height: 800 });
+  expect((await box('.ink-pens')).y).toBeGreaterThanOrEqual((await box('.ink .app-bar')).height);
+});
+
 test('escribir y borrar muchas veces no acumula nodos', async ({ page }) => {
   const count = () => page.locator('[data-calculator=handwriting] *').count();
   await write(page, seven(30, 40));

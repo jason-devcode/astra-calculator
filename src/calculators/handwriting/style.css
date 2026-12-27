@@ -6,6 +6,8 @@
   height: 100%;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
+.ink { --bar: 48px; }
+.ink .app-bar { height: var(--bar); }
 .ink-page { position: relative; flex: 1; min-height: 0; background: var(--digit); }
 .ink-page { --picked: var(--primary); --rule: color-mix(in srgb, var(--on-surface) 16%, transparent); --margin: transparent; color: var(--on-surface); }
 /* Un cuaderno es claro también de noche: sus colores no dependen del tema. */
@@ -143,8 +145,17 @@
 .ink-keys[hidden] { display: none; }
 .ink-copy { font-size: 16px; font-weight: 500; }
 
+/* Con sitio a lo ancho, las herramientas van en la barra del título, y su fila es para el papel. */
+@media (min-width: 840px) {
+  .ink-head:not([data-float='true']) {
+    position: absolute; top: env(safe-area-inset-top); left: 50%; translate: -50%;
+    .ink-pens { align-items: center; height: var(--bar); }
+    .ink-pens .icon-button { flex: none; width: 44px; }
+    .ink-panel { right: auto; left: 50%; width: 560px; translate: -50%; }
+  }
+}
 @media (max-height: 520px) {
-  .ink .app-bar { height: 40px; }
+  .ink { --bar: 40px; }
   .ink-pens, .ink-pens .icon-button { height: 32px; }
   .ink-formula { min-height: 52px; }
   .ink-keys { height: 52px; }
