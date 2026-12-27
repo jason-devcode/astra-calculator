@@ -310,7 +310,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
       boxes.set(key, known);
       let print = prints.get(known);
       if (!print) prints.set(known, print = printOf(known));
-      return [{ print, strokes: group, ...placeOf(print, boundsOf(page.strokes, group), letterOf(page.strokes, group)) }];
+      return [{ print, strokes: group, ...placeOf(print, boundsOf(page.strokes, group), group.every((i) => page.nibs[i]?.photo) ? Infinity : letterOf(page.strokes, group)) }];
     });
   }
   const boxes = new Map<string, Box>();

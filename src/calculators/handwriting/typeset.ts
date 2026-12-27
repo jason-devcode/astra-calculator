@@ -1,4 +1,4 @@
-/** Dónde va cada fórmula en limpio: donde se escribió, y del tamaño de su letra. */
+/** Dónde va cada fórmula en limpio: donde se escribió, y del tamaño de su letra. En una foto cada letra llega en trozos y no se puede medir (`Infinity`): ocupa lo que ocupaba. */
 import { heightOf, widthOf, type Frame } from './ink';
 
 /** Cuánto puede ocupar del ancho de lo escrito antes de encogerla. */
