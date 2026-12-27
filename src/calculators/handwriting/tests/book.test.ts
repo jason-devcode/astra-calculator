@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { KeyValueStore } from '@/core/contracts';
-import { blockOf, currentOf, exportItems, importItems, initialState, isLayer, ITEMS, layersOf, reduce, restoreBook, saveBook, visibleOf, type Action, type State } from '../book';
+import { blockOf, currentOf, exportItems, exportSession, importFile, initialState, isLayer, ITEMS, layersOf, reduce, restoreBook, saveBook, visibleOf, type Action, type State } from '../book';
 
 const draw = (x: number): Action => ({ type: 'draw', stroke: [x, 0, x, 40] });
 const after = (...actions: Action[]): State => actions.reduce(reduce, initialState);
@@ -68,11 +68,27 @@ describe('guardar y llevar', () => {
     expect(restoreBook(storage).page.strokes).toEqual([[1, 2, 3, 4]]);
   });
   it('exportadas e importadas se suman a las que hay', () => {
-    const source = after(draw(0), layer('b'), draw(50)), items = importItems(exportItems(source.book.items));
+    const source = after(draw(0), layer('b'), draw(50)), { items } = importFile(exportItems(source.book.items));
     const state = after(draw(7), { type: 'import', items });
     expect(names(state)).toEqual(['b', '3', '1']);
     expect(layersOf(state.book).map(({ page }) => page.strokes[0]![0])).toEqual([50, 0, 7]);
     expect(new Set(state.book.items.map(({ id }) => id)).size).toBe(3);
   });
-  it.each(['', '{', '[]', '{"app":"otra","items":[]}', '{"app":"astra-handwriting","items":[{"id":1,"name":"x"}]}'])('un archivo ajeno no trae nada: %s', (text) => expect(importItems(text)).toEqual([]));
+  it.each(['', '{', '[]', '{"app":"otra","items":[]}', '{"app":"astra-handwriting","items":[{"id":1,"name":"x"}]}'])('un archivo ajeno no trae nada: %s', (text) => expect(importFile(text)).toEqual({ items: [] }));
+  it('la sesión vuelve entera, en lugar de lo que había, y se puede deshacer', () => {
+    const before = after(draw(0), folder('F'), layer('b'), draw(50), { type: 'use', id: 1 }), desk = { paper: { kind: 'lines' }, full: true };
+    const { session } = importFile(exportSession(before.book, desk));
+    expect(session).toEqual({ book: before.book, desk });
+    const other = after(draw(7)), opened = reduce(other, { type: 'open', book: session!.book });
+    expect(opened.book).toEqual(before.book);
+    expect(reduce(opened, { type: 'undo' }).book).toEqual(other.book);
+  });
+  it('unas capas sueltas no son una sesión', () => expect(importFile(exportItems(after(draw(0)).book.items)).session).toBeUndefined());
+  it('una sesión dañada se queda en las capas que se entiendan', () => {
+    const text = JSON.stringify({ ...JSON.parse(exportSession(after(draw(0), layer('b')).book, {})), current: 'x' });
+    expect(importFile(text).session?.book.current).toBe(2);
+    const twice = JSON.parse(text); twice.items[1].id = twice.items[0].id;
+    expect(importFile(JSON.stringify(twice))).toMatchObject({ items: [{}, {}] });
+    expect(importFile(JSON.stringify(twice)).session).toBeUndefined();
+  });
 });

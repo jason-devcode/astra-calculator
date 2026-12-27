@@ -218,6 +218,36 @@ test('al volver, todo está como se dejó, hasta un texto a medias', async ({ pa
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('astra.handwriting.page')!).figures[0].text)).toBe('sin acabar');
 });
 
+test('la sesión se exporta entera y se importa en otro sitio tal como estaba', async ({ page, browser }) => {
+  await write(page, seven(60, 90));
+  await expect(formula(page)).toHaveText('7');
+  await more(page, 'Papel');
+  await page.getByRole('button', { name: 'Líneas' }).click();
+  await page.getByRole('button', { name: 'Cuaderno' }).click();
+  await page.keyboard.press('Escape'); // recoge el panel
+  await page.getByRole('button', { name: 'Fórmula y sus botones' }).click();
+  const download = page.waitForEvent('download');
+  await more(page, 'Exportar la sesión');
+  const file = await (await download).path();
+  const kept = () => Object.fromEntries(Object.entries(localStorage).filter(([key]) => key.startsWith('astra.handwriting.')));
+  const before = await page.evaluate(kept);
+
+  const other = await (await browser.newContext()).newPage(); // sin nada guardado, y con otro tamaño
+  await other.goto(page.url());
+  await expect(other.locator('.ink')).toHaveAttribute('data-reader', 'image', { timeout: 20_000 });
+  await write(other, ...plus(100, 200));
+  await other.locator('.ink-open').setInputFiles(file);
+  await expect(other.locator('.ink-status')).toHaveText(/^Sesión abierta/);
+  await expect(other.locator('.ink-page')).toHaveAttribute('data-look', 'notebook');
+  await expect(formula(other)).toBeHidden();
+  await expect(other.locator('.ink-chips button')).toHaveCount(1);
+  const after = await other.evaluate(kept);
+  for (const name of ['page', 'book', 'paper', 'folded', 'view']) expect([name, after[`astra.handwriting.${name}`]]).toEqual([name, before[`astra.handwriting.${name}`]]);
+  await other.getByRole('button', { name: 'Deshacer' }).click(); // vuelve lo que había
+  await expect.poll(() => other.evaluate(() => JSON.parse(localStorage.getItem('astra.handwriting.page')!).strokes.length)).toBe(2);
+  await other.context().close();
+});
+
 test('dos fórmulas separadas se leen cada una por su lado', async ({ page }) => {
   await write(page, seven(30, 40), ...plus(85, 44), seven(150, 40));
   await expect(formula(page)).toHaveText('7+7');

@@ -44,6 +44,8 @@ const t = texts(manifest.id, es);
     <Key do="clean" name={t('clean.why')} caption={t('clean')} pressed="cleaned"><Icon drawing={{ d: 'M5 6h9M9.5 6v12M7.5 18h4M14.5 13l5 5M19.5 13l-5 5' }} /></Key>
     <Key do="picture" name={t('photo.add')} caption={t('menu.photo')}><Icon drawing={{ d: 'M4 8h3l1.5-2.5h7L17 8h3v11H4zM8.5 13a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0' }} /></Key>
     <Key do="download" name={t('download')} caption={t('menu.image')} enabled="filled"><Icon drawing={{ d: 'M4 5h16v14H4zM4 16l4.5-4.5 4 4 3-3L20 17M14.5 9h.01' }} /></Key>
+    <Key do="session" name={t('session.export')} caption={t('menu.export')}><Icon drawing={{ d: 'M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19h14' }} /></Key>
+    <Key do="bringIn" name={t('session.import')} caption={t('layer.import')}><Icon drawing={{ d: 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14' }} /></Key>
     <Key do="clear" name={t('clear')} caption={t('menu.clear')} enabled="filled"><Icon name="delete" /></Key>
   </div>
   <div class="ink-panel ink-paper" data-show="panel=paper" hidden>
@@ -59,7 +61,6 @@ const t = texts(manifest.id, es);
       <button type="button" class="key" data-do="layer" {...mark({ text: t('layer.add') })}>{textOf(t('layer.add'))}</button>
       <button type="button" class="key" data-do="folder" {...mark({ text: t('folder.add') })}>{textOf(t('folder.add'))}</button>
       <button type="button" class="key" data-do="bringIn" {...mark({ text: t('layer.import') })}>{textOf(t('layer.import'))}</button>
-      <button type="button" class="key" data-do="take" {...mark({ text: t('layer.export.all') })}>{textOf(t('layer.export.all'))}</button>
       <input class="ink-open" type="file" accept=".json,application/json" hidden />
     </div>
     <div class="ink-rows" data-each="layers"><template>
