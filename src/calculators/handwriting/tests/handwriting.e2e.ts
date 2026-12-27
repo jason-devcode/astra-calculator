@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/#handwriting');
-  await expect(page.locator('[data-calculator=handwriting] canvas')).toBeVisible();
+  await expect(page.locator('.ink-canvas canvas')).toBeVisible();
   await expect(page.locator('.ink')).toHaveAttribute('data-reader', 'image', { timeout: 20_000 }); // el modelo grande ya está cargado
 });
 
@@ -30,6 +30,75 @@ test('lo escrito se lee debajo y se copia como LaTeX', async ({ page, context })
   await page.getByRole('button', { name: 'Copiar LaTeX' }).click();
   await expect(page.locator('.ink-status')).toHaveText('LaTeX copiado');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('7+7');
+});
+
+/** Un PNG de papel con sombra y un 7 + 7 a boli, o vacío. */
+const paper = async (page: Page, written = true): Promise<Buffer> => Buffer.from(await page.evaluate((ink) => {
+  const canvas = Object.assign(document.createElement('canvas'), { width: 2400, height: 1600 }), pen = canvas.getContext('2d')!;
+  const light = pen.createLinearGradient(0, 0, 2400, 1600);
+  light.addColorStop(0, '#f4f1e8');
+  light.addColorStop(1, '#8d8a84');
+  pen.fillStyle = light;
+  pen.fillRect(0, 0, 2400, 1600);
+  Object.assign(pen, { strokeStyle: '#26315f', lineWidth: 14, lineCap: 'round', lineJoin: 'round' });
+  if (ink) pen.stroke(new Path2D('M500 500h300l-190 480M1000 740h300M1150 590v300M1500 500h300l-190 480'));
+  return canvas.toDataURL('image/png').split(',')[1]!;
+}, written), 'base64');
+
+async function load(page: Page, button: string, buffer: Buffer): Promise<void> {
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: button }).click();
+  await (await chooser).setFiles({ name: 'foto.png', mimeType: 'image/png', buffer });
+}
+
+test('una foto pasa a la hoja, se lee y se puede completar a mano', async ({ page }) => {
+  await load(page, 'Cargar foto', await paper(page));
+  await page.getByRole('button', { name: 'Leer entera' }).click();
+  await expect(formula(page)).toHaveText('7+7');
+  await expect(page.locator('.ink-status')).toHaveText('');
+  await expect(page.getByRole('button', { name: 'Cargar foto' })).toBeHidden();
+  await page.reload();
+  await expect(formula(page)).toHaveText('7+7', { timeout: 20_000 });
+  await page.getByRole('button', { name: 'Borrar todo' }).click();
+  await expect(page.getByRole('button', { name: 'Cargar foto' })).toBeVisible();
+});
+
+test('de una foto con varias cosas se lee lo que se rodea, y luego otra', async ({ page }) => {
+  await load(page, 'Cargar foto', await paper(page));
+  const shot = page.locator('.ink-shot');
+  await expect(shot).toBeVisible();
+  const box = (await shot.boundingBox())!, scale = Math.min(box.width / 2400, box.height / 1600);
+  const at = (x: number, y: number): [number, number] => [box.x + (box.width - 2400 * scale) / 2 + x * scale, box.y + (box.height - 1600 * scale) / 2 + y * scale];
+  const circle = async (left: number, right: number): Promise<void> => {
+    await page.mouse.move(...at(left, 350));
+    await page.mouse.down();
+    for (const [x, y] of [[right, 350], [right, 1100], [left, 1100], [left, 360]] as const) await page.mouse.move(...at(x, y), { steps: 5 });
+    await page.mouse.up();
+  };
+  await circle(400, 900);
+  await expect(formula(page)).toHaveText('7');
+  await page.getByRole('button', { name: 'Borrar todo' }).click();
+  await page.getByRole('button', { name: 'Misma foto' }).click();
+  await circle(400, 1400);
+  await expect(formula(page)).toHaveText('7+');
+});
+
+test('la cámara se ofrece donde se toca la pantalla', async ({ page }, { project }) => {
+  const camera = page.getByRole('button', { name: 'Sacar foto' });
+  if (project.name !== 'movil') return expect(camera).toBeHidden();
+  await load(page, 'Sacar foto', await paper(page));
+  await page.getByRole('button', { name: 'Leer entera' }).click();
+  await expect(page.locator('.ink input[type=file]')).toHaveAttribute('capture');
+  await expect(formula(page)).toHaveText('7+7');
+});
+
+test('una foto sin nada escrito o un archivo que no es una imagen lo dicen', async ({ page }) => {
+  await load(page, 'Cargar foto', await paper(page, false));
+  await page.getByRole('button', { name: 'Leer entera' }).click();
+  await expect(page.locator('.ink-status')).toHaveText('No se ve nada escrito en la foto');
+  await page.getByRole('button', { name: 'Dejar la foto' }).click();
+  await load(page, 'Cargar foto', Buffer.from('hola'));
+  await expect(page.locator('.ink-status')).toHaveText('No se pudo abrir la imagen');
 });
 
 test('una raya entre dos números puestos en vertical es una fracción', async ({ page }) => {
@@ -314,7 +383,7 @@ test('lo escrito sigue ahí al volver a abrir', async ({ page }) => {
 test('si el modelo grande no carga, lee el pequeño', async ({ page }) => {
   await page.route('**/*.onnx*', (route) => route.abort());
   await page.reload();
-  await expect(page.locator('[data-calculator=handwriting][data-mounted] canvas')).toBeVisible();
+  await expect(page.locator('[data-calculator=handwriting][data-mounted] .ink-canvas canvas')).toBeVisible();
   await expect(page.locator('.ink-status')).toBeEmpty();
   await write(page, seven(30, 40), ...plus(85, 44), seven(150, 40));
   await expect(formula(page)).toHaveText('7+7');

@@ -1,6 +1,6 @@
 /** Del LaTeX en trozos que escribe el modelo de imagen a la fórmula dibujada y al texto que se copia. */
 import type { Box } from '@/ui/math';
-import { FUNCTIONS, goesBelow, hasLimits, isBig, isSymbol, textOf } from './symbols';
+import { commandOf, FUNCTIONS, goesBelow, hasLimits, isBig, isSymbol, textOf } from './symbols';
 
 type Shape = Extract<Box, { parts: unknown }>['kind'];
 
@@ -114,11 +114,12 @@ export function latexOf(tokens: readonly string[]): string {
   const parts: string[] = [];
   for (let i = 0; i < tokens.length; i++) {
     const name = names.get(i);
-    parts.push(name ? `\\${name}` : tokens[i]!);
+    parts.push(name ? commandOf(name) : tokens[i]!);
     if (name) i += name.length - 1;
   }
-  // Dos o tres integrales seguidas son una doble o una triple.
-  const text = glue(parts).replace(/(?:\\int(?![a-z])\s*){2,3}/g, (signs) => `\\${'i'.repeat(signs.split('\\int').length - 1)}nt${/\s$/.test(signs) ? ' ' : ''}`);
+  // Dos o tres integrales seguidas son una doble o una triple, y tres puntos seguidos, puntos suspensivos.
+  const text = glue(parts).replace(/(?:\\int(?![a-z])\s*){2,3}/g, (signs) => `\\${'i'.repeat(signs.split('\\int').length - 1)}nt${/\s$/.test(signs) ? ' ' : ''}`)
+    .replace(/(?:\\cdot(?![a-z])\s*){3}/g, (dots) => `\\cdots${/\s$/.test(dots) ? ' ' : ''}`).replace(/\.{3}/g, '\\ldots ').replace(/\\ldots (?![a-zA-Z])/g, '\\ldots');
   return text.replace(/([[(|])\\begin\{matrix\}((?:(?!\\begin|\\end).)*)\\end\{matrix\}([\])|])/g, (whole, open: string, inside: string, close: string) => {
     const kind = matrices[open + close];
     return kind ? `\\begin{${kind}}${inside}\\end{${kind}}` : whole;

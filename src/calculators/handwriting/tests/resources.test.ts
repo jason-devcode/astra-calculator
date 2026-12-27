@@ -1,8 +1,10 @@
 import { expect, it } from 'vitest';
 import { run } from '../network';
 import { rasterize } from '../raster';
+import { strokesOf } from '../photo';
 import { createReader } from '../reader';
 import { file, model } from './model';
+import { shot } from './paper';
 
 const slow = process.env['CI'] ? 3 : 1;
 const plus = (x: number): number[][] => [[x, 30, x + 40, 31], [x + 20, 10, x + 19, 50]];
@@ -25,6 +27,14 @@ it('añadir un trazo no vuelve a mirar los anteriores', () => {
   looked = 0;
   read({ strokes: [...strokes, ...plus(1300)], fixes: [] });
   expect(looked).toBeLessThanOrEqual(8);
+});
+
+it('limpiar una foto grande no se hace esperar', () => {
+  const photo = shot({ marks: Array.from({ length: 30 }, (_, i) => [100 + i * 45, 300, 130 + i * 45, 700, 4]), width: 1600, height: 1200, grid: 50 });
+  strokesOf(photo);
+  const start = performance.now();
+  expect(strokesOf(photo)).toHaveLength(30);
+  expect(performance.now() - start).toBeLessThan(700 * slow);
 });
 
 it('el modelo pesa menos de 700 KB', () => expect(file.length).toBeLessThan(700 * 1024));
