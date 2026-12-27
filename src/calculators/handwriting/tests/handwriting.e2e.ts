@@ -70,11 +70,11 @@ test('tocar al lado de un símbolo elige el más cercano', async ({ page }) => {
 
 /** Dibuja ese LaTeX en la pantalla y mide, en tamaños de letra, dónde queda cada cosa. El eje es el centro del «=». */
 const measure = (page: Page, latex: string) => page.evaluate(async (text) => {
-  const { draw, growFences } = await import(/* @vite-ignore */ '/src/ui/math.ts' as string);
+  const { draw, settle } = await import(/* @vite-ignore */ '/src/ui/math.ts' as string);
   const { boxOf } = await import(/* @vite-ignore */ '/src/calculators/handwriting/tex.ts' as string);
   const root = document.querySelector<HTMLElement>('.ink-formula')!;
   root.replaceChildren(draw(boxOf(text.split(' '))));
-  growFences(root);
+  settle(root);
   const size = parseFloat(getComputedStyle(root).fontSize);
   const rect = (selector: string, n = 0) => {
     const { top, bottom, left, right, height } = root.querySelectorAll(selector)[n]!.getBoundingClientRect();
@@ -118,6 +118,25 @@ test.describe('la fórmula limpia se compone como en LaTeX', () => {
     const { texts } = await measure(page, 'a + x _ { i } ^ { 2 } + \\sqrt { a } + a ^ { 2 }');
     const [a, , x, , , , inRoot, , last] = texts.map(({ bottom }) => bottom);
     for (const other of [x, inRoot, last]) expect(Math.abs(other! - a!)).toBeLessThan(0.02);
+  });
+  test('las cursivas no se meten en los paréntesis', async ({ page }) => {
+    for (const letter of ['f', 'x', 'V', 'd', 'g', 'y', 'j']) {
+      await measure(page, `( ${letter} ) ( x )`);
+      // El hueco entre la tinta de una y otra, no entre sus cajas.
+      const gaps = await page.evaluate(() => {
+        const pen = document.createElement('canvas').getContext('2d')!;
+        const [open, inside, close] = [...document.querySelectorAll<HTMLElement>('.ink-formula .math-text')].map((element) => {
+          const { fontStyle, fontSize, fontFamily } = getComputedStyle(element);
+          pen.font = `${fontStyle} 200px ${fontFamily}`;
+          const size = parseFloat(fontSize);
+          const { actualBoundingBoxLeft, actualBoundingBoxRight } = pen.measureText(element.textContent!);
+          const { left } = element.getBoundingClientRect();
+          return { left: left / size - actualBoundingBoxLeft / 200, right: left / size + actualBoundingBoxRight / 200 };
+        });
+        return [inside!.left - open!.right, close!.left - inside!.right];
+      });
+      for (const gap of gaps) { expect(gap, letter).toBeGreaterThan(0.045); expect(gap, letter).toBeLessThan(0.3); }
+    }
   });
   test('los paréntesis crecen con lo que encierran', async ({ page }) => {
     const { texts: small } = await measure(page, '( x )');

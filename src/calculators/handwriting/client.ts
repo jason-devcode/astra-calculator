@@ -2,7 +2,7 @@ import type { Mount, Rgba, Scene } from '@/core/contracts';
 import { persist, restore } from '@/core/persist';
 import { createStore } from '@/core/store';
 import { bindActions, bindView } from '@/ui/hyper';
-import { draw, growFences } from '@/ui/math';
+import { draw, settle } from '@/ui/math';
 import { lookCloser } from './closer';
 import { pageCodec } from './codecs';
 import { initialState, reduce, type State } from './engine';
@@ -72,7 +72,7 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
       part.replaceWith(button);
     }
     formula.replaceChildren(...content);
-    growFences(formula);
+    settle(formula);
   }
 
   function display(next: Reading): void {

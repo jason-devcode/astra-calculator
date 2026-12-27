@@ -54,8 +54,8 @@ function baseOf(part: Element): HTMLElement {
   return element;
 }
 
-/** Estira los paréntesis hasta cubrir lo que encierran. Hay que llamarlo con la fórmula ya en la página, que es cuando mide algo. */
-export function growFences(root: HTMLElement): void {
+/** Estira los paréntesis hasta cubrir lo que encierran. */
+function growFences(root: HTMLElement): void {
   for (const row of root.querySelectorAll('.math-row')) {
     const parts = [...row.children];
     const open: { fence: HTMLElement; at: number }[] = [];
@@ -75,4 +75,33 @@ export function growFences(root: HTMLElement): void {
       if (power) power.style.verticalAlign = `${(height / 2 / 0.7).toFixed(2)}em`;
     });
   }
+}
+
+/** Hueco mínimo entre el remate de una cursiva y el borde de lo que tiene al lado. */
+const AIR = 0.05;
+/** Se mide en grande: el navegador redondea a píxeles enteros. */
+const PROBE = 200;
+const isItalic = (element: Element | null | undefined): boolean => element?.matches('.math-variable, .math-greek') ?? false;
+
+/** Una cursiva se inclina sobre lo que la sigue, y su cola, sobre lo de antes. Se le añade el hueco que falte, medido en la fuente que haya. */
+function spaceItalics(root: HTMLElement): void {
+  const pen = document.createElement('canvas').getContext('2d');
+  if (!pen) return;
+  for (const letter of root.querySelectorAll<HTMLElement>('.math-variable, .math-greek')) {
+    const part = letter.parentElement!;
+    pen.font = `italic ${PROBE}px ${getComputedStyle(letter).fontFamily}`;
+    const { width, actualBoundingBoxLeft, actualBoundingBoxRight } = pen.measureText(letter.textContent!);
+    const next = part.nextElementSibling, before = part.previousElementSibling;
+    // Entre dos cursivas no hace falta: se inclinan igual. Un subíndice se mete debajo del remate.
+    const touches = (other: Element | null): boolean => other !== null && !other.matches('.math-operator') && !isItalic(baseOf(other));
+    const lacking = (beyond: number): string => `${Math.max(beyond / PROBE + AIR, 0).toFixed(3)}em`;
+    if (touches(next) && !part.parentElement!.matches('.math-index, .math-scripts')) letter.style.marginRight = lacking(actualBoundingBoxRight - width);
+    if (touches(before)) letter.style.marginLeft = lacking(actualBoundingBoxLeft);
+  }
+}
+
+/** Últimos retoques, con la fórmula ya en la página: dependen de lo que mida cada letra. */
+export function settle(root: HTMLElement): void {
+  spaceItalics(root);
+  growFences(root);
 }
