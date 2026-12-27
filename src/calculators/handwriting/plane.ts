@@ -70,8 +70,8 @@ export function namesOf(plane: Plane): Label[] {
   const { x, y, width, across, up, positive, names, numbers, size } = plane, { ox, oy, ux, uy } = scaleOf(plane), tall = size * 6;
   const small = Math.min(size * 4, ux * 0.7, uy * 0.7);
   return [
-    ...(names[0] ? [{ text: names[0], x: x + width + tall * 0.6, y: oy, size: tall, slanted: true }] : []),
-    ...(names[1] ? [{ text: names[1], x: ox, y: y - tall * 0.6, size: tall, slanted: true }] : []),
+    ...(names[0] ? [{ text: names[0], x: x + width + tall * (0.3 + 0.3 * names[0].length), y: oy, size: tall, slanted: true }] : []),
+    ...(names[1] ? [{ text: names[1], x: ox, y: y - tall * 0.9, size: tall, slanted: true }] : []),
     ...(numbers ? [
       // Las puntas de los ejes llevan su nombre: el último número sobra.
       ...steps(across, positive).slice(0, -1).map((u) => ({ text: String(u), x: onPaper(plane, u, 0)[0], y: oy + size * 1.6 + small * 0.7, size: small })),

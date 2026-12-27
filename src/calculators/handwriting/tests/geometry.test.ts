@@ -2,11 +2,17 @@ import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { changeFigure, detailsOf, drawn, plainFigure, readFigure, withPoint, type Figure } from '../figures';
 import { cornered, degreesOf, lettersOf, squared, type Corners } from '../geometry';
-import { carriedBy, inPlane, nameOfVector, onPaper, planeOf, planeUnder, snapped, type Plane, type Vector } from '../plane';
+import { carriedBy, inPlane, namesOf, nameOfVector, onPaper, planeOf, planeUnder, snapped, type Plane, type Vector } from '../plane';
 
 const triangle = (...points: number[]): Corners => ({ kind: 'triangle', points, size: 3, marks: 'degrees', letters: ['α', 'β', 'γ'] });
 const side = fc.integer({ min: -400, max: 400 });
 
+it('los nombres de los ejes no tocan las flechas', () => {
+  const plane: Plane = { ...planeOf({ x: 0, y: 0, width: 300, height: 200, size: 3 }), names: ['tiempo', 'y'] }, [across, up] = namesOf(plane);
+  // Un rabito, como el de la y, baja hasta media letra desde el centro; la línea ocupa media más. Cada letra mide algo más de media.
+  expect(-(up!.y + up!.size * 0.5) - 1.5).toBeGreaterThan(up!.size * 0.2);
+  expect(across!.x - across!.size * 0.5 * 'tiempo'.length / 2 - 1.5 - 300).toBeGreaterThan(across!.size * 0.2);
+});
 describe('ángulos', () => {
   it('un triángulo 3-4-5 mide lo que tiene que medir', () => expect(degreesOf(triangle(0, 0, 400, 0, 0, 300)).map((value) => value.toFixed(2))).toEqual(['90.00', '36.87', '53.13']));
   it('los de cualquier triángulo suman 180', () => fc.assert(fc.property(side, side, side, side, side, side, (ax, ay, bx, by, cx, cy) => {
