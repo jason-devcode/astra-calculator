@@ -3,8 +3,11 @@ import type { Token } from './vision';
 
 /** Lo que cree ver, y lo que suele ser. */
 const USUAL: Readonly<Record<string, string>> = { '\\chi': 'x', '\\tau': 'x', I: '1' };
-/** Hasta cuánto menos probable puede ser, en logaritmos: e elevado a 1,5 es unas cuatro veces y media. */
-const CLOSE = 1.5;
+/**
+ * Hasta cuánto menos probable puede ser, en logaritmos. Medido en fotos simuladas de letra a mano: una I de verdad le saca
+ * al 1 más de 4,7 (salvo en una fórmula de 35, que ya se leía mal), y un 1 de imprenta leído como I, de 1,7 a 4,2. Una χ de verdad baja a 2,6.
+ */
+const CLOSE: Readonly<Record<string, number>> = { '\\chi': 1.5, '\\tau': 4, I: 4.5 };
 
 /** Si va detrás de unos decimales: en 0,96I no hay una letra, sino otra cifra. */
 function inDecimals(tokens: readonly Token[], at: number): boolean {
@@ -16,7 +19,7 @@ function inDecimals(tokens: readonly Token[], at: number): boolean {
 export function likelier(tokens: readonly Token[]): readonly Token[] {
   const doubted = new Set(tokens.flatMap(({ label, options }) => {
     const usual = USUAL[label], own = options.find((option) => option.label === label)?.score, other = options.find((option) => option.label === usual)?.score;
-    return own !== undefined && other !== undefined && own - other <= CLOSE ? [label] : [];
+    return own !== undefined && other !== undefined && own - other <= CLOSE[label]! ? [label] : [];
   }));
   // En una misma fórmula, lo que se ve igual es lo mismo.
   return tokens.map((token, at) => (doubted.has(token.label) || (token.label === 'I' && inDecimals(tokens, at)) ? { ...token, label: USUAL[token.label]! } : token));

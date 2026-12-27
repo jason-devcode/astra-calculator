@@ -11,7 +11,8 @@ it('si duda, gana lo corriente, y en toda la fórmula', () => {
   expect(read(token('\\tau', { x: 1 }), token('I', { '1': 1.2 }))).toBe('x 1');
 });
 it('si está seguro, no se toca', () => {
-  expect(read(token('\\chi', { x: 3 }), token('I', { '1': 6 }), token('\\tau'))).toBe('\\chi I \\tau');
+  expect(read(token('\\chi', { x: 2.6 }), token('I', { '1': 4.8 }), token('\\tau'))).toBe('\\chi I \\tau');
+  expect(read(token('x'), token('+'), token('I', { '1': 4.2 }))).toBe('x + 1'); // la de imprenta, con serifas
   expect(read(token('y', { x: 0.1 }))).toBe('y'); // solo lo que se confunde con la letra de imprenta
 });
 it('detrás de unos decimales no hay una letra', () => {
