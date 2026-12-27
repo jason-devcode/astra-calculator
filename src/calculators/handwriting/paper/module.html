@@ -11,6 +11,7 @@
     <tr><td><code>pen.ts</code></td><td>Dedo, lápiz o ratón: por dónde pasa y cuánto aprieta. También qué toca la goma.</td></tr>
     <tr><td><code>sketch.ts</code>, <code>tidy.ts</code></td><td>Dibujar la tinta, y el trazo inteligente.</td></tr>
     <tr><td><code>book.ts</code></td><td>Capas y carpetas: orden, ocultar, deshacer, guardar, exportar e importar.</td></tr>
+    <tr><td><code>figures.ts</code></td><td>Texto, flechas, líneas, cajas, círculos, rombos y globos.</td></tr>
     <tr><td><code>view.ts</code>, <code>gestures.ts</code></td><td>Qué parte del papel se ve, y moverse por él.</td></tr>
     <tr><td><code>group.ts</code>, <code>scribe.ts</code></td><td>Qué trazos forman cada expresión, y leerlas una a una.</td></tr>
     <tr><td><code>paper.ts</code>, <code>magnet.ts</code></td><td>Cuadrícula, líneas y cuaderno, y apoyar lo escrito en ellas.</td></tr>
@@ -39,6 +40,16 @@
     <li>Se exportan a un <code>.json</code> una capa, una carpeta o todo, y al importar se suman a lo que haya.</li>
     <li>Cada capa se guarda en su clave: escribir en una no vuelve a guardar las demás. La primera usa la de la hoja de la 0.1, que así se abre sin conversión. Si no queda espacio, se avisa.</li>
     <li>Deshacer vale para todas las capas. Cambiar de capa o de nombre no es un paso.</li>
+  </ul>
+</section>
+<section id="handwriting-figures" data-kind="rules">
+  <h2>Texto y figuras</h2>
+  <ul>
+    <li>Acompañan a las fórmulas sin tocarlas. Van en <code>page.figures</code>, aparte de los trazos: el lector no las recibe, no cuentan para separar expresiones ni salen en el LaTeX. Rodear una fórmula con una caja no cambia lo que se lee.</li>
+    <li>Una figura se dibuja arrastrando de un punto a otro; un toque sin arrastrar no deja nada. Su línea tiene el grosor del lápiz elegido.</li>
+    <li>El texto se escribe donde se toca, en un campo puesto sobre el papel, y queda al salir de él. Tocarlo otra vez con la misma herramienta, o dos veces al seleccionar, lo abre. Vacío, desaparece.</li>
+    <li>Se seleccionan, mueven, duplican, borran y deshacen igual que los trazos, y juntos. Si solo hay figuras seleccionadas, no se ofrece nada de LaTeX. El imán no las mueve.</li>
+    <li>Son de su capa: se ocultan, guardan, exportan y descargan en la imagen con ella.</li>
   </ul>
 </section>
 <section id="handwriting-clean" data-kind="rules">

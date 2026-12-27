@@ -234,6 +234,42 @@ test('cada capa tiene lo suyo: se oculta, se nombra, se exporta y se importa', a
   await expect(formula(page)).toHaveText('7');
 });
 
+test('texto y figuras acompañan a la fórmula sin que el lector los mire', async ({ page }) => {
+  await write(page, seven(30, 60), ...plus(85, 64), seven(150, 60));
+  await expect(formula(page)).toHaveText('7+7');
+  const figures = () => page.evaluate(() => (JSON.parse(localStorage.getItem('astra.handwriting.page')!).figures ?? []) as { kind: string; text?: string; x: number }[]);
+  await page.getByRole('button', { name: 'Texto y figuras' }).click();
+  await page.getByRole('button', { name: 'Caja' }).click();
+  await write(page, [[15, 40], [120, 90], [205, 125]]); // alrededor de la fórmula
+  await page.getByRole('button', { name: 'Flecha' }).click();
+  await write(page, [[60, 200], [100, 160], [110, 130]]);
+  await page.getByRole('button', { name: 'Texto', exact: true }).click();
+  await write(page, [[40, 220]]);
+  await page.keyboard.type('sale catorce');
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await figures()).map(({ kind, text }) => text ?? kind)).toEqual(['box', 'arrow', 'sale catorce']);
+  await page.waitForTimeout(400);
+  await expect(formula(page)).toHaveText('7+7');
+  // Se vuelve a abrir tocándolo, y se cambia.
+  await write(page, [[60, 222]]);
+  await page.keyboard.press('End');
+  await page.keyboard.type('!');
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await figures())[2]!.text).toBe('sale catorce!');
+  // Se selecciona y se arrastra como lo demás; sin trazos no se ofrece LaTeX.
+  await page.getByRole('button', { name: 'Seleccionar rodeando' }).click();
+  await write(page, [[60, 222]]);
+  await expect(page.getByRole('button', { name: 'Duplicar' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pasar a LaTeX' })).toBeHidden();
+  const { x } = (await figures())[2]!;
+  await write(page, [[60, 222], [90, 222], [100, 222]]);
+  await expect.poll(async () => (await figures())[2]!.x - x).toBeCloseTo(40, 0);
+  await page.getByRole('button', { name: 'Goma' }).click();
+  await write(page, [[10, 80], [20, 82]]);
+  await expect.poll(async () => (await figures()).map(({ kind }) => kind)).toEqual(['arrow', 'text']);
+  await expect(formula(page)).toHaveText('7+7');
+});
+
 test('en papel rayado lo escrito se apoya en la línea al parar', async ({ page }) => {
   await page.getByRole('button', { name: 'Papel y dedo' }).click();
   await page.getByRole('button', { name: 'Líneas' }).click();
@@ -767,6 +803,9 @@ for (const [width, height] of [[320, 568], [390, 780], [780, 360], [1280, 800]] 
     await page.setViewportSize({ width, height });
     const canvas = (await page.locator('.ink-canvas').boundingBox())!;
     expect(canvas.height).toBeGreaterThan(height * 0.4);
+    // Los botones de abajo no se pisan.
+    const face = (await page.locator('.ink-face').boundingBox())!, zoom = (await page.locator('.ink-zoom').boundingBox())!;
+    expect(face.x + face.width).toBeLessThanOrEqual(zoom.x);
     const copy = (await page.getByRole('button', { name: 'Copiar LaTeX' }).boundingBox())!;
     expect(copy.y + copy.height).toBeLessThanOrEqual(height);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);

@@ -21,8 +21,14 @@ const t = texts(manifest.id, es);
     ))}
     <button type="button" class="icon-button" data-do="neat" data-pressed="neat" {...mark({ label: t('neat'), title: t('neat.why') })}><Icon drawing={{ d: 'M4 20 14.5 9.5M17 3v4M15 5h4M19 11v3M17.5 12.5h3M9 4v2.5M7.7 5.2h2.6' }} /></button>
     <button type="button" class="icon-button" data-do="tool:eraser" data-pressed="tool=eraser" {...mark({ label: t('tool.eraser'), title: t('tool.eraser') })}><Icon drawing={{ d: 'M8.5 19.5 4 15a1.5 1.5 0 0 1 0-2.1L12.9 4a1.5 1.5 0 0 1 2.1 0l5 5a1.5 1.5 0 0 1 0 2.1l-8.4 8.4zM8.6 8.3l7.1 7.1M8.5 19.5H20' }} /></button>
+    <button type="button" class="icon-button" data-do="shaping" data-pressed="isShaping" {...mark({ label: t('shapes'), title: t('shapes') })}><Icon drawing={{ d: 'M4 4h8v8H4zM12.5 16.5a4 4 0 1 0 8 0 4 4 0 1 0-8 0M4 20l6-4M17 4v6M14.5 4h5' }} /></button>
     <button type="button" class="icon-button" data-do="tool:select" data-pressed="tool=select" {...mark({ label: t('tool.select'), title: t('tool.select') })}><Icon drawing={{ d: 'M7 5h2M12 4.5h2M17 6.5l1.5 1.5M19.5 11v2M18 16.5 16 18M12 19h-2M7 17.5 5.5 16M4.5 12.5v-2M5 7.5 6 6' }} /></button>
     <button type="button" class="icon-button" data-do="tool:hand" data-pressed="tool=hand" {...mark({ label: t('tool.hand'), title: t('tool.hand') })}><Icon drawing={{ d: 'M8 13V6.5a1.5 1.5 0 0 1 3 0V12M11 11V5a1.5 1.5 0 0 1 3 0v7M14 11.5V6.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6c-2.5 0-4-1-5.3-3.3L3.6 14a1.5 1.5 0 0 1 2.6-1.4L8 15' }} /></button>
+  </div>
+  <div class="ink-pens" data-show="shaping" role="group" {...mark({ label: t('shapes') })} hidden>
+    {([['text', 'M5 6V4h14v2M12 4v16M9 20h6'], ['arrow', 'M5 19 19 5M10 5h9v9'], ['line', 'M5 19 19 5'], ['box', 'M4 6h16v12H4z'], ['ellipse', 'M3 12a9 7 0 1 0 18 0 9 7 0 1 0-18 0'], ['diamond', 'M12 3l9 9-9 9-9-9z'], ['bubble', 'M4 4h16v12h-9l-5 4v-4H4z']] as const).map(([name, d]) => (
+      <button type="button" class="icon-button" data-do={`tool:${name}`} data-pressed={`tool=${name}`} {...mark({ label: t(`shape.${name}`), title: t(`shape.${name}`) })}><Icon drawing={{ d }} /></button>
+    ))}
   </div>
   <div class="ink-paper" data-show="papering" hidden>
     <div><span {...mark({ text: t('paper') })}>{textOf(t('paper'))}</span><Segmented label={t('paper')} name="kind" options={[{ value: 'blank', text: t('paper.blank') }, { value: 'squares', text: t('paper.squares') }, { value: 'lines', text: t('paper.lines') }]} /></div>
@@ -61,11 +67,12 @@ const t = texts(manifest.id, es);
   </div>
   <div class="ink-page" data-set="look">
     <div class="ink-canvas" role="img" {...mark({ label: t('canvas') })}></div>
+    <textarea class="ink-text" maxlength="2000" autocapitalize="off" spellcheck="false" {...mark({ label: t('shape.text') })} hidden></textarea>
     <p class="ink-hint" data-show="empty" {...mark({ text: t('hint') })}>{textOf(t('hint'))}</p>
-    <div class="ink-picked" data-show="hasPicked" role="group" {...mark({ label: t('picked') })} hidden>
-      <button type="button" class="key" data-do="print" data-show="printed=false" {...mark({ text: t('print') })}>{textOf(t('print'))}</button>
-      <button type="button" class="key" data-do="print" data-show="printed" {...mark({ text: t('print.back') })} hidden>{textOf(t('print.back'))}</button>
-      <button type="button" class="key" data-do="unite" {...mark({ text: t('picked.unite'), title: t('picked.unite.why') })}>{textOf(t('picked.unite'))}</button>
+    <div class="ink-picked" data-set="ink=hasInk" data-show="hasPicked" role="group" {...mark({ label: t('picked') })} hidden>
+      <button type="button" class="key ink-only" data-do="print" data-show="printed=false" {...mark({ text: t('print') })}>{textOf(t('print'))}</button>
+      <button type="button" class="key ink-only" data-do="print" data-show="printed" {...mark({ text: t('print.back') })} hidden>{textOf(t('print.back'))}</button>
+      <button type="button" class="key ink-only" data-do="unite" {...mark({ text: t('picked.unite'), title: t('picked.unite.why') })}>{textOf(t('picked.unite'))}</button>
       <button type="button" class="key" data-do="twin" {...mark({ text: t('picked.twin') })}>{textOf(t('picked.twin'))}</button>
       <button type="button" class="key" data-do="drop" {...mark({ text: t('picked.drop') })}>{textOf(t('picked.drop'))}</button>
     </div>
