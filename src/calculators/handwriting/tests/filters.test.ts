@@ -50,6 +50,16 @@ describe('filtros', () => {
     expect(Math.abs(at(soft, 239, 50) + at(soft, 240, 50) - 300)).toBeLessThanOrEqual(2);
     expect([at(hard, 239, 50) < 100, at(hard, 240, 50) > 200]).toEqual([true, true]);
   });
+  it('suavizar quita los escalones de una diagonal pixelada sin emborronarla', () => {
+    // Una captura pequeña ampliada: cada píxel es un cuadro de 6. El borde ideal es la recta x = y.
+    const image = sheet((x, y) => (Math.floor(x / 6) > Math.floor(y / 6) ? [20, 20, 20] : undefined)), smooth = show(image, { smooth: 4 }), blur = show(image, { blur: 4 });
+    /** Lo que se aparta el borde de la recta, y cuántos puntos quedan a medias. */
+    const edge = (view: { light: Uint8Array }) => { let away = 0, vague = 0; for (let y = 60; y < 300; y++) { let x = y - 20; while (at(view, x, y) > 125) x++; away = Math.max(away, Math.abs(x - y)); for (let near = y - 20; near < y + 20; near++) if (at(view, near, y) > 60 && at(view, near, y) < 190) vague++; } return [away, vague / 240] as const; };
+    const [before] = edge(filtered(image, plainTone, 1)), [after, vague] = edge(smooth), [, foggy] = edge(blur);
+    expect(before).toBeGreaterThanOrEqual(5);
+    expect(after).toBeLessThanOrEqual(before - 2);
+    expect(vague).toBeLessThan(foggy * 0.7);
+  });
   it('el orden cuenta: enfocar lo desenfocado no es desenfocar lo enfocado', () => {
     const image = sheet((x, y) => (pen(x, y) ? blue : undefined)), tone = toneOf({ blur: 2, sharp: 3, contrast: 2 });
     expect(same(filtered(image, moved(tone, 'blur', 1), 1), filtered(image, tone, 1))).toBe(false);
@@ -80,7 +90,9 @@ describe('la pila de filtros', () => {
   it('lo guardado antes de tener orden se conserva, y lo dañado queda sin tocar', () => {
     expect(readTone({ bright: 1.5, contrast: 9 })).toEqual(toneOf({ bright: 1.5 }));
     for (const raw of [undefined, null, 5, 'x', [null, 5, { kind: 'x' }, { kind: 'toString', value: 1 }]]) expect(readTone(raw)).toEqual(plainTone);
-    expect(readTone([{ kind: 'gamma', value: 99, on: true }, { kind: 'gamma', value: 2, on: true }])[0]).toEqual({ kind: 'gamma', value: 1, on: true });
+    // Uno que aún no existía entra en su sitio, no al final.
+    expect(readTone(plainTone.filter(({ kind }) => kind !== 'smooth'))).toEqual(plainTone);
+    expect(readTone([{ kind: 'gamma', value: 99, on: true }, { kind: 'gamma', value: 2, on: true }]).filter(({ kind }) => kind === 'gamma')).toEqual([{ kind: 'gamma', value: 1, on: true }]);
   });
   it('lo que sabe pintar el navegador lo pinta él, en el mismo orden', () => {
     expect([cssOf(plainTone), isSimple(toneOf({ gamma: 2 })), cssOf(toneOf({ bright: 1.5, contrast: 2 }))]).toEqual(['', false, 'brightness(1.5) contrast(2)']);

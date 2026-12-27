@@ -29,6 +29,10 @@ const BRIDGE = 12, WAYS = Array.from({ length: 8 }, (_, i) => [Math.cos((i * Mat
 const TILT = 0.24, STEP = 0.01, LEAN = [-0.03, -0.015, 0, 0.015, 0.03];
 /** Lo ancho de un trazo y de lo que tiene alrededor, para realzar bordes, y cuánto se realza lo que destaca. */
 export const NARROW = 1, WIDE = 14, RIDGE = 3;
+/** Entre qué partes del camino de oscuro a claro queda el borde al suavizar: cuanto más juntas, más nítido. */
+export const FIRM = [0.25, 0.75] as const;
+/** Se busca lo claro y lo oscuro a tantas veces lo que se suaviza: más cerca solo habría grises intermedios, y saldrían halos. */
+export const AROUND = 2;
 /** Lo que se desenfoca para separar un borde de lo que tiene al lado. */
 export const softness = (unit: number): number => Math.max(2 * unit, 1);
 
@@ -52,6 +56,29 @@ function mean({ width, height, ink }: Plate, reach: number): Float32Array {
 }
 /** Dos medias seguidas se parecen a un desenfoque de verdad. */
 const blurred = (plate: Plate, reach: number): Float32Array => mean({ ...plate, ink: mean(plate, reach) }, reach);
+
+/** Lo más oscuro en un cuadrado de `reach` a cada lado; con `sign` -1, lo más claro. */
+function extreme({ width, height, ink }: Plate, reach: number, sign: 1 | -1): Float32Array {
+  const pass = (from: Float32Array, count: number, length: number, next: number, other: number): Float32Array => {
+    const to = new Float32Array(from.length);
+    for (let line = 0; line < count; line++) for (let i = 0, start = line * other; i < length; i++) {
+      const first = i > reach ? i - reach : 0, last = i + reach < length ? i + reach : length - 1;
+      let best = from[start + first * next]! * sign;
+      for (let at = start + (first + 1) * next, end = start + last * next; at <= end; at += next) { const value = from[at]! * sign; if (value < best) best = value; }
+      to[start + i * next] = best * sign;
+    }
+    return to;
+  };
+  return pass(pass(ink, height, width, 1, width), width, height, width, 1);
+}
+/** Suaviza la forma y vuelve a marcar el borde, entre lo más claro y lo más oscuro de alrededor. */
+function rounded(plate: Plate, reach: number): Float32Array {
+  const soft = blurred(plate, reach), far = Math.ceil(reach * AROUND), low = blurred({ ...plate, ink: extreme(plate, far, 1) }, reach), high = blurred({ ...plate, ink: extreme(plate, far, -1) }, reach);
+  return soft.map((value, at) => {
+    const range = high[at]! - low[at]!, t = clamp(((value - low[at]!) / Math.max(range, 1e-4) - FIRM[0]) / (FIRM[1] - FIRM[0]));
+    return low[at]! + range * t * t * (3 - 2 * t);
+  });
+}
 
 /** El valor que solo supera esa parte de los puntos. */
 export function topOf(values: Float32Array, part: number): number {
@@ -242,6 +269,7 @@ function applied(colors: Colors, { kind, value }: Filter, { width, height }: { r
   switch (kind) {
     case 'bright': case 'contrast': case 'gamma': return colors.map((color) => color.map((light) => toned(kind, value, light)));
     case 'blur': return colors.map((ink) => blurred({ width, height, ink }, value * unit));
+    case 'smooth': return colors.map((ink) => rounded({ width, height, ink }, value * unit));
     case 'sharp': return colors.map((ink) => { const soft = blurred({ width, height, ink }, softness(unit)); return ink.map((light, i) => clamp(light + value * (light - soft[i]!))); });
     case 'paper': return inked(apart(colors, width, height, unit, value * STAIN).ink);
     case 'grid': {

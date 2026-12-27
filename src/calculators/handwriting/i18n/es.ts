@@ -20,6 +20,7 @@ export default {
   'filter.paper': 'Quitar papel',
   'filter.grid': 'Quitar cuadrícula',
   'filter.edges': 'Bordes',
+  'filter.smooth': 'Suavizar',
   'filter.blur': 'Desenfoque',
   'filter.sharp': 'Nitidez',
   'filter.bright': 'Brillo',

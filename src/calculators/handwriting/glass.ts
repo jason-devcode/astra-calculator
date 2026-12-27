@@ -1,5 +1,5 @@
 /** Los filtros en la gráfica, para verlos cambiar al momento. Hace las cuentas de filters.ts, que es quien lee; un test compara las dos. */
-import { NARROW, needsColor, RIDGE, softness, STAIN, WIDE, type Tiles } from './filters';
+import { AROUND, FIRM, NARROW, needsColor, RIDGE, softness, STAIN, WIDE, type Tiles } from './filters';
 import type { Tone } from './tone';
 
 export interface View {
@@ -45,9 +45,12 @@ void main() {
     c /= 2. * (float(low) + rest) + 1.;
   } else if (op == 6) c = c + a * (c - texture(soft, uv).rgb);
   else if (op == 7) c = 1. - ((1. - c) * (1. - a) + clamp((texture(far, uv).rgb - texture(soft, uv).rgb) * ${RIDGE.toFixed(1)}, 0., 1.) * a);
+  else if (op == 8) { for (int i = 1; i <= low; i++) c = min(c, min(read(uv + way * float(i)), read(uv - way * float(i)))); }
+  else if (op == 9) { for (int i = 1; i <= low; i++) c = max(c, max(read(uv + way * float(i)), read(uv - way * float(i)))); }
+  else if (op == 10) { vec3 least = c, most = texture(far, uv).rgb; c = least + (most - least) * smoothstep(${FIRM[0]}, ${FIRM[1]}, (texture(soft, uv).rgb - least) / max(most - least, vec3(1e-4))); }
   color = vec4(clamp(c, 0., 1.), 1.);
 }`;
-const OPS = { copy: 0, bright: 1, contrast: 2, gamma: 3, paper: 4, box: 5, sharp: 6, edges: 7 } as const;
+const OPS = { copy: 0, bright: 1, contrast: 2, gamma: 3, paper: 4, box: 5, sharp: 6, edges: 7, least: 8, most: 9, smooth: 10 } as const;
 const NAMES = ['image', 'soft', 'far', 'paper'] as const;
 
 interface Target { readonly texture: WebGLTexture; readonly frame: WebGLFramebuffer }
@@ -89,7 +92,7 @@ export function createGlass(): Glass | null {
     [width, height] = [across, down];
     Object.assign(canvas, { width, height });
     for (const { texture, frame } of targets) { gl.deleteTexture(texture); gl.deleteFramebuffer(frame); }
-    targets = Array.from({ length: 5 }, () => {
+    targets = Array.from({ length: 6 }, () => {
       const target = { texture: texture(false), frame: gl.createFramebuffer() };
       gl.texImage2D(gl.TEXTURE_2D, 0, fine ? gl.RGBA16F : gl.RGBA8, width, height, 0, gl.RGBA, fine ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
       gl.bindFramebuffer(gl.FRAMEBUFFER, target.frame);
@@ -123,6 +126,14 @@ export function createGlass(): Glass | null {
       image = to.texture;
     }
   }
+  /** Extiende lo más oscuro, o lo más claro, a lo ancho y a lo alto. */
+  function spread(op: number, from: Target, to: Target, spare: Target, reach: number): void {
+    gl.uniform1i(place('low'), reach);
+    gl.uniform2f(place('way'), 1 / width, 0);
+    pass(op, spare, { image: from.texture });
+    gl.uniform2f(place('way'), 0, 1 / height);
+    pass(op, to, { image: spare.texture });
+  }
   function lay({ across, down, colors }: Tiles): void {
     const data = new Uint8Array(across * down * 4);
     for (let at = 0; at < across * down; at++) for (let c = 0; c < 4; c++) data[at * 4 + c] = Math.round((colors[c] ?? colors[0]!)[at]! * 255);
@@ -143,7 +154,8 @@ export function createGlass(): Glass | null {
         shown = view.source;
       }
       gl.uniform4f(place('part'), view.part.x, view.part.y, view.part.width, view.part.height);
-      let [now, next, spare, near, far] = targets as [Target, Target, Target, Target, Target];
+      const [, , spare, near, far, low] = targets as [Target, Target, Target, Target, Target, Target];
+      let [now, next] = targets as [Target, Target];
       const turn = (): void => { [now, next] = [next, now]; };
       pass(OPS.copy, now, { image: source });
       steps.forEach(({ kind, value }, at) => {
@@ -162,6 +174,13 @@ export function createGlass(): Glass | null {
         }
         if (gray) { pass(OPS.copy + 1, next, { image: now.texture }, 1, true); turn(); }
         if (kind === 'blur') { blur(now, next, spare, value * unit); return turn(); }
+        if (kind === 'smooth') {
+          const reach = value * unit;
+          blur(now, near, spare, reach);
+          for (const [op, to] of [[OPS.least, low], [OPS.most, far]] as const) { spread(op, now, next, spare, Math.ceil(reach * AROUND)); blur(next, to, spare, reach); }
+          pass(OPS.smooth, next, { image: low.texture, soft: near.texture, far: far.texture });
+          return turn();
+        }
         if (kind === 'sharp') { blur(now, near, spare, softness(unit)); pass(OPS.sharp, next, { image: now.texture, soft: near.texture }, value); return turn(); }
         pass(OPS[kind], next, { image: now.texture }, value);
         turn();

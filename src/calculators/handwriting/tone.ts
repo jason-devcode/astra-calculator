@@ -8,6 +8,8 @@ export const RANGES = {
   paper: [0, 1, 0],
   /** Realza lo que tiene la forma de un trazo. */
   edges: [0, 1, 0],
+  /** Redondea los escalones de los píxeles sin emborronar el borde, como en los emuladores de consolas. */
+  smooth: [0, 4, 0],
   blur: [0, 5, 0],
   sharp: [0, 4, 0],
   bright: [0.5, 2.5, 1],
@@ -46,7 +48,8 @@ export function readTone(raw: unknown): Tone {
   if (!Array.isArray(raw)) return toneOf(Object.fromEntries(Object.entries(raw ?? {}).filter(([kind, value]) => isKind(kind) && fits(kind, value))));
   const known = raw.flatMap((each: Partial<Filter> | null): Filter[] => (isKind(each?.kind) ? [{ kind: each.kind, value: fits(each.kind, each.value) ? each.value : plainTone.find(({ kind }) => kind === each.kind)!.value, on: each.on === true }] : []));
   const once = known.filter(({ kind }, at) => known.findIndex((other) => other.kind === kind) === at);
-  return [...once, ...plainTone.filter(({ kind }) => !once.some((other) => other.kind === kind))];
+  // Un filtro que aún no existía cuando se guardó entra detrás del que lleva delante de partida.
+  return KINDS.reduce<Filter[]>((all, kind, at) => (all.some((filter) => filter.kind === kind) ? all : all.toSpliced(all.findIndex((filter) => filter.kind === KINDS[at - 1]) + 1, 0, plainTone[at]!)), once);
 }
 
 /** Si lo puede pintar el navegador él solo, y así ir a la vez que la cámara. */

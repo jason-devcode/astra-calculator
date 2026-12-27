@@ -1083,8 +1083,8 @@ test('la gráfica enseña lo mismo que se lee, con cualquier filtro', async ({ p
     Object.assign(pen, { strokeStyle: '#23305f', lineWidth: 6, lineCap: 'round' });
     pen.stroke(new Path2D('M120 100h120l-70 200M300 210h110M355 150v120M460 100h120l-70 200'));
     const image = pen.getImageData(0, 0, width, height), glass = createGlass(), unit = 0.8, out: Record<string, number[]> = {};
-    const tones: Record<string, unknown> = Object.fromEntries(Object.entries({ bright: 1.4, contrast: 2, gamma: 0.5, paper: 0.5, edges: 0.6, blur: 2.6, sharp: 2 }).map(([kind, value]) => [kind, toneOf({ [kind]: value })]));
-    tones['todos'] = toneOf({ paper: 0.3, edges: 0.4, blur: 1.5, sharp: 1.5, bright: 1.2, contrast: 1.4, gamma: 0.7 });
+    const tones: Record<string, unknown> = Object.fromEntries(Object.entries({ bright: 1.4, contrast: 2, gamma: 0.5, paper: 0.5, edges: 0.6, smooth: 2.5, blur: 2.6, sharp: 2 }).map(([kind, value]) => [kind, toneOf({ [kind]: value })]));
+    tones['todos'] = toneOf({ paper: 0.3, edges: 0.4, smooth: 1.5, blur: 1.5, sharp: 1.5, bright: 1.2, contrast: 1.4, gamma: 0.7 });
     tones['otro orden'] = moved(moved(tones['todos'], 'bright', -1), 'bright', -1);
     for (const [name, tone] of Object.entries(tones)) {
       const steps = activeOf(tone), read = filtered(image, tone, unit).light as Uint8Array, shown = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d')!;

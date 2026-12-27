@@ -36,16 +36,22 @@
     <li>«Guardar en las notas» lleva el LaTeX a las hojas de la app, donde se le añade texto. En vivo no cierra la cámara. Van también los trazos, para abrirla y corregirla después; si ocupan más de 50.000 caracteres, no van. Si salió de una imagen, va su recorte, salvo que se haya escrito algo más encima. Guardar otra vez lo mismo, ya corregido, cambia su nota en vez de añadir otra.</li>
   </ul>
 </section>
+<section id="handwriting-filter-view" data-kind="rules">
+  <h2>Ver los filtros al momento</h2>
+  <ul>
+    <li>Lo que se ve es lo que se lee. Lo que se lee sale de <code>filtered</code>, en el procesador; lo que se ve, de <code>glass.ts</code>, que hace las mismas cuentas en la gráfica. Un test compara los dos con cada filtro y con todos a la vez: si cambia uno, cambia el otro. Sin gráfica se enseña lo del procesador. Brillo y contraste solos los pinta el navegador.</li>
+    <li>Quitar la cuadrícula no pasa a la gráfica: se calcula una vez por imagen quieta y se guarda, y los filtros que van detrás se aplican sobre ella. Por eso va la primera. Con seis filtros, un cambio tardaba 1,8 s en verse en un portátil; ahora, 5 ms, y 17 ms con el procesador seis veces más lento. En vivo, con la cuadrícula puesta, sigue costando unos 0,16 s por imagen.</li>
+    <li>Mientras se mueve un control no se lee: se espera un cuarto de segundo a que pare.</li>
+  </ul>
+</section>
 <section id="handwriting-filters" data-kind="rules">
   <h2>Filtros</h2>
   <ul>
     <li>Son una pila, como las capas: se aplican de izquierda a derecha, se cambian de orden con las flechas y se ocultan con el ojo sin perder su valor. El orden cambia el resultado.</li>
     <li>Van en una fila que se desliza, con un solo deslizador para el elegido: con uno por filtro, en un móvil la cámara quedaba en un tercio del ancho. Los que cambian algo van subrayados. Mientras se ajusta, en pantallas bajas se recogen los botones de copiar; con el móvil tumbado, los controles van a la derecha de la imagen.</li>
-    <li>Lo que se ve es lo que se lee. Lo que se lee sale de <code>filtered</code>, en el procesador; lo que se ve, de <code>glass.ts</code>, que hace las mismas cuentas en la gráfica. Un test compara los dos con cada filtro y con todos a la vez: si cambia uno, cambia el otro. Sin gráfica se enseña lo del procesador. Brillo y contraste solos los pinta el navegador.</li>
-    <li>Quitar la cuadrícula no pasa a la gráfica: se calcula una vez por imagen quieta y se guarda, y los filtros que van detrás se aplican sobre ella. Por eso va la primera. Con seis filtros, un cambio tardaba 1,8 s en verse en un portátil; ahora, 5 ms, y 17 ms con el procesador seis veces más lento. En vivo, con la cuadrícula puesta, sigue costando unos 0,16 s por imagen.</li>
-    <li>Mientras se mueve un control no se lee: se espera un cuarto de segundo a que pare.</li>
     <li>Quitar papel, quitar cuadrícula y bordes miden cuánto se aparta cada punto del color que más se repite en su zona, en el canal en que más: valen igual para papel de color y pizarra, y dejan tinta oscura sobre blanco.</li>
     <li>La cuadrícula son rayas largas, rectas y más pálidas que el boli. Se prueban inclinaciones, y algo de más por la perspectiva. Cada dirección necesita al menos tres: si no, los palos de las letras parecían rayas. Donde el boli sigue al otro lado de la raya, no se corta. Si no hay cuadrícula, la imagen no se toca.</li>
+    <li>Suavizar redondea los escalones de los píxeles y deja el borde nítido, como los filtros de los emuladores de consolas (hqx, xBR): desenfoca y vuelve a separar entre lo claro y lo oscuro de alrededor. En 90 fotos simuladas y pixeladas se leen enteras el 62 % con un valor de 2, el 52 % sin él y otra vez el 52 % al máximo. Un desenfoque de 2 da 64 %: para leer vale igual, y no entra en el automático.</li>
     <li>No hay tono de color: se lee en gris, y no cambiaría nada.</li>
     <li>«Automático», puesto de inicio, quita la cuadrícula si es marcada y estira la luz; nada más. Mueve los mismos controles, y al tocar uno se apaga. Quien ya tenía sus ajustes los conserva.</li>
   </ul>
