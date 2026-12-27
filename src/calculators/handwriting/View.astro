@@ -33,6 +33,32 @@ const t = texts(manifest.id, es);
     </div>
     <div><span {...mark({ text: t('aid') })}>{textOf(t('aid'))}</span><Segmented label={t('aid')} name="aid" options={[{ value: 'loupe', text: t('aid.loupe') }, { value: 'offset', text: t('aid.offset') }, { value: 'none', text: t('aid.none') }]} /></div>
   </div>
+  <div class="ink-layers" data-show="layering" hidden>
+    <div class="ink-toggles">
+      <button type="button" class="key" data-do="layer" {...mark({ text: t('layer.add') })}>{textOf(t('layer.add'))}</button>
+      <button type="button" class="key" data-do="folder" {...mark({ text: t('folder.add') })}>{textOf(t('folder.add'))}</button>
+      <button type="button" class="key" data-do="bringIn" {...mark({ text: t('layer.import') })}>{textOf(t('layer.import'))}</button>
+      <button type="button" class="key" data-do="take" {...mark({ text: t('layer.export.all') })}>{textOf(t('layer.export.all'))}</button>
+      <input class="ink-open" type="file" accept=".json,application/json" hidden />
+    </div>
+    <div class="ink-rows" data-each="layers"><template>
+      <div class="ink-layer" data-set="row">
+        <div>
+            <button type="button" class="icon-button" data-set="do=hide" data-pressed="shown" {...mark({ label: t('layer.show'), title: t('layer.show') })}><Icon drawing={{ d: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0' }} /></button>
+            <button type="button" class="icon-button" data-set="do=use" data-show="isLayer" data-pressed="isCurrent" {...mark({ label: t('layer.use'), title: t('layer.use') })}><Icon drawing={{ d: 'M4 20l1-4L16 5l3 3L8 19z' }} /></button>
+            <span class="ink-folder" data-show="isFolder" aria-hidden="true"><Icon drawing={{ d: 'M3 6h6l2 2.5h10V19H3z' }} /></span>
+            <input type="text" maxlength="60" autocomplete="off" data-value="name" data-set="input=rename" {...mark({ label: t('layer.rename') })} />
+        </div>
+        <div data-show="acts">
+            <button type="button" class="icon-button" data-set="do=up" data-enabled="canUp" {...mark({ label: t('layer.up'), title: t('layer.up') })}><Icon drawing={{ d: 'M7 14l5-5 5 5' }} /></button>
+            <button type="button" class="icon-button" data-set="do=down" data-enabled="canDown" {...mark({ label: t('layer.down'), title: t('layer.down') })}><Icon drawing={{ d: 'M7 10l5 5 5-5' }} /></button>
+            <button type="button" class="icon-button" data-set="do=indent" data-show="isLayer" data-enabled="canIndent" data-pressed="nested" {...mark({ label: t('layer.indent'), title: t('layer.indent') })}><Icon drawing={{ d: 'M4 6h16M10 12h10M10 18h10M4 10l3 3-3 3' }} /></button>
+            <button type="button" class="icon-button" data-set="do=take" {...mark({ label: t('layer.export'), title: t('layer.export') })}><Icon drawing={{ d: 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14' }} /></button>
+            <button type="button" class="icon-button" data-set="do=drop" {...mark({ label: t('layer.drop'), title: t('layer.drop') })}><Icon name="delete" /></button>
+        </div>
+      </div>
+    </template></div>
+  </div>
   <div class="ink-page" data-set="look">
     <div class="ink-canvas" role="img" {...mark({ label: t('canvas') })}></div>
     <p class="ink-hint" data-show="empty" {...mark({ text: t('hint') })}>{textOf(t('hint'))}</p>
@@ -44,6 +70,7 @@ const t = texts(manifest.id, es);
       <button type="button" class="key" data-do="drop" {...mark({ text: t('picked.drop') })}>{textOf(t('picked.drop'))}</button>
     </div>
     <button type="button" class="ink-face" data-do="clean" data-show="paper" data-pressed="cleaned" {...mark({ text: t('clean'), title: t('clean.why') })}>{textOf(t('clean'))}</button>
+    <button type="button" class="icon-button ink-papers ink-stack" data-do="layering" data-show="paper" data-pressed="layering" {...mark({ label: t('layers'), title: t('layers') })}><Icon drawing={{ d: 'M12 4 3 9l9 5 9-5zM3 14l9 5 9-5' }} /></button>
     <button type="button" class="icon-button ink-papers" data-do="papering" data-show="paper" data-pressed="papering" {...mark({ label: t('papering'), title: t('papering') })}><Icon drawing={{ d: 'M6 3h9l4 4v14H6zM9 11h7M9 14.5h7M9 18h5' }} /></button>
     <div class="ink-zoom" data-show="paper" role="group" {...mark({ label: t('zoom') })}>
       <button type="button" class="icon-button" data-do="zoom:out" {...mark({ label: t('zoom.out'), title: t('zoom.out') })}><Icon drawing={{ d: 'M6 12h12' }} /></button>

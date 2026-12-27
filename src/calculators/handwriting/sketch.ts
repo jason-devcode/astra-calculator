@@ -34,17 +34,20 @@ function pathOf(outline: readonly number[]): Path2D {
   return path;
 }
 
-export interface Sheet {
-  readonly strokes: readonly Stroke[];
-  readonly nibs: readonly (Nib | null)[];
+/** Una fórmula en limpio, con su sitio y su tamaño de letra; sus trazos no se pintan. */
+export interface Typeset { readonly print: Print; readonly x: number; readonly y: number; readonly size: number; readonly strokes: readonly number[] }
+/** Lo escrito en una capa. */
+export interface Inked { readonly strokes: readonly Stroke[]; readonly nibs: readonly (Nib | null)[]; readonly clean: readonly Typeset[] }
+export interface Sheet extends Inked {
+  /** Las demás capas a la vista, de abajo arriba. */
+  readonly under: readonly Inked[];
+  readonly over: readonly Inked[];
   readonly view: View;
   /** Trazos que se están borrando. */
   readonly fading: ReadonlySet<number>;
   readonly paper: Paper;
   /** La expresión con la que se está trabajando, si hay varias. */
   readonly marked: Frame | null;
-  /** Fórmulas en limpio, con su sitio y su tamaño de letra; sus trazos no se pintan. */
-  readonly clean: readonly { readonly print: Print; readonly x: number; readonly y: number; readonly size: number; readonly strokes: readonly number[] }[];
   /** Lo seleccionado, y cuánto se ha arrastrado, en unidades del papel. */
   readonly picked: { readonly strokes: ReadonlySet<number>; readonly dx: number; readonly dy: number } | null;
 }
@@ -74,6 +77,7 @@ export function createSketch(host: HTMLElement, sheet: () => Sheet): Sketch {
   const [page, top] = layers as [typeof layers[0], typeof layers[0]];
   /** Los bordes ya calculados: un trazo no cambia, solo se añade o se quita. */
   const paths = new WeakMap<Stroke, { nib: Nib; frame: Frame; path: Path2D }>();
+  const none: ReadonlySet<number> = new Set();
   let current: Parameters<Sketch['live']>[0] = null, ring: Stroke | null = null, frame = 0, stale = true;
 
   function clear({ canvas, pen }: typeof page): void {
@@ -91,8 +95,8 @@ export function createSketch(host: HTMLElement, sheet: () => Sheet): Sketch {
   }
 
   /** Papel, tinta y fórmulas, en una pantalla o en una imagen. */
-  function paintSheet(pen: CanvasRenderingContext2D, { strokes, nibs, view, fading, paper, marked, picked, clean }: Sheet, width: number, height: number): void {
-    const visible = seen(view, width, height), typeset = new Set(clean.flatMap((formula) => formula.strokes));
+  function paintSheet(pen: CanvasRenderingContext2D, { view, fading, paper, marked, picked, under, over, ...now }: Sheet, width: number, height: number): void {
+    const visible = seen(view, width, height);
     pen.strokeStyle = getComputedStyle(host).getPropertyValue('--rule');
     pen.lineWidth = 1;
     pen.beginPath();
@@ -121,6 +125,13 @@ export function createSketch(host: HTMLElement, sheet: () => Sheet): Sketch {
       pen.setLineDash([]);
       pen.globalAlpha = 1;
     }
+    for (const layer of under) paintInk(pen, layer, visible, none, null);
+    paintInk(pen, now, visible, fading, picked);
+    for (const layer of over) paintInk(pen, layer, visible, none, null);
+  }
+
+  function paintInk(pen: CanvasRenderingContext2D, { strokes, nibs, clean }: Inked, visible: Frame, fading: ReadonlySet<number>, picked: Sheet['picked']): void {
+    const typeset = new Set(clean.flatMap((formula) => formula.strokes));
     for (const { print, x, y, size } of clean) if (meets({ left: x, top: y, right: x + print.width * size, bottom: y + print.height * size }, visible)) paintPrint(pen, print, x, y, size);
     strokes.forEach((stroke, i) => {
       if (typeset.has(i) && !picked?.strokes.has(i)) return;

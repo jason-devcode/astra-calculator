@@ -1,16 +1,16 @@
 import type { Calculation, Mount, Replace } from '@/core/contracts';
-import { persist, restore } from '@/core/persist';
 import { createStore } from '@/core/store';
 import { bindActions, bindView, isEditing } from '@/ui/hyper';
 import { draw, settle, type Box } from '@/ui/math';
 import { packBox } from '@/ui/math-pack';
 import { printOf, type Print } from '@/ui/math-print';
 import { pageCodec, PHOTO } from './codecs';
-import { emptyPage, initialState, isPrinted, pick, reduce, wordOf, type Page, type State } from './engine';
+import { blockOf, currentOf, exportItems, importItems, isLayer, reduce, restoreBook, saveBook, visibleOf, type Action, type Item, type State } from './book';
+import { emptyPage, isPrinted, pick, wordOf, type Page } from './engine';
 import { circled } from './chooser';
 import { bindGestures } from './gestures';
 import { boundsOf, groupsOf, letterOf } from './group';
-import { heightOf, joined, middleOf, widthOf, type Stroke } from './ink';
+import { frameOf, heightOf, joined, middleOf, widthOf, type Stroke } from './ink';
 import { createLens, type Notice } from './lens';
 import modelUrl from './model/symbols.bin?url';
 import { readModel } from './network';
@@ -21,7 +21,7 @@ import { placed } from './photo';
 import { createReader } from './reader';
 import { blank, fromImage, type Reading } from './reading';
 import { createScribe, lookAlong } from './scribe';
-import { createSketch, type Sheet } from './sketch';
+import { createSketch, type Inked, type Typeset } from './sketch';
 import { placeOf } from './typeset';
 import { choicesFor, isDoubtful } from './view-model';
 import { fitted, meets, panned, plainView, readView, seen, toPaper, zoomed, type View } from './view';
@@ -44,10 +44,9 @@ const AIDS = ['none', 'loupe', 'offset'] as const;
 const LIFT = 56;
 /** Pausa tras la que el imán coloca la expresión, en milisegundos. */
 const REST = 900;
-const codecs = { page: pageCodec };
 
 const mount: Mount = (root, { storage, i18n, sheets }) => {
-  const store = createStore<State, Parameters<typeof reduce>[1]>({ ...initialState, ...restore<State>(storage, codecs) }, reduce);
+  const store = createStore<State, Action>(restoreBook(storage), reduce);
   const host = root.querySelector<HTMLElement>('.ink-canvas')!;
   const formula = root.querySelector<HTMLElement>('.ink-formula')!;
   const update = bindView(root);
@@ -63,7 +62,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   let read: ReturnType<typeof createReader> | undefined;
   let reading: Reading = blank;
   let view: View | undefined = storage.get('view') ? readView(storage.get('view')) : undefined;
-  let paper = readPaper(storage.get('paper')), papering = false;
+  let paper = readPaper(storage.get('paper')), papering = false, layering = false;
   /** Si se ven las fórmulas en limpio en vez de la letra. */
   let cleaned = storage.get('clean') === true;
   /** Cómo se ve lo que tapa el dedo. */
@@ -79,7 +78,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   /** La imagen de la que salieron esos trazos, y la nota donde ya están guardados. */
   let origin: { strokes: ReadonlySet<Stroke>; picture: Blob } | undefined, kept: { strokes: ReadonlySet<Stroke>; replace: Replace } | undefined;
   /** Clave del aviso, para que cambie con el idioma. */
-  let status: '' | 'loading' | 'load.failed' | 'copied' | 'copy.failed' | 'saved' | 'save.failed' | Notice = 'loading';
+  let status: '' | 'loading' | 'load.failed' | 'copied' | 'copy.failed' | 'saved' | 'save.failed' | 'full' | 'import.failed' | Notice = 'loading';
 
   /** La expresión con la que se trabaja: la última escrita o tocada. */
   function current(): readonly number[] {
@@ -90,14 +89,28 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   const eye = (): View => view ??= store.state.page.strokes.length ? fitted(boundsOf(store.state.page.strokes, store.state.page.strokes.map((_, i) => i)), host.clientWidth, host.clientHeight) : plainView;
 
   function paint(): void {
-    const { page, past, next } = store.state;
+    const { page, past, next, book } = store.state;
     const filled = page.strokes.length > 0;
     update({
-      ...lens.view, empty: !filled && !live && !lens.open, filled: filled && !lens.open, readable: Boolean(reading.latex) && (filled || lens.open), canUndo: past.length > 0 && !lens.open, canRedo: next.length > 0 && !lens.open, tool: tool === 'pen' ? size : tool, hasPicked: picked.size > 0 && !lens.open, neat, cleaned, printed: isPrinted(store.state.page, picked.size ? pickedOnes() : current()), papering: papering && !lens.open, kind: paper.kind, gap: paper.gap, ruled: paper.kind !== 'blank', magnet: paper.magnet, look: paper.notebook ? 'notebook' : 'plain', aid, zoom: `${Math.round(eye().zoom * 100)} %`, paper: !lens.open, choosing: chosen !== undefined, typing: typing && filled && !lens.open, editable: filled && !lens.open, latex: typed() ?? reading.latex,
+      ...lens.view, empty: !filled && !live && !lens.open, filled: filled && !lens.open, readable: Boolean(reading.latex) && (filled || lens.open), canUndo: past.length > 0 && !lens.open, canRedo: next.length > 0 && !lens.open, tool: tool === 'pen' ? size : tool, hasPicked: picked.size > 0 && !lens.open, neat, cleaned, printed: isPrinted(store.state.page, picked.size ? pickedOnes() : current()), papering: papering && !lens.open, layering: layering && !lens.open, layerName: currentOf(book).name || i18n.t('layer.name', { number: currentOf(book).id }), ...layerRows(book), kind: paper.kind, gap: paper.gap, ruled: paper.kind !== 'blank', magnet: paper.magnet, look: paper.notebook ? 'notebook' : 'plain', aid, zoom: `${Math.round(eye().zoom * 100)} %`, paper: !lens.open, choosing: chosen !== undefined, typing: typing && filled && !lens.open, editable: filled && !lens.open, latex: typed() ?? reading.latex,
       choices: chosen === undefined ? none : choicesFor(reading.options(chosen)), status: status && i18n.t(status), reader: watcher.ready ? 'image' : 'strokes',
     });
   }
   const none: readonly never[] = [];
+  /** Las filas del panel de capas. Cambiar un nombre no las rehace: el campo perdería el foco. */
+  let rows: { key: string; items: readonly Record<string, unknown>[] } = { key: '', items: [] };
+  function layerRows({ items, current }: State['book']): { layers: typeof rows.items } {
+    const key = JSON.stringify([i18n.lang, current, items.map((item) => [item.id, item.hidden, isLayer(item) && item.inside, isLayer(item) && item.page.strokes.length > 0])]);
+    if (key !== rows.key) rows = { key, items: items.map((item, at) => {
+      const layer = isLayer(item), nested = layer && item.inside;
+      return {
+        name: item.name || i18n.t(layer ? 'layer.name' : 'folder.name', { number: item.id }), rename: `rename:${item.id}`, use: `use:${item.id}`, hide: `hide:${item.id}`, indent: `indent:${item.id}`, up: `up:${item.id}`, down: `down:${item.id}`, drop: `dropItem:${item.id}`, take: `take:${item.id}`,
+        shown: !item.hidden, isLayer: layer, isFolder: !layer, isCurrent: item.id === current, acts: !layer || item.id === current, row: layer ? (nested ? 'nested' : 'layer') : 'folder', nested,
+        canUp: at > 0, canDown: at < items.length - 1, canIndent: layer && (nested || items.slice(0, at).some((other) => !isLayer(other))),
+      };
+    }) };
+    return { layers: rows.items };
+  }
 
   /** Cada símbolo es un botón: tocarlo ofrece otras lecturas. */
   function show(): void {
@@ -138,13 +151,25 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     paint();
   }
 
+  /** Las expresiones de una hoja: las que no son la actual cambian poco, y se recuerdan. */
+  const grouped = new WeakMap<Page, readonly (readonly number[])[]>();
+  function groupsIn(page: Page): readonly (readonly number[])[] {
+    let known = grouped.get(page);
+    if (!known) grouped.set(page, known = groupsOf(page.strokes, page.bonds, (bond) => isPrinted(page, bond)));
+    return known;
+  }
+  const others = (): Page[] => { const { book } = store.state; return visibleOf(book).filter(({ id }) => id !== currentOf(book).id).map(({ page }) => page); };
+
   /** Reparte los trazos en expresiones y pide leer las nuevas. */
   function readPage(): void {
-    if (lens.open) return scribe.want(emptyPage, []);
+    if (lens.open) return scribe.want([]);
     const { page } = store.state;
-    groups = groupsOf(page.strokes, page.bonds, (bond) => isPrinted(page, bond));
-    const now = current(), looks = seen(eye(), host.clientWidth, host.clientHeight), near = (group: readonly number[]): number => (group === now ? 0 : meets(boundsOf(page.strokes, group), looks) ? 1 : 2);
-    scribe.want(page, [...groups].sort((a, b) => near(a) - near(b)));
+    groups = groupsIn(page);
+    const now = current(), looks = seen(eye(), host.clientWidth, host.clientHeight);
+    const near = (group: readonly number[]): number => (group === now ? 0 : meets(boundsOf(page.strokes, group), looks) ? 1 : 2);
+    const mine = [...groups].sort((a, b) => near(a) - near(b)).map((group) => pick(page, group));
+    // Las demás capas a la vista, por si se ven en limpio.
+    scribe.want([...mine, ...others().flatMap((other) => groupsIn(other).filter((group) => cleaned || isPrinted(other, group)).map((group) => pick(other, group)))]);
     refresh();
     present();
   }
@@ -163,25 +188,27 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     present();
   });
 
-  const unsubscribe = store.subscribe(() => {
+  let savedBook = store.state.book;
+  const unsubscribe = store.subscribe(({ book }) => {
+    const fits = saveBook(storage, savedBook, book);
+    savedBook = book;
     // Hasta que se vuelva a leer, lo que cambió se ve como se escribió; lo demás sigue en limpio.
     const { strokes } = store.state.page;
     cleanNow = cleanNow.filter((formula) => formula.strokes.every((i) => strokes[i] === cleanFor[i]));
     cleanFor = strokes;
     if (status !== 'loading' && status !== 'load.failed') status = '';
+    if (!fits) status = 'full';
     chosen = undefined;
     paint();
     sketch.redraw();
     if (typing) readPage();
     else readSoon();
   });
-  const stopSaving = persist(store, storage, codecs);
 
   /** Las fórmulas ya compuestas. Componer una cuesta: se hace una vez por lectura. */
   const prints = new WeakMap<Box, Print>();
-  function cleanOnes(): Sheet['clean'] {
-    const { page } = store.state;
-    return groups.flatMap((group) => {
+  function cleanOnes(page: Page, all: readonly (readonly number[])[]): readonly Typeset[] {
+    return all.flatMap((group) => {
       if (!group.every((i) => i < page.strokes.length) || !(cleaned || isPrinted(page, group))) return [];
       const box = scribe.reading(page, group)?.box;
       if (!box) return []; // aún sin leer: se ve la letra
@@ -194,9 +221,15 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   }
   const boxes = new Map<string, Box>();
   /** Se rehace al cambiar algo, no en cada fotograma. */
-  let cleanNow: Sheet['clean'] = [], cleanFor: readonly Stroke[] = [];
+  let cleanNow: readonly Typeset[] = [], cleanFor: readonly Stroke[] = [];
+  let under: readonly Inked[] = [], over: readonly Inked[] = [];
   function refresh(): void {
-    cleanNow = cleanOnes();
+    cleanNow = cleanOnes(store.state.page, groups);
+    const { book } = store.state, shown = visibleOf(book), at = shown.findIndex(({ id }) => id === currentOf(book).id);
+    const inked = ({ page }: { page: Page }): Inked => ({ strokes: page.strokes, nibs: page.nibs, clean: cleanOnes(page, groupsIn(page)) });
+    // Con la actual oculta, se pinta igual mientras se escriba en ella: si no, no se vería lo que se hace.
+    under = shown.slice(0, Math.max(at, 0)).map(inked);
+    over = shown.slice(at + 1).map(inked);
     cleanFor = store.state.page.strokes;
     sketch.redraw();
   }
@@ -204,21 +237,21 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   const sketch = createSketch(host, () => {
     const { strokes, nibs } = store.state.page, group = current();
     const whole = group.every((i) => i < strokes.length);
-    return { strokes, nibs, view: eye(), fading, paper, clean: cleanNow, marked: picked.size ? null : groups.length > 1 && group.length && whole ? boundsOf(strokes, group) : null,
+    return { strokes, nibs, under, over, view: eye(), fading, paper, clean: cleanNow, marked: picked.size ? null : groups.length > 1 && group.length && whole ? boundsOf(strokes, group) : null,
       picked: picked.size ? { strokes: new Set(strokes.flatMap((stroke, i) => (picked.has(stroke) ? [i] : []))), dx: drag?.dx ?? 0, dy: drag?.dy ?? 0 } : null };
   });
 
   /** Descarga lo que se ve, letra o limpio, entero o solo lo seleccionado. */
   async function download(): Promise<void> {
-    const { strokes, nibs } = store.state.page, ones = picked.size ? pickedOnes() : strokes.map((_, i) => i);
-    if (!ones.length) return;
-    const chosenOnes = new Set(ones), clean = cleanNow.filter((formula) => formula.strokes.every((i) => chosenOnes.has(i)));
-    const frames = [boundsOf(strokes, ones), ...clean.map(({ print, x, y, size: letter }) => ({ left: x, top: y, right: x + print.width * letter, bottom: y + print.height * letter }))];
+    const { strokes, nibs } = store.state.page, ones = picked.size ? pickedOnes() : strokes.map((_, i) => i), chosenOnes = new Set(ones), place = new Map(ones.map((old, now) => [old, now]));
+    const mine: Inked = { strokes: ones.map((i) => strokes[i]!), nibs: ones.map((i) => nibs[i] ?? null), clean: cleanNow.filter((formula) => formula.strokes.every((i) => chosenOnes.has(i))).map((formula) => ({ ...formula, strokes: formula.strokes.map((i) => place.get(i)!) })) };
+    const layers = picked.size ? [mine] : [...under, mine, ...over];
+    const frames = layers.flatMap((layer) => [...(layer.strokes.length ? [frameOf(layer.strokes)] : []), ...layer.clean.map(({ print, x, y, size: letter }) => ({ left: x, top: y, right: x + print.width * letter, bottom: y + print.height * letter }))]);
+    if (!frames.length) return;
     const around = joined(frames), air = 24, frame = { left: around.left - air, top: around.top - air, right: around.right + air, bottom: around.bottom + air };
     const scale = Math.min(4, LARGEST / Math.max(widthOf(frame), heightOf(frame)));
     try {
-      const place = new Map(ones.map((old, now) => [old, now]));
-      const file = await sketch.picture({ strokes: ones.map((i) => strokes[i]!), nibs: ones.map((i) => nibs[i] ?? null), fading: new Set(), paper, marked: null, picked: null, clean: clean.map((formula) => ({ ...formula, strokes: formula.strokes.map((i) => place.get(i)!) })) }, frame, scale);
+      const file = await sketch.picture({ ...mine, under: picked.size ? [] : under, over: picked.size ? [] : over, fading: new Set(), paper, marked: null, picked: null }, frame, scale);
       await (await import('@/ui/save')).saveFile(file, `astra-${new Intl.DateTimeFormat('sv').format()}.png`);
       status = 'saved';
     } catch {
@@ -237,7 +270,10 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     paint();
   }
   const middle = (): [number, number] => [host.clientWidth / 2, host.clientHeight / 2];
-  const lookAtAll = (): void => look(store.state.page.strokes.length ? fitted(boundsOf(store.state.page.strokes, store.state.page.strokes.map((_, i) => i)), host.clientWidth, host.clientHeight) : plainView);
+  function lookAtAll(): void {
+    const strokes = [store.state.page, ...others()].flatMap((page) => page.strokes);
+    look(strokes.length ? fitted(frameOf(strokes), host.clientWidth, host.clientHeight) : plainView);
+  }
 
   const stopGestures = bindGestures(host, {
     pan: (dx, dy) => look(panned(eye(), dx, dy)),
@@ -255,6 +291,35 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
       present();
     },
   });
+
+  /** Con otra capa delante, lo elegido en la anterior ya no vale. */
+  function switchTo(act: () => void): void {
+    picked = new Set();
+    anchor = undefined;
+    typing = false;
+    cleanNow = [];
+    act();
+    readPage();
+  }
+  const opener = root.querySelector<HTMLInputElement>('.ink-open')!;
+  /** Descarga unas capas en un archivo. */
+  async function takeOut(items: readonly Item[]): Promise<void> {
+    const name = (items.length === 1 && items[0]!.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim()) || new Intl.DateTimeFormat('sv').format();
+    try {
+      await (await import('@/ui/save')).saveFile(new Blob([exportItems(items)], { type: 'application/json' }), `astra-${name}.json`);
+      status = 'saved';
+    } catch {
+      status = 'save.failed';
+    }
+    if (!disposed) paint();
+  }
+  async function takeIn(file: File): Promise<void> {
+    const items = importItems(await file.text());
+    if (disposed) return;
+    if (items.some(isLayer)) return switchTo(() => { store.dispatch({ type: 'import', items }); lookAtAll(); });
+    status = 'import.failed';
+    paint();
+  }
 
   function setPaper(change: Partial<Paper>): void {
     paper = readPaper({ ...paper, ...change });
@@ -443,7 +508,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
         display(blank);
         readPage();
       } else {
-        if (lens.open) scribe.want(emptyPage, []); // el lector, para la cámara
+        if (lens.open) scribe.want([]); // el lector, para la cámara
         paint();
       }
     },
@@ -491,7 +556,19 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
       paint();
     },
     download: () => void download(),
-    papering() { papering = !papering; paint(); },
+    papering() { papering = !papering; layering = false; paint(); },
+    layering() { layering = !layering; papering = false; paint(); },
+    layer: () => switchTo(() => store.dispatch({ type: 'layer', name: '' })),
+    folder: () => store.dispatch({ type: 'folder', name: '' }),
+    use: (id) => switchTo(() => store.dispatch({ type: 'use', id: Number(id) })),
+    hide: (id) => store.dispatch({ type: 'hide', id: Number(id) }),
+    indent: (id) => store.dispatch({ type: 'indent', id: Number(id) }),
+    up: (id) => store.dispatch({ type: 'shift', id: Number(id), by: -1 }),
+    down: (id) => store.dispatch({ type: 'shift', id: Number(id), by: 1 }),
+    dropItem: (id) => switchTo(() => store.dispatch({ type: 'drop', id: Number(id) })),
+    rename: (id, name) => store.dispatch({ type: 'rename', id: Number(id), name }),
+    take: (id) => void takeOut(id ? blockOf(store.state.book.items, Number(id)) : store.state.book.items),
+    bringIn: () => opener.click(),
     kind: (kind) => setPaper({ kind: kind as Paper['kind'] }),
     gap: (_, value) => setPaper({ gap: Number(value) }),
     notebook: () => setPaper({ notebook: !paper.notebook, ...(!paper.notebook && paper.kind === 'blank' && { kind: 'lines' as const }) }),
@@ -577,6 +654,11 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     kept = { strokes: new Set(bring({ ...page, strokes: page.strokes.map((stroke) => stroke.map((value, i) => value + (i % 2 ? dy : dx))) })), replace };
   });
 
+  opener.addEventListener('change', () => {
+    const [file] = opener.files ?? [];
+    opener.value = '';
+    if (file) void takeIn(file);
+  }, { signal: stop.signal });
   document.addEventListener('keydown', (event) => {
     if ((event.key === 'Delete' || event.key === 'Backspace') && picked.size && host.clientWidth && !isEditing()) {
       event.preventDefault();
@@ -600,7 +682,6 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     clearTimeout(resting);
     theme.disconnect();
     unsubscribe();
-    stopSaving();
     watcher.dispose();
     lens.dispose();
     stopOpening();

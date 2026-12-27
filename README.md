@@ -92,6 +92,15 @@ The pen is smooth and follows your speed or your stylus pressure, with three wid
 
 Write a formula by hand and get its LaTeX. It is read on your device, with nothing sent anywhere. The clean formula appears under your writing; tap any symbol to pick another reading. Scratch something out to erase it.
 
+The page has no edges: zoom from 10% to 3000% and write as many formulas as you like, each in its own place.
+
+- **Several formulas.** The app works out which strokes belong together. If it gets it wrong, circle them and say so.
+- **LaTeX on the page.** Turn any formula into LaTeX right where you wrote it, move it, correct it, and go back to your handwriting whenever you want. Download the page as an image.
+- **Notebook paper.** Squares or ruled lines at the spacing you choose, with a magnet that settles each formula on its line.
+- **Select and move.** Circle what you wrote to move, duplicate or delete it. Undo and redo everything.
+- **Layers.** Name them, hide them, group them in folders, and export or import them.
+- **Your finger does not get in the way.** A loupe shows what it covers, or the ink can come out just above it.
+
 It also reads paper:
 
 - **Photo.** Load one and circle the formula you want.

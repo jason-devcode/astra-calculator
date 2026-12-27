@@ -23,7 +23,7 @@ export async function lookAlong(strokes: readonly Stroke[], look: Look): Promise
 
 export interface Scribe {
   /** Las expresiones que hay ahora, la más urgente primero. */
-  want(page: Page, groups: readonly (readonly number[])[]): void;
+  want(parts: readonly Page[]): void;
   /** Lo leído de una expresión, con lo que el usuario haya dicho de ella; undefined si aún no se ha leído. */
   reading(page: Page, group: readonly number[]): Reading | undefined;
   /** Estos trazos son los mismos que aquellos, en otro sitio. */
@@ -60,8 +60,8 @@ export function createScribe(watcher: () => Watcher, reader: () => ReturnType<ty
   }
 
   return {
-    want(page, groups) {
-      wanted = new Map(groups.map((group) => { const part = pick(page, group); return [keyOf(part.strokes), part]; }));
+    want(parts) {
+      wanted = new Map(parts.map((part) => [keyOf(part.strokes), part]));
       if (busy && !wanted.has(doing)) {
         dropped = true;
         watcher().cancel();

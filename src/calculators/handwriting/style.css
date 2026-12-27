@@ -26,15 +26,30 @@
 .ink-picked .key[hidden] { display: none; }
 .ink-picked[hidden] { display: none; }
 .ink-picked .key { width: auto; height: 40px; padding: 0 12px; white-space: nowrap; background: var(--container-high); color: var(--on-surface); font-size: 14px; }
-.ink-face { position: absolute; left: 52px; bottom: 8px; height: 36px; padding: 0 12px; border-radius: var(--corner); background: var(--container); color: var(--on-variant); font-size: 13px; }
+.ink-stack { left: 48px; }
+.ink-face { position: absolute; left: 88px; bottom: 8px; height: 36px; padding: 0 12px; border-radius: var(--corner); background: var(--container); color: var(--on-variant); font-size: 13px; }
 .ink-face[hidden] { display: none; }
 .ink-face[aria-pressed='true'] { color: var(--primary); }
+.ink-layers { display: flex; flex-direction: column; flex-shrink: 0; gap: 6px; max-height: 45%; padding: 4px 8px 8px; }
+.ink-layers[hidden] { display: none; }
+.ink-rows { overflow-y: auto; }
+.ink-layer { margin-bottom: 4px; border-radius: var(--corner); background: var(--container); }
+.ink-layer[data-row='nested'] { margin-left: 24px; }
+.ink-layer > div { display: flex; align-items: center; }
+.ink-layer > div[hidden], .ink-layer [hidden] { display: none; }
+.ink-layer > div + div { justify-content: flex-end; }
+.ink-layer .icon-button { width: 40px; height: 40px; }
+.ink-layer [aria-pressed='true'] { color: var(--primary); }
+.ink-layer [aria-pressed='false'] { opacity: 0.45; }
+.ink-layer input { flex: 1; min-width: 0; height: 40px; padding: 0 8px; background: transparent; font-size: 16px; text-overflow: ellipsis; }
+.ink-folder { display: grid; width: 40px; place-items: center; }
 .ink-paper { display: grid; flex-shrink: 0; gap: 6px; padding: 4px 8px 8px; }
 .ink-paper[hidden], .ink-paper label[hidden] { display: none; }
 .ink-paper > :is(div, label) { display: flex; align-items: center; gap: 12px; min-height: 40px; }
 .ink-paper > :is(div, label) > span { width: 92px; flex-shrink: 0; padding-left: 8px; }
 .ink-paper .segmented { flex: 1; height: 40px; }
 .ink-paper input { flex: 1; min-width: 0; accent-color: var(--primary); }
+.ink-toggles { display: flex; gap: 4px; }
 .ink-toggles .key { display: flex; flex: 1; align-items: center; justify-content: center; width: auto; height: 40px; background: var(--container-high); font-size: 14px; }
 .ink-toggles [aria-pressed='true'] { color: var(--primary); }
 .ink-toggles [aria-pressed='true']::before { content: '✓'; margin-right: 6px; }

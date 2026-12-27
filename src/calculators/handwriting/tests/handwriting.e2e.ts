@@ -200,6 +200,40 @@ test('una expresión pasa a LaTeX en el papel, se corrige allí y vuelve a la le
   await expect.poll(differs).toBeLessThan(0.02);
 });
 
+test('cada capa tiene lo suyo: se oculta, se nombra, se exporta y se importa', async ({ page }) => {
+  await write(page, seven(60, 60));
+  await expect(formula(page)).toHaveText('7');
+  await expect.poll(() => inked(page)).toBeGreaterThan(0);
+  const one = await inked(page);
+  await page.getByRole('button', { name: 'Capas' }).click();
+  await page.getByRole('button', { name: '+ Capa', exact: true }).click();
+  const rows = page.locator('.ink-layer');
+  await expect(rows).toHaveCount(2);
+  await rows.first().getByRole('textbox', { name: 'Nombre' }).fill('Borrador');
+  await page.getByRole('button', { name: 'Capas' }).click();
+  await write(page, ...plus(150, 64));
+  await expect.poll(() => inked(page)).toBeGreaterThan(one * 1.3); // se ven las dos
+  await page.getByRole('button', { name: 'Capas' }).click();
+  await rows.last().getByRole('button', { name: 'Mostrar' }).click();
+  const download = page.waitForEvent('download');
+  await rows.first().getByRole('button', { name: 'Exportar esta' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('astra-Borrador.json');
+  await rows.first().getByRole('button', { name: 'Quitar' }).click();
+  await expect(rows).toHaveCount(1);
+  await page.locator('.ink-open').setInputFiles(await file.path());
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first().getByRole('textbox', { name: 'Nombre' })).toHaveValue('Borrador');
+  await page.locator('.ink-open').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+  await expect(page.locator('.ink-status')).toHaveText('Ese archivo no tiene capas de Escritura');
+  await page.reload();
+  await page.getByRole('button', { name: 'Capas' }).click();
+  await expect(rows).toHaveCount(2);
+  await rows.last().getByRole('button', { name: 'Mostrar' }).click();
+  await rows.last().getByRole('button', { name: 'Escribir en esta capa' }).click();
+  await expect(formula(page)).toHaveText('7');
+});
+
 test('en papel rayado lo escrito se apoya en la línea al parar', async ({ page }) => {
   await page.getByRole('button', { name: 'Papel y dedo' }).click();
   await page.getByRole('button', { name: 'Líneas' }).click();
