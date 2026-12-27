@@ -53,6 +53,8 @@ try {
     const read = () => page.locator('.ink-formula .math-fraction').waitFor({ timeout: 60_000 });
     await page.locator('.ink[data-reader=image]').waitFor({ timeout: 60_000 });
     await read();
+    for (const action of ['zooming', 'zoom:fit', 'zooming']) await press(action); // entera a la vista
+    await page.waitForTimeout(400);
     await shot('handwriting-page');
     await press('panel:menu');
     await press('clear');
