@@ -1,10 +1,10 @@
 /** Del LaTeX en trozos que escribe el modelo de imagen a la fórmula dibujada y al texto que se copia. */
 import type { Box } from '@/ui/math';
-import { FUNCTIONS, hasLimits, isBig, textOf } from './symbols';
+import { FUNCTIONS, goesBelow, hasLimits, isBig, isSymbol, textOf } from './symbols';
 
 type Shape = Extract<Box, { parts: unknown }>['kind'];
 
-const accents: Readonly<Record<string, string>> = { '\\hat': 'ˆ', '\\widehat': 'ˆ', '\\tilde': '˜', '\\widetilde': '˜', '\\vec': '→', '\\dot': '˙', '\\ddot': '¨', '\\underline': '_' };
+const accents: Readonly<Record<string, string>> = { '\\hat': 'ˆ', '\\widehat': 'ˆ', '\\tilde': '˜', '\\widetilde': '˜', '\\vec': '→', '\\dot': '˙', '\\ddot': '¨' };
 
 const box = (kind: Shape, ...parts: Box[]): Box => ({ kind, parts, from: -1, to: -1 });
 
@@ -14,6 +14,7 @@ const box = (kind: Shape, ...parts: Box[]): Box => ({ kind, parts, from: -1, to:
  */
 export function boxOf(tokens: readonly string[]): Box {
   let at = 0;
+  const names = new Map(functionsIn(tokens).map(({ from, name }) => [from, name]));
   const eat = (token: string): boolean => tokens[at] === token && ++at > 0;
   const symbol = (index: number, label = tokens[index]!): Box => ({ kind: isBig(label) ? 'big' : 'text', text: textOf(label), from: index, to: index });
   const wrap = (parts: Box[]): Box => (parts.length ? box('row', ...parts) : box('hole'));
@@ -40,6 +41,7 @@ export function boxOf(tokens: readonly string[]): Box {
   }
 
   function attach(base: Box, mark: '^' | '_', script: Box): Box {
+    if (base.kind === 'name' && mark === '_' && goesBelow(names.get((base.parts[0] as Box).from)!)) return box('named', base, script);
     if (base.kind === 'big' && hasLimits(tokens[base.from]!)) return mark === '^' ? box('limits', base, script, box('row')) : box('limits', base, box('row'), script);
     if (base.kind === 'limits') return mark === '^' ? box('limits', base.parts[0]!, script, base.parts[2]!) : box('limits', base.parts[0]!, base.parts[1]!, script);
     if ('parts' in base && base.kind === 'index' && mark === '^') return box('scripts', base.parts[0]!, script, base.parts[1]!);
@@ -60,6 +62,8 @@ export function boxOf(tokens: readonly string[]): Box {
   }
 
   function atom(): Box[] {
+    const name = names.get(at);
+    if (name) return [box('name', ...[...name].map((letter): Box => ({ kind: 'upright', text: letter, from: at, to: at++ })))];
     const index = at++, token = tokens[index]!;
     if (token === '{') {
       const parts = row('}');
@@ -71,9 +75,12 @@ export function boxOf(tokens: readonly string[]): Box {
       if (!eat('[')) return [box('root', argument())];
       const degree = wrap(row(']', '{'));
       eat(']');
-      return [box('power', box('hole'), degree), box('root', argument())];
+      return [box('power', box('row'), degree), box('root', argument())];
     }
+    // Un signo tachado: ≮, ⊄…
+    if (token === '\\not' && at < tokens.length && isSymbol(tokens[at]!)) return [{ kind: 'text', text: `${textOf(tokens[at]!)}\u0338`, from: at, to: at++ }];
     if (token === '\\overline') return [box('over', argument())];
+    if (token === '\\underline') return [box('under', argument())];
     if (token === '\\begin') return [table()];
     if (token === '\\mathbb' || token === '\\mathcal') {
       const letter = at + (tokens[at] === '{' ? 1 : 0);
@@ -89,6 +96,13 @@ export function boxOf(tokens: readonly string[]): Box {
   return wrap(row());
 }
 
+/** Letras sueltas que juntas son el nombre de una función: s, i, n. */
+const functionsIn = (tokens: readonly string[]): { readonly from: number; readonly name: string }[] => tokens.flatMap((_, from) => {
+  if (/^[a-zA-Z]$/.test(tokens[from - 1] ?? '')) return [];
+  const name = FUNCTIONS.find((text) => [...text].every((letter, k) => tokens[from + k] === letter));
+  return name ? [{ from, name }] : [];
+});
+
 /** Une trozos de LaTeX. `\pi r` necesita el espacio; `\pi+` no. */
 export const glue = (parts: readonly string[]): string => parts.reduce((all, part) => all + (/\\[a-zA-Z]+$/.test(all) && /^[a-zA-Z]/.test(part) ? ' ' : '') + part, '');
 
@@ -96,14 +110,16 @@ const matrices: Readonly<Record<string, string>> = { '[]': 'bmatrix', '()': 'pma
 
 /** El texto que se copia, con las funciones por su nombre y los corchetes de una matriz creciendo con ella. */
 export function latexOf(tokens: readonly string[]): string {
+  const names = new Map(functionsIn(tokens).map(({ from, name }) => [from, name]));
   const parts: string[] = [];
   for (let i = 0; i < tokens.length; i++) {
-    const alone = !/^[a-zA-Z]$/.test(tokens[i - 1] ?? '');
-    const name = alone && FUNCTIONS.find((text) => [...text].every((letter, k) => tokens[i + k] === letter) && !/^[a-zA-Z]$/.test(tokens[i + text.length] ?? ''));
+    const name = names.get(i);
     parts.push(name ? `\\${name}` : tokens[i]!);
     if (name) i += name.length - 1;
   }
-  return glue(parts).replace(/([[(|])\\begin\{matrix\}((?:(?!\\begin|\\end).)*)\\end\{matrix\}([\])|])/g, (whole, open: string, inside: string, close: string) => {
+  // Dos o tres integrales seguidas son una doble o una triple.
+  const text = glue(parts).replace(/(?:\\int(?![a-z])\s*){2,3}/g, (signs) => `\\${'i'.repeat(signs.split('\\int').length - 1)}nt${/\s$/.test(signs) ? ' ' : ''}`);
+  return text.replace(/([[(|])\\begin\{matrix\}((?:(?!\\begin|\\end).)*)\\end\{matrix\}([\])|])/g, (whole, open: string, inside: string, close: string) => {
     const kind = matrices[open + close];
     return kind ? `\\begin{${kind}}${inside}\\end{${kind}}` : whole;
   });

@@ -2,7 +2,7 @@ import type { Mount, Rgba, Scene } from '@/core/contracts';
 import { persist, restore } from '@/core/persist';
 import { createStore } from '@/core/store';
 import { bindActions, bindView } from '@/ui/hyper';
-import { draw } from '@/ui/math';
+import { draw, settle } from '@/ui/math';
 import { lookCloser } from './closer';
 import { pageCodec } from './codecs';
 import { initialState, reduce, type State } from './engine';
@@ -58,19 +58,21 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
   /** Cada símbolo es un botón: tocarlo ofrece otras lecturas. */
   function show(): void {
     const content = reading.box ? [draw(reading.box)] : [];
-    for (const part of content.flatMap((element) => [...element.querySelectorAll<HTMLElement>('.math-text, .math-big')])) {
+    for (const part of content.flatMap((element) => [...element.querySelectorAll<HTMLElement>('.math-text, .math-big, .math-upright')])) {
       const at = Number(part.dataset['from']);
       if (at < 0) continue;
       const button = document.createElement('button');
       button.type = 'button';
       button.className = part.className;
       button.textContent = part.textContent;
+      Object.assign(button.dataset, part.dataset);
       button.dataset['do'] = `choose:${at}`;
       button.dataset['doubt'] = String(isDoubtful(reading.options(at)));
       button.setAttribute('aria-pressed', String(at === chosen));
       part.replaceWith(button);
     }
     formula.replaceChildren(...content);
+    settle(formula);
   }
 
   function display(next: Reading): void {

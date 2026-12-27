@@ -68,20 +68,227 @@ test('tocar al lado de un símbolo elige el más cercano', async ({ page }) => {
   await expect(page.getByRole('group', { name: 'Otras lecturas de este símbolo' })).toBeVisible();
 });
 
-test('un sumatorio es más grande que una letra, con sus límites sin pisarse', async ({ page }) => {
-  const sizes = await page.evaluate(async () => {
-    const { draw } = await import(/* @vite-ignore */ '/src/ui/math.ts' as string);
-    const { boxOf } = await import(/* @vite-ignore */ '/src/calculators/handwriting/tex.ts' as string);
-    document.querySelector('.ink-formula')!.replaceChildren(draw(boxOf(['\\sum', '_', '{', 'k', '}', '^', '{', 'n', '}', 'k'])));
-    const font = (element: Element): number => parseFloat(getComputedStyle(element).fontSize);
-    const box = (element: Element): DOMRect => element.getBoundingClientRect();
-    const [sum, above, below] = [...document.querySelectorAll('.math-limits > span')];
-    const letter = document.querySelector('.ink-formula > .math-row > span:last-child .math-text')!;
-    return { ratio: font(document.querySelector('.math-big')!) / font(letter), limit: font(above!.querySelector('.math-text')!) / font(letter), apart: box(above!).bottom <= box(sum!).top + 1 && box(sum!).bottom <= box(below!).top + 1 };
+/** Dibuja ese LaTeX en la pantalla y mide, en tamaños de letra, dónde queda cada cosa. El eje es el centro del «=». */
+const measure = (page: Page, latex: string) => page.evaluate(async (text) => {
+  const { draw, settle } = await import(/* @vite-ignore */ '/src/ui/math.ts' as string);
+  const { boxOf } = await import(/* @vite-ignore */ '/src/calculators/handwriting/tex.ts' as string);
+  const root = document.querySelector<HTMLElement>('.ink-formula')!;
+  root.replaceChildren(draw(boxOf(text.split(' '))));
+  settle(root);
+  const size = parseFloat(getComputedStyle(root).fontSize);
+  const rect = (selector: string, n = 0) => {
+    const { top, bottom, left, right, height } = root.querySelectorAll(selector)[n]!.getBoundingClientRect();
+    return { top: top / size, bottom: bottom / size, left: left / size, right: right / size, height: height / size, middle: (top + bottom) / 2 / size };
+  };
+  const line = document.createElement('span'); // apoyado en la línea base, con el alto de media x: su borde de arriba es el eje
+  line.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:middle';
+  root.querySelector('.math-row')!.append(line);
+  const axis = line.getBoundingClientRect().top / size;
+  const has = (selector: string) => root.querySelector(selector) !== null;
+  return {
+    axis,
+    sign: has('.math-big') ? rect('.math-big') : null, limits: has('.math-limits') ? [rect('.math-limits > span', 1), rect('.math-limits > span', 2)] : [],
+    bar: has('.math-fraction') ? root.querySelector('.math-fraction')!.lastElementChild!.getBoundingClientRect().top / size : null, // la de fuera
+    fonts: [...root.querySelectorAll('.math-text')].map((element) => parseFloat(getComputedStyle(element).fontSize) / size), texts: [...root.querySelectorAll('.math-text')].map((_, n) => rect('.math-text', n)),
+  };
+}, latex);
+
+test.describe('la fórmula limpia se compone como en LaTeX', () => {
+  test('el sumatorio y la raya de la fracción quedan centrados en el eje', async ({ page }) => {
+    const { axis, sign, bar } = await measure(page, '\\sum _ { k = 1 } ^ { n } k = \\frac { n ( n + 1 ) } { 2 }');
+    expect(Math.abs(sign!.middle - axis)).toBeLessThan(0.03);
+    expect(Math.abs(bar! - axis)).toBeLessThan(0.05);
   });
-  expect(sizes.ratio).toBeCloseTo(1.9, 1);
-  expect(sizes.limit).toBeCloseTo(0.65, 1);
-  expect(sizes.apart).toBe(true);
+  test('los dos límites quedan a la misma distancia, cerca y sin tocarse', async ({ page }) => {
+    const { sign, limits: [above, below] } = await measure(page, '\\sum _ { k = 1 } ^ { n } k');
+    const gaps = [sign!.top - above!.bottom, below!.top - sign!.bottom];
+    for (const gap of gaps) { expect(gap).toBeGreaterThan(0.05); expect(gap).toBeLessThan(0.25); }
+    expect(Math.abs(gaps[0]! - gaps[1]!)).toBeLessThan(0.02);
+  });
+  test('el eje no se mueve aunque una parte de la fracción sea más alta', async ({ page }) => {
+    const { axis, bar } = await measure(page, 'x + \\frac { \\frac { a } { b } } { 2 }');
+    expect(Math.abs(bar! - axis)).toBeLessThan(0.05);
+  });
+  test('proporciones: letra entera en la fracción, 0,7 en límites y exponentes, y un sumatorio de 1,4', async ({ page }) => {
+    const { fonts, sign } = await measure(page, '\\sum ^ { n } x ^ { 2 } + \\frac { a } { b }');
+    expect(fonts.map((value) => Number(value.toFixed(2)))).toEqual([0.7, 1, 0.7, 1, 1, 1]); // n x 2 + a b
+    expect(sign!.height).toBeCloseTo(1.4, 1);
+  });
+  test('las letras de una línea se apoyan en la misma base, también junto a exponentes y raíces', async ({ page }) => {
+    const { texts } = await measure(page, 'a + x _ { i } ^ { 2 } + \\sqrt { a } + a ^ { 2 }');
+    const [a, , x, , , , inRoot, , last] = texts.map(({ bottom }) => bottom);
+    for (const other of [x, inRoot, last]) expect(Math.abs(other! - a!)).toBeLessThan(0.02);
+  });
+  test('un acento queda igual de cerca de una letra baja que de una alta', async ({ page }) => {
+    for (const accent of ['\\hat', '\\vec', '\\dot', '\\tilde']) {
+      for (const letter of ['x', 'b', 'A', 'y']) {
+        await measure(page, `${accent} { ${letter} } + 1`);
+        // De la tinta de la letra a la del acento.
+        const gap = await page.evaluate(() => {
+          const pen = document.createElement('canvas').getContext('2d')!;
+          const [base, mark] = [...document.querySelectorAll<HTMLElement>('.ink-formula .math-accent .math-text')].map((element) => {
+            const { fontStyle, fontSize, fontFamily } = getComputedStyle(element);
+            pen.font = `${fontStyle} 200px ${fontFamily}`;
+            const { actualBoundingBoxAscent, actualBoundingBoxDescent } = pen.measureText(element.textContent!);
+            const range = document.createElement('span');
+            range.style.cssText = 'display:inline-block;width:0;height:0';
+            element.append(range);
+            const baseline = range.getBoundingClientRect().bottom, size = parseFloat(fontSize) / 200;
+            return { top: baseline - actualBoundingBoxAscent * size, bottom: baseline + actualBoundingBoxDescent * size };
+          });
+          return (base!.top - mark!.bottom) / parseFloat(getComputedStyle(document.querySelector('.ink-formula')!).fontSize);
+        });
+        expect(gap, `${accent} ${letter}`).toBeGreaterThan(0.04);
+        expect(gap, `${accent} ${letter}`).toBeLessThan(0.12);
+      }
+    }
+  });
+  test('los límites de una integral siguen su inclinación, igual de cerca de cada extremo', async ({ page }) => {
+    for (const sign of ['\\int', '\\iint', '\\oint']) {
+      const { sign: at, texts: [below, above] } = await measure(page, `${sign} _ { 0 } ^ { 1 } x`).then((all) => ({ ...all, texts: [...all.texts].slice(0, 2).sort((a, b) => b.top - a.top) }));
+      const lean = above!.left - below!.left;
+      expect(lean, sign).toBeGreaterThan(0.3);
+      expect(lean, sign).toBeLessThan(0.5);
+      expect(Math.abs((above!.middle - at!.top) - (at!.bottom - below!.middle)), sign).toBeLessThan(0.12);
+      // El de abajo se mete bajo el gancho, sin llegar al pie.
+      expect(below!.left - at!.left, sign).toBeGreaterThan(0.4);
+    }
+    const { texts: [alone], sign } = await measure(page, '\\int _ { C } x');
+    expect(alone!.left).toBeLessThan(sign!.right - 0.2);
+  });
+  test('una integral doble es un signo grande, y dos seguidas se juntan', async ({ page }) => {
+    const { sign: single } = await measure(page, '\\int x');
+    const { sign: double } = await measure(page, '\\iint x');
+    expect(double!.height).toBeCloseTo(single!.height, 1);
+    expect(double!.right - double!.left).toBeGreaterThan((single!.right - single!.left) * 1.3);
+    await measure(page, '\\int \\int _ { S } x');
+    const [first, second] = await page.locator('.ink-formula .math-big').evaluateAll((signs) => signs.map((element) => element.getBoundingClientRect().left / parseFloat(getComputedStyle(element).fontSize)));
+    expect(second! - first!).toBeGreaterThan(0.35);
+    expect(second! - first!).toBeLessThan(0.55);
+  });
+  test('la barra de «evaluado en» mide lo que tiene delante', async ({ page }) => {
+    await measure(page, '\\frac { d y } { d x } | _ { x = 0 }');
+    const [fraction, bar] = await page.evaluate(() => ['.math-fraction', '.math-index .math-text'].map((selector) => document.querySelector(`.ink-formula ${selector}`)!.getBoundingClientRect().height));
+    expect(bar! / fraction!).toBeGreaterThan(0.9);
+    expect(bar! / fraction!).toBeLessThan(1.4);
+  });
+  test('la comilla de derivada se nota y no toca ni la letra ni el paréntesis', async ({ page }) => {
+    for (const primes of ['\\prime', '\\prime \\prime']) {
+      await measure(page, `f ^ { ${primes} } ( x )`);
+      const [letter, ...rest] = await page.evaluate(() => {
+        const pen = document.createElement('canvas').getContext('2d')!, unit = parseFloat(getComputedStyle(document.querySelector('.ink-formula')!).fontSize);
+        return [...document.querySelectorAll<HTMLElement>('.ink-formula .math-text')].map((element) => {
+          const { fontStyle, fontWeight, fontSize, fontFamily } = getComputedStyle(element), size = parseFloat(fontSize) / 200 / unit;
+          pen.font = `${fontStyle} ${fontWeight} 200px ${fontFamily}`;
+          const { actualBoundingBoxAscent, actualBoundingBoxDescent, actualBoundingBoxLeft, actualBoundingBoxRight } = pen.measureText(element.textContent!);
+          const left = element.getBoundingClientRect().left / unit;
+          return { text: element.textContent, height: (actualBoundingBoxAscent + actualBoundingBoxDescent) * size, left: left - actualBoundingBoxLeft * size, right: left + actualBoundingBoxRight * size };
+        });
+      });
+      const marks = rest.filter(({ text }) => text === '′'), open = rest.find(({ text }) => text === '(')!;
+      // Ni como un exponente, que apenas se ve (0,17), ni tanto que pese más que la letra (0,38).
+      for (const { height } of marks) { expect(height).toBeGreaterThan(0.23); expect(height).toBeLessThan(0.32); }
+      expect(marks[0]!.left - letter!.right).toBeGreaterThan(0);
+      expect(open.left - marks.at(-1)!.right).toBeGreaterThan(0.02);
+    }
+  });
+  test('las barras de un determinante cubren la matriz, y las de un valor absoluto no crecen', async ({ page }) => {
+    const { texts: [bar, ...inside] } = await measure(page, '| \\begin { m a t r i x } a & b \\\\ c & d \\end { m a t r i x } |');
+    expect(bar!.height).toBeGreaterThan(inside[2]!.bottom - inside[0]!.top - 0.6);
+    expect(inside.at(-1)!.height).toBeCloseTo(bar!.height, 1);
+    const { texts: [plain] } = await measure(page, '| x |');
+    expect(plain!.height).toBeLessThan(1.6);
+  });
+  test('un signo tachado lleva la raya en su centro', async ({ page }) => {
+    for (const sign of ['\\ne', '\\not <']) {
+      await measure(page, `a ${sign} b`);
+      // Se fotografía el signo: la raya cruza por el medio, así que las dos mitades tienen casi la misma tinta.
+      const shot = await page.locator('.ink-formula .math-struck').screenshot();
+      const [left, right] = await page.evaluate(async (data) => {
+        const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob()), pen = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+        pen.drawImage(image, 0, 0);
+        const { data: dots } = pen.getImageData(0, 0, image.width, image.height), dark = dots[0]!;
+        const ink = [0, 0];
+        for (let i = 0; i < dots.length; i += 4) if (Math.abs(dots[i]! - dark) > 90) ink[((i / 4) % image.width) < image.width / 2 ? 0 : 1]!++;
+        return ink as [number, number];
+      }, shot.toString('base64'));
+      expect(left / right, sign).toBeGreaterThan(0.55);
+      expect(left / right, sign).toBeLessThan(1.8);
+    }
+  });
+  test('la flecha de un vector cubre sus dos letras', async ({ page }) => {
+    const { texts: [a, b, arrow] } = await measure(page, '\\vec { A B }');
+    expect(arrow!.right - arrow!.left).toBeGreaterThan((b!.right - a!.left) * 0.8);
+    expect(Math.abs((arrow!.left + arrow!.right) / 2 - (a!.left + b!.right) / 2)).toBeLessThan(0.15);
+  });
+  test('una coma deja hueco detrás, salvo la decimal', async ({ page }) => {
+    const gap = async (latex: string): Promise<number> => { const { texts } = await measure(page, latex); return texts[2]!.left - texts[1]!.right; };
+    expect(await gap('3 , 1 4')).toBeLessThan(0.05);
+    expect(await gap('x , y')).toBeGreaterThan(0.15);
+  });
+  test('lo que lleva un límite va debajo y centrado, sin mover la línea', async ({ page }) => {
+    await measure(page, 'x + l i m _ { n } x');
+    const at = await page.evaluate(() => {
+      const size = parseFloat(getComputedStyle(document.querySelector('.ink-formula')!).fontSize);
+      const box = (selector: string, n = 0) => { const { left, right, top, bottom } = document.querySelectorAll(`.ink-formula ${selector}`)[n]!.getBoundingClientRect(); return { left: left / size, right: right / size, top: top / size, bottom: bottom / size, middle: (left + right) / 2 / size }; };
+      const base = (selector: string) => { const mark = document.createElement('span'); mark.style.cssText = 'display:inline-block;width:0;height:0'; document.querySelector(`.ink-formula ${selector}`)!.append(mark); const { bottom } = mark.getBoundingClientRect(); mark.remove(); return bottom / size; };
+      return { drop: base('.math-named > span + span .math-text') - base('.math-name .math-upright'), name: box('.math-name'), below: box('.math-named > span + span'), letter: box('.math-named > span + span .math-text'), first: box('> .math-row > span:first-child > .math-text'), next: box('> .math-row > span:nth-last-child(2) > .math-text') }; // la última es la marca del eje
+    });
+    // De línea base a línea base. TeX pone 0,6 (su parámetro ξ12) o algo más si lo de debajo es alto.
+    expect(at.drop).toBeGreaterThan(0.6);
+    expect(at.drop).toBeLessThan(0.72);
+    expect(Math.abs(at.letter.middle - at.name.middle)).toBeLessThan(0.03);
+    expect(at.next.left - at.name.right).toBeGreaterThan(0.12);
+    expect(Math.abs(at.next.bottom - at.first.bottom)).toBeLessThan(0.02);
+  });
+  test('un acento va centrado sobre lo alto de la letra', async ({ page }) => {
+    for (const letter of ['x', 'v', 'A', 'y']) {
+      await measure(page, `\\hat { ${letter} }`);
+      const off = await page.evaluate(() => {
+        const [base, mark] = [...document.querySelectorAll<HTMLElement>('.ink-formula .math-accent .math-text')];
+        // Se pinta la letra en grande y se mira dónde está la tinta de su parte de arriba.
+        const { fontFamily, fontSize } = getComputedStyle(base!), canvas = document.createElement('canvas'), pen = canvas.getContext('2d')!, size = parseFloat(fontSize);
+        canvas.width = canvas.height = 400;
+        pen.font = `italic 200px ${fontFamily}`;
+        pen.fillText(base!.textContent!, 100, 250);
+        const { data } = pen.getImageData(0, 0, 400, 400), inked = (x: number, y: number): boolean => data[(y * 400 + x) * 4 + 3]! > 128;
+        const rows = Array.from({ length: 400 }, (_, y) => Array.from({ length: 400 }, (_, x) => x).filter((x) => inked(x, y)));
+        const top = rows.findIndex((row) => row.length > 0), high = rows.slice(top, top + 12).flat();
+        const peak = base!.getBoundingClientRect().left / size + ((Math.min(...high) + Math.max(...high)) / 2 - 100) / 200;
+        const { left, right } = mark!.getBoundingClientRect();
+        return (left + right) / 2 / size - peak;
+      });
+      expect(Math.abs(off), letter).toBeLessThan(0.08);
+    }
+  });
+  test('las cursivas no se meten en los paréntesis', async ({ page }) => {
+    for (const letter of ['f', 'x', 'V', 'd', 'g', 'y', 'j']) {
+      await measure(page, `( ${letter} ) ( x )`);
+      // El hueco entre la tinta de una y otra, no entre sus cajas.
+      const gaps = await page.evaluate(() => {
+        const pen = document.createElement('canvas').getContext('2d')!;
+        const [open, inside, close] = [...document.querySelectorAll<HTMLElement>('.ink-formula .math-text')].map((element) => {
+          const { fontStyle, fontSize, fontFamily } = getComputedStyle(element);
+          pen.font = `${fontStyle} 200px ${fontFamily}`;
+          const size = parseFloat(fontSize);
+          const { actualBoundingBoxLeft, actualBoundingBoxRight } = pen.measureText(element.textContent!);
+          const { left } = element.getBoundingClientRect();
+          return { left: left / size - actualBoundingBoxLeft / 200, right: left / size + actualBoundingBoxRight / 200 };
+        });
+        return [inside!.left - open!.right, close!.left - inside!.right];
+      });
+      for (const gap of gaps) { expect(gap, letter).toBeGreaterThan(0.045); expect(gap, letter).toBeLessThan(0.3); }
+    }
+  });
+  test('los paréntesis crecen con lo que encierran', async ({ page }) => {
+    const { texts: small } = await measure(page, '( x )');
+    const { texts: large } = await measure(page, '( \\frac { a } { b } )');
+    expect(large[0]!.height).toBeGreaterThan(small[0]!.height * 1.5);
+    expect(large.at(-1)!.height).toBeCloseTo(large[0]!.height, 1);
+    const { texts: raised } = await measure(page, '( \\frac { a } { b } ) ^ { 2 }'); // ( a b ) 2
+    expect(raised[3]!.height).toBeCloseTo(raised[0]!.height, 1);
+    expect(raised[4]!.middle).toBeLessThan(raised[1]!.bottom); // el 2, a la altura del numerador
+  });
 });
 
 test('se deshace, se tacha y se borra', async ({ page }) => {

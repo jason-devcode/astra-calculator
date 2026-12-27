@@ -16,7 +16,6 @@
 /* Cada símbolo ocupa lo suyo. Tocar cerca basta: se elige el más próximo (client.ts). */
 .ink-formula { cursor: pointer; }
 .ink-formula button { border-radius: var(--corner); font: inherit; }
-.ink-formula .math-big { font-size: 1.9em; line-height: 1.25; }
 .ink-formula .math-variable { font-style: italic; }
 .ink-formula button[data-doubt='true'] { text-decoration: underline 2px dotted var(--primary); text-underline-offset: 6px; }
 .ink-formula button[aria-pressed='true'] { background: var(--container-high); color: var(--primary); }
