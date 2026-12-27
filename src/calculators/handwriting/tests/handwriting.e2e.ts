@@ -68,20 +68,66 @@ test('tocar al lado de un símbolo elige el más cercano', async ({ page }) => {
   await expect(page.getByRole('group', { name: 'Otras lecturas de este símbolo' })).toBeVisible();
 });
 
-test('un sumatorio es más grande que una letra, con sus límites sin pisarse', async ({ page }) => {
-  const sizes = await page.evaluate(async () => {
-    const { draw } = await import(/* @vite-ignore */ '/src/ui/math.ts' as string);
-    const { boxOf } = await import(/* @vite-ignore */ '/src/calculators/handwriting/tex.ts' as string);
-    document.querySelector('.ink-formula')!.replaceChildren(draw(boxOf(['\\sum', '_', '{', 'k', '}', '^', '{', 'n', '}', 'k'])));
-    const font = (element: Element): number => parseFloat(getComputedStyle(element).fontSize);
-    const box = (element: Element): DOMRect => element.getBoundingClientRect();
-    const [sum, above, below] = [...document.querySelectorAll('.math-limits > span')];
-    const letter = document.querySelector('.ink-formula > .math-row > span:last-child .math-text')!;
-    return { ratio: font(document.querySelector('.math-big')!) / font(letter), limit: font(above!.querySelector('.math-text')!) / font(letter), apart: box(above!).bottom <= box(sum!).top + 1 && box(sum!).bottom <= box(below!).top + 1 };
+/** Dibuja ese LaTeX en la pantalla y mide, en tamaños de letra, dónde queda cada cosa. El eje es el centro del «=». */
+const measure = (page: Page, latex: string) => page.evaluate(async (text) => {
+  const { draw, growFences } = await import(/* @vite-ignore */ '/src/ui/math.ts' as string);
+  const { boxOf } = await import(/* @vite-ignore */ '/src/calculators/handwriting/tex.ts' as string);
+  const root = document.querySelector<HTMLElement>('.ink-formula')!;
+  root.replaceChildren(draw(boxOf(text.split(' '))));
+  growFences(root);
+  const size = parseFloat(getComputedStyle(root).fontSize);
+  const rect = (selector: string, n = 0) => {
+    const { top, bottom, left, right, height } = root.querySelectorAll(selector)[n]!.getBoundingClientRect();
+    return { top: top / size, bottom: bottom / size, left: left / size, right: right / size, height: height / size, middle: (top + bottom) / 2 / size };
+  };
+  const line = document.createElement('span'); // apoyado en la línea base, con el alto de media x: su borde de arriba es el eje
+  line.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:middle';
+  root.querySelector('.math-row')!.append(line);
+  const axis = line.getBoundingClientRect().top / size;
+  const has = (selector: string) => root.querySelector(selector) !== null;
+  return {
+    axis,
+    sign: has('.math-big') ? rect('.math-big') : null, limits: has('.math-limits') ? [rect('.math-limits > span', 1), rect('.math-limits > span', 2)] : [],
+    bar: has('.math-fraction') ? root.querySelector('.math-fraction')!.lastElementChild!.getBoundingClientRect().top / size : null, // la de fuera
+    fonts: [...root.querySelectorAll('.math-text')].map((element) => parseFloat(getComputedStyle(element).fontSize) / size), texts: [...root.querySelectorAll('.math-text')].map((_, n) => rect('.math-text', n)),
+  };
+}, latex);
+
+test.describe('la fórmula limpia se compone como en LaTeX', () => {
+  test('el sumatorio y la raya de la fracción quedan centrados en el eje', async ({ page }) => {
+    const { axis, sign, bar } = await measure(page, '\\sum _ { k = 1 } ^ { n } k = \\frac { n ( n + 1 ) } { 2 }');
+    expect(Math.abs(sign!.middle - axis)).toBeLessThan(0.03);
+    expect(Math.abs(bar! - axis)).toBeLessThan(0.05);
   });
-  expect(sizes.ratio).toBeCloseTo(1.9, 1);
-  expect(sizes.limit).toBeCloseTo(0.65, 1);
-  expect(sizes.apart).toBe(true);
+  test('los dos límites quedan a la misma distancia, cerca y sin tocarse', async ({ page }) => {
+    const { sign, limits: [above, below] } = await measure(page, '\\sum _ { k = 1 } ^ { n } k');
+    const gaps = [sign!.top - above!.bottom, below!.top - sign!.bottom];
+    for (const gap of gaps) { expect(gap).toBeGreaterThan(0.05); expect(gap).toBeLessThan(0.25); }
+    expect(Math.abs(gaps[0]! - gaps[1]!)).toBeLessThan(0.02);
+  });
+  test('el eje no se mueve aunque una parte de la fracción sea más alta', async ({ page }) => {
+    const { axis, bar } = await measure(page, 'x + \\frac { \\frac { a } { b } } { 2 }');
+    expect(Math.abs(bar! - axis)).toBeLessThan(0.05);
+  });
+  test('proporciones: letra entera en la fracción, 0,7 en límites y exponentes, y un sumatorio de 1,4', async ({ page }) => {
+    const { fonts, sign } = await measure(page, '\\sum ^ { n } x ^ { 2 } + \\frac { a } { b }');
+    expect(fonts.map((value) => Number(value.toFixed(2)))).toEqual([0.7, 1, 0.7, 1, 1, 1]); // n x 2 + a b
+    expect(sign!.height).toBeCloseTo(1.4, 1);
+  });
+  test('las letras de una línea se apoyan en la misma base, también junto a exponentes y raíces', async ({ page }) => {
+    const { texts } = await measure(page, 'a + x _ { i } ^ { 2 } + \\sqrt { a } + a ^ { 2 }');
+    const [a, , x, , , , inRoot, , last] = texts.map(({ bottom }) => bottom);
+    for (const other of [x, inRoot, last]) expect(Math.abs(other! - a!)).toBeLessThan(0.02);
+  });
+  test('los paréntesis crecen con lo que encierran', async ({ page }) => {
+    const { texts: small } = await measure(page, '( x )');
+    const { texts: large } = await measure(page, '( \\frac { a } { b } )');
+    expect(large[0]!.height).toBeGreaterThan(small[0]!.height * 1.5);
+    expect(large.at(-1)!.height).toBeCloseTo(large[0]!.height, 1);
+    const { texts: raised } = await measure(page, '( \\frac { a } { b } ) ^ { 2 }'); // ( a b ) 2
+    expect(raised[3]!.height).toBeCloseTo(raised[0]!.height, 1);
+    expect(raised[4]!.middle).toBeLessThan(raised[1]!.bottom); // el 2, a la altura del numerador
+  });
 });
 
 test('se deshace, se tacha y se borra', async ({ page }) => {

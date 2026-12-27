@@ -14,8 +14,9 @@ const box = (kind: Shape, ...parts: Box[]): Box => ({ kind, parts, from: -1, to:
  */
 export function boxOf(tokens: readonly string[]): Box {
   let at = 0;
+  const named = new Set(functionsIn(tokens).flatMap(({ from, name }) => [...name].map((_, i) => from + i)));
   const eat = (token: string): boolean => tokens[at] === token && ++at > 0;
-  const symbol = (index: number, label = tokens[index]!): Box => ({ kind: isBig(label) ? 'big' : 'text', text: textOf(label), from: index, to: index });
+  const symbol = (index: number, label = tokens[index]!): Box => ({ kind: isBig(label) ? 'big' : named.has(index) ? 'upright' : 'text', text: textOf(label), from: index, to: index });
   const wrap = (parts: Box[]): Box => (parts.length ? box('row', ...parts) : box('hole'));
 
   /** Hasta uno de esos trozos, sin gastarlo. */
@@ -71,7 +72,7 @@ export function boxOf(tokens: readonly string[]): Box {
       if (!eat('[')) return [box('root', argument())];
       const degree = wrap(row(']', '{'));
       eat(']');
-      return [box('power', box('hole'), degree), box('root', argument())];
+      return [box('power', box('row'), degree), box('root', argument())];
     }
     if (token === '\\overline') return [box('over', argument())];
     if (token === '\\begin') return [table()];
@@ -89,6 +90,13 @@ export function boxOf(tokens: readonly string[]): Box {
   return wrap(row());
 }
 
+/** Letras sueltas que juntas son el nombre de una función: s, i, n. */
+const functionsIn = (tokens: readonly string[]): { readonly from: number; readonly name: string }[] => tokens.flatMap((_, from) => {
+  if (/^[a-zA-Z]$/.test(tokens[from - 1] ?? '')) return [];
+  const name = FUNCTIONS.find((text) => [...text].every((letter, k) => tokens[from + k] === letter));
+  return name ? [{ from, name }] : [];
+});
+
 /** Une trozos de LaTeX. `\pi r` necesita el espacio; `\pi+` no. */
 export const glue = (parts: readonly string[]): string => parts.reduce((all, part) => all + (/\\[a-zA-Z]+$/.test(all) && /^[a-zA-Z]/.test(part) ? ' ' : '') + part, '');
 
@@ -96,10 +104,10 @@ const matrices: Readonly<Record<string, string>> = { '[]': 'bmatrix', '()': 'pma
 
 /** El texto que se copia, con las funciones por su nombre y los corchetes de una matriz creciendo con ella. */
 export function latexOf(tokens: readonly string[]): string {
+  const names = new Map(functionsIn(tokens).map(({ from, name }) => [from, name]));
   const parts: string[] = [];
   for (let i = 0; i < tokens.length; i++) {
-    const alone = !/^[a-zA-Z]$/.test(tokens[i - 1] ?? '');
-    const name = alone && FUNCTIONS.find((text) => [...text].every((letter, k) => tokens[i + k] === letter) && !/^[a-zA-Z]$/.test(tokens[i + text.length] ?? ''));
+    const name = names.get(i);
     parts.push(name ? `\\${name}` : tokens[i]!);
     if (name) i += name.length - 1;
   }

@@ -82,7 +82,7 @@
   <p><strong>Tamaño del número:</strong> <code>displaySize</code> elige uno según las cifras y <code>bindFit</code> (<code>src/ui/fit.ts</code>) lo encoge si no cabe. No basta con contar cifras: el usuario puede tener ampliada la letra del sistema.</p>
   <p><strong>Cursor:</strong> <code>bindCaret</code> (<code>src/ui/caret.ts</code>) traduce la pulsación o las flechas a «cifras a la derecha» y el motor inserta o borra ahí. Contar desde la derecha y sin separadores evita recolocarlo cuando cambian los puntos de millar.</p>
   <p><strong>Preguntas:</strong> <code>Confirm</code> y <code>confirm(dialog, texto)</code>, solo cuando la acción afecta a más de lo que se ve; lo demás se hace y se puede deshacer.</p>
-  <p>Fórmulas: <code>draw(box)</code> de <code>src/ui/math.ts</code>, con <code>math.css</code>.</p>
+  <p>Fórmulas: <code>draw(box)</code> de <code>src/ui/math.ts</code>, con <code>math.css</code>. Con la clase <code>math-display</code> se compone como en LaTeX, y <code>growFences</code> estira los paréntesis.</p>
   <p>Otros componentes: <code>Key</code>, <code>Segmented</code>, <code>AppBar</code>, <code>Icon</code>. Clases: <code>calc-controls</code>, <code>calc-pad</code>, <code>calc-tray</code>, <code>calc-keys</code>, <code>key</code>, <code>icon-button</code>, <code>text-button</code>, <code>segmented</code>, <code>side-sheet</code>.</p>
 </section>
 <section id="theme" data-kind="module" data-source="src/shell/theme.ts">
