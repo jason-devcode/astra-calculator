@@ -13,6 +13,14 @@ const t = texts(manifest.id, es);
 ---
 <div class="ink" data-set="reader">
   <AppBar title={manifest.title} />
+  <div class="ink-pens" data-show="paper" role="group" {...mark({ label: t('tools') })}>
+    {([[3, 'fine'], [5, 'medium'], [9, 'thick']] as const).map(([size, name]) => (
+      <button type="button" class="icon-button" data-do={`tool:${size}`} data-pressed={`tool=${size}`} {...mark({ label: t(`tool.${name}`), title: t(`tool.${name}`) })}><Icon drawing={{ d: `M12 12m-${size * 0.7} 0a${size * 0.7} ${size * 0.7} 0 1 0 ${size * 1.4} 0a${size * 0.7} ${size * 0.7} 0 1 0-${size * 1.4} 0`, solid: true }} /></button>
+    ))}
+    <button type="button" class="icon-button" data-do="neat" data-pressed="neat" {...mark({ label: t('neat'), title: t('neat.why') })}><Icon drawing={{ d: 'M4 20 14.5 9.5M17 3v4M15 5h4M19 11v3M17.5 12.5h3M9 4v2.5M7.7 5.2h2.6' }} /></button>
+    <button type="button" class="icon-button" data-do="tool:eraser" data-pressed="tool=eraser" {...mark({ label: t('tool.eraser'), title: t('tool.eraser') })}><Icon drawing={{ d: 'M8.5 19.5 4 15a1.5 1.5 0 0 1 0-2.1L12.9 4a1.5 1.5 0 0 1 2.1 0l5 5a1.5 1.5 0 0 1 0 2.1l-8.4 8.4zM8.6 8.3l7.1 7.1M8.5 19.5H20' }} /></button>
+    <button type="button" class="icon-button" data-do="redo" data-enabled="canRedo" {...mark({ label: t('redo'), title: t('redo') })}><Icon drawing={{ d: 'M16 5l4 4-4 4M20 9H10a5 5 0 0 0 0 10h4' }} /></button>
+  </div>
   <div class="ink-page">
     <div class="ink-canvas" role="img" {...mark({ label: t('canvas') })}></div>
     <p class="ink-hint" data-show="empty" {...mark({ text: t('hint') })}>{textOf(t('hint'))}</p>

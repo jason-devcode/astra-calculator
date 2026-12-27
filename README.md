@@ -51,7 +51,7 @@ Several calculators share one small core, like planets around the same star. Eac
 - **Handwriting to LaTeX.** Write on the screen, load a photo or point the camera at paper. Everything is read on your device.
 - **Calculation sheets.** Save results from any calculator with your own notes, in as many named sheets as you need, and export everything as a `.zip`.
 - **Fits your system.** Light, dark or automatic theme; English, Spanish or automatic language.
-- **Light.** About 68 KB of compressed JavaScript in total. The only third-party runtime library is ONNX Runtime, used by the handwriting module alone. Each calculator and language is loaded only when needed.
+- **Light.** About 68 KB of compressed JavaScript in total. The only third-party runtime libraries are ONNX Runtime and [perfect-freehand](https://github.com/steveruizok/perfect-freehand), used by the handwriting module alone. Each calculator and language is loaded only when needed.
 - **Responsive.** Designed mobile first, from 320 px wide phones to desktop windows.
 
 ## Tour
@@ -87,6 +87,8 @@ Logic gates, shifts, rotations (also through carry), parentheses with precedence
 <td align="center">Keep it with its image and your notes</td>
 </tr>
 </table>
+
+The pen is smooth and follows your speed or your stylus pressure, with three widths and an eraser. **Smart stroke** straightens lines, rounds circles and cleans up letters as you lift it.
 
 Write a formula by hand and get its LaTeX. It is read on your device, with nothing sent anywhere. The clean formula appears under your writing; tap any symbol to pick another reading. Scratch something out to erase it.
 

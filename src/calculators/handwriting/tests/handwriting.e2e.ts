@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/#handwriting');
-  await expect(page.locator('.ink-canvas canvas')).toBeVisible();
+  await expect(page.locator('.ink-canvas canvas').first()).toBeVisible();
   await expect(page.locator('.ink')).toHaveAttribute('data-reader', 'image', { timeout: 20_000 }); // el modelo grande ya está cargado
 });
 
@@ -31,6 +31,50 @@ test('lo escrito se lee debajo y se copia como LaTeX', async ({ page, context })
   await page.getByRole('button', { name: 'Copiar LaTeX' }).click();
   await expect(page.locator('.ink-status')).toHaveText('LaTeX copiado');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('7+7');
+});
+
+/** Píxeles con tinta en la hoja, de 0 a 1. */
+const inked = (page: Page) => page.locator('.ink-canvas canvas').first().evaluate((canvas: HTMLCanvasElement) => {
+  const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+  let sum = 0;
+  for (let i = 3; i < data.length; i += 4) sum += data[i]! / 255;
+  return sum / (data.length / 4);
+});
+
+test('el grosor cambia el trazo y se recuerda', async ({ page }) => {
+  await page.getByRole('button', { name: 'Trazo fino' }).click();
+  await write(page, seven(60, 90));
+  await expect.poll(() => inked(page)).toBeGreaterThan(0);
+  const thin = await inked(page);
+  await page.getByRole('button', { name: 'Borrar todo' }).click();
+  await page.getByRole('button', { name: 'Trazo grueso' }).click();
+  await write(page, seven(60, 90));
+  await expect.poll(() => inked(page)).toBeGreaterThan(thin * 1.6);
+  await expect(formula(page)).toHaveText('7');
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Trazo grueso' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('la goma borra trazos enteros al pasar por encima, y se deshace y se rehace', async ({ page }) => {
+  await write(page, seven(30, 90), ...plus(85, 94), seven(150, 90));
+  await expect(formula(page)).toHaveText('7+7');
+  await page.getByRole('button', { name: 'Goma' }).click();
+  await write(page, [[140, 80], [165, 90], [200, 100]]);
+  await expect(formula(page)).toHaveText('7+');
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect(formula(page)).toHaveText('7+7');
+  await page.getByRole('button', { name: 'Rehacer' }).click();
+  await expect(formula(page)).toHaveText('7+');
+});
+
+test('el trazo inteligente endereza al levantar el lápiz, y se puede apagar', async ({ page }) => {
+  const wavy = Array.from({ length: 21 }, (_, i): [number, number] => [40 + i * 10, 150 + (i % 2) * 5]);
+  const heights = () => page.evaluate(() => (JSON.parse(localStorage.getItem('astra.handwriting.page')!).strokes as number[][]).map((stroke) => { const ys = stroke.filter((_, i) => i % 2); return Math.max(...ys) - Math.min(...ys); }));
+  await write(page, wavy);
+  await expect.poll(heights).toEqual([0]);
+  await page.getByRole('button', { name: 'Trazo inteligente' }).click();
+  await write(page, wavy.map(([x, y]) => [x, y + 60]));
+  await expect.poll(async () => (await heights())[1]).toBeGreaterThan(1);
 });
 
 /** Un PNG de papel con sombra y un 7 + 7 a boli, o vacío. */
@@ -507,7 +551,7 @@ test('lo escrito sigue ahí al volver a abrir', async ({ page }) => {
 test('si el modelo grande no carga, lee el pequeño', async ({ page }) => {
   await page.route('**/*.onnx*', (route) => route.abort());
   await page.reload();
-  await expect(page.locator('[data-calculator=handwriting][data-mounted] .ink-canvas canvas')).toBeVisible();
+  await expect(page.locator('[data-calculator=handwriting][data-mounted] .ink-canvas canvas').first()).toBeVisible();
   await expect(page.locator('.ink-status')).toBeEmpty();
   await write(page, seven(30, 40), ...plus(85, 44), seven(150, 40));
   await expect(formula(page)).toHaveText('7+7');
