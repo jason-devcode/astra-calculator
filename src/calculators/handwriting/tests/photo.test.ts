@@ -53,6 +53,19 @@ describe('lo que no es tinta', () => {
     const strokes = strokesOf({ width, height, light });
     expect(strokes.map((stroke) => Math.round(frameOf([stroke]).top)).sort((a, b) => a - b).map((top, i) => Math.abs(top - rows[i]!) <= 3)).toEqual([true, true]);
   });
+  it('una raya fina y pálida se conserva entre letras marcadas, salvo que sea la cuadrícula del papel', () => {
+    const width = 600, height = 200, draw = (pale: (x: number, y: number) => boolean) => {
+      const light = new Uint8Array(width * height).fill(235);
+      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+        if (pale(x, y)) light[y * width + x] = 85;
+        if ([100, 180, 400, 480].some((at) => Math.abs(x - at) < 4) && y > 50 && y < 150) light[y * width + x] = 20;
+      }
+      return strokesOf({ width, height, light });
+    };
+    expect(draw(() => false)).toHaveLength(4);
+    expect(draw((x, y) => (y === 100 || y === 101) && x > 270 && x < 310)).toHaveLength(5); // un menos, entre las letras
+    expect(draw((x, y) => (y === 100 || y === 101) && x > 200 && x < 390)).toHaveLength(4); // una línea del cuaderno, entre dos letras
+  });
   it('la tiza en una pizarra se lee igual', () => near(strokesOf(shot({ marks: plus, chalk: true })), [200, 100, 400, 300]));
 });
 
@@ -61,4 +74,10 @@ it('en la hoja queda en su sitio, con la letra del tamaño de siempre y sin defo
   const strokes = [[100, 50, 105, 60], [120, 50, 125, 60], [140, 50, 145, 60], [90, 70, 200, 70]], result = placed(strokes, 30, 500);
   expect(frame(result)).toEqual([30, 500, 470, 580]);
   expect(result[0]).toEqual([70, 500, 90, 540]);
+});
+
+it('una integral alta no deja diminuta la fórmula', () => {
+  const letter = (x: number) => [x, 100, x, 140], line = [40, 100, 160, 220, 280].map(letter), tall = [[10, 0, 10, 260], [190, 0, 190, 260]];
+  const size = (strokes: number[][]) => { const [, first] = placed(strokes, 0, 0).map((stroke) => stroke[3]! - stroke[1]!).sort((a, b) => a - b); return Math.round(first!); };
+  expect([size(line), size([...line, ...tall])]).toEqual([40, 40]);
 });

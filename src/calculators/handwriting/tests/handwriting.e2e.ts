@@ -838,6 +838,7 @@ test('de una captura oscura y con brillo se lee lo rodeado, como una sola fórmu
     return canvas.toDataURL('image/png').split(',')[1]!;
   }), 'base64');
   await load(page, 'Cargar foto', dark);
+  await expect(page.locator('.ink-shot')).toBeVisible();
   const shown = page.locator('.ink-shot'), box = (await shown.boundingBox())!, scale = Math.min(box.width / 1080, box.height / 2000), left = box.x + (box.width - 1080 * scale) / 2, top = box.y + (box.height - 2000 * scale) / 2;
   const at = (x: number, y: number) => [left + x * scale, top + y * scale] as const;
   await page.mouse.move(...at(60, 220));
