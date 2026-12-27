@@ -14,12 +14,6 @@
     <tr><td><code>engine.ts</code>, <code>codecs.ts</code></td><td>Trazos y lo dicho de cada expresión, deshacer y guardado.</td></tr>
     <tr><td><code>ink.ts</code></td><td>Geometría de los trazos: caja, simplificar, cortes y tachones.</td></tr>
     <tr><td><code>picture.ts</code>, <code>vision.ts</code></td><td>Lector de imagen: lo que ve y cómo escribe el LaTeX. Corre en <code>vision.worker.ts</code>, y <code>watcher.ts</code> habla con él.</td></tr>
-    <tr><td><code>snapshot.ts</code>, <code>photo.ts</code></td><td>Abre una foto, o una parte, y la convierte en trazos.</td></tr>
-    <tr><td><code>lens.ts</code>, <code>camera.ts</code></td><td>Foto y cámara: qué se enseña, qué se lee y cuándo se apaga.</td></tr>
-    <tr><td><code>eye.ts</code>, <code>focus.ts</code></td><td>Cuándo leer en vivo, y el recuadro de enfoque.</td></tr>
-    <tr><td><code>tone.ts</code>, <code>settings.ts</code></td><td>Brillo y contraste, y lo que se recuerda de la cámara.</td></tr>
-    <tr><td><code>likely.ts</code></td><td>En una foto, lo más corriente cuando el lector duda.</td></tr>
-    <tr><td><code>chooser.ts</code></td><td>Rodear en la foto la fórmula que se quiere.</td></tr>
     <tr><td><code>spans.ts</code></td><td>Parte en tramos una línea demasiado larga para verla entera.</td></tr>
     <tr><td><code>closer.ts</code></td><td>Vuelve a leer ampliado un numerador o denominador que se veía diminuto.</td></tr>
     <tr><td><code>tex.ts</code></td><td>Del LaTeX que escribe a la fórmula dibujada y al texto que se copia.</td></tr>
@@ -33,7 +27,7 @@
     <tr><td><code>reading.ts</code></td><td>Lo que la pantalla necesita, venga del lector que venga.</td></tr>
     <tr><td><code>view-model.ts</code>, <code>client.ts</code></td><td>Otras lecturas y conexión de todo.</td></tr>
   </table>
-  <p>Los del papel, el lápiz y las expresiones, en <a href="paper/module.html#handwriting-paper-files">papel</a>; los de seleccionar y dibujar, en <a href="drawing/module.html">dibujo</a>.</p>
+  <p>Los del papel, el lápiz y las expresiones, en <a href="paper/module.html#handwriting-paper-files">papel</a>; los de seleccionar y dibujar, en <a href="drawing/module.html">dibujo</a>; los de fotos y cámara, en <a href="image/module.html">imágenes</a>.</p>
   <p>Cuando la app lea mal algo escrito de verdad, sus trazos se añaden a <code>tests/real.json</code> con el LaTeX correcto.</p>
 </section>
 <section id="handwriting-behavior" data-kind="rules">
@@ -53,32 +47,6 @@
     <li>El lápiz junto a la fórmula deja escribir su LaTeX, para cuando la lectura no se arregla símbolo a símbolo. Se dibuja al teclear, se copia tal cual y manda sobre lo leído hasta que cambien los trazos. Una nota guardada así queda revisada.</li>
     <li>Se subraya lo que el lector da por debajo del 60 %.</li>
     <li>Tachar en zigzag borra los trazos cuyo centro queda debajo.</li>
-  </ul>
-</section>
-<section id="handwriting-camera" data-kind="rules">
-  <h2>Foto y cámara</h2>
-  <ul>
-    <li>Una foto se convierte en trazos y se añade debajo de lo que haya, con la letra al tamaño de siempre: desde ahí se tacha, se completa a mano, se deshace y se guarda igual. Solo la lee el modelo de imagen, porque sus trazos no van en orden de escritura.</li>
-    <li>Primero se ve la foto y se rodea una fórmula, o se lee entera. Lo que no queda dentro del lazo no cuenta, y lo rodeado se mira a toda resolución. La foto sigue en memoria para leer otra; no se guarda.</li>
-    <li>En la foto, el papel es lo que cambia despacio, y tinta lo que lo oscurece casi tanto como el boli; una cuadrícula impresa se queda corta. Cada zona se compara con el boli de su alrededor, que con sombra o desenfoque se aclara. Una raya tiene papel a los dos lados; el borde de una sombra o de una mancha, a uno, y por eso no cuenta. Se quitan motas, manchas y lo que toca el borde. Lo que queda se adelgaza y se sigue. En una pizarra, al revés.</li>
-    <li>«Cámara» y «Cargar foto» salen con la hoja vacía; después, con el botón de la cámara. La cámara se apaga al volver a la hoja, al ir a otra calculadora o al esconder la app.</li>
-    <li>En vivo se lee cuando la imagen está quieta y ha cambiado; si no para de moverse, cada dos segundos. Una mano que tapa la fórmula no la borra. Nada pasa a la hoja hasta pulsarlo: allí se corrige.</li>
-    <li>Con el recuadro solo se lee su interior. Se arrastra, y se agranda por la esquina; con el teclado, flechas y Mayúsculas.</li>
-    <li>Los ajustes se ven en pantalla con CSS y se aplican con la misma cuenta a lo que se lee. La exposición es de la propia cámara, y solo sale si la deja cambiar. No hay tono de color: se lee en gris, y no cambiaría nada.</li>
-    <li>Modo, recuadro y ajustes se guardan entre sesiones.</li>
-    <li>«Guardar en las notas» lleva el LaTeX a las hojas de la app, donde se le añade texto. En vivo no cierra la cámara. Van también los trazos, para abrirla y corregirla después; si ocupan más de 50.000 caracteres, no van. Si salió de una imagen, va su recorte, salvo que se haya escrito algo más encima. Guardar otra vez lo mismo, ya corregido, cambia su nota en vez de añadir otra.</li>
-  </ul>
-</section>
-<section id="handwriting-captures" data-kind="rules">
-  <h2>Capturas y letra de imprenta</h2>
-  <ul>
-    <li>Sobre negro se suma algo de luz antes de comparar (<code>GLOW</code> en <code>photo.ts</code>): dividiendo sin más, el resplandor de una pantalla parecía tinta y cerraba los huecos, así que un «=» se leía «−». Con 60 las pizarras simuladas suben del 76,7 % al 78,3 %.</li>
-    <li>Una raya pálida entre letras marcadas puede ser un menos muy fino o la cuadrícula del papel (<code>PALE</code>). Es cuadrícula, y se quita, si hay muchas para lo escrito o alguna cruza la imagen. Quitarlas todas borraba menos e iguales; dejarlas todas bajaba las hojas de cuadros del 72 % al 57 %.</li>
-    <li>Un recorte pequeño se amplía hasta el doble, sin pasar de los píxeles de una foto entera.</li>
-    <li>Lo que se rodea, o entra en el recuadro de la cámara, es una sola expresión por separado que esté. «Leer entera» sí reparte.</li>
-    <li>En LaTeX, lo de una foto ocupa lo que ocupaba: ahí cada letra llega en trozos, y medirla por ellos la dejaba diminuta.</li>
-    <li>Medido con 28 fórmulas de capturas reales de imprenta: 20 salen enteras, y 17 antes de <a href="../../../docs/handwriting-models.html#handwriting-printed">entrenar el modelo con letra de imprenta</a>. Siguen fallando las celdas de una matriz con fracciones, los símbolos diminutos y algún paréntesis que toma por matriz.</li>
-    <li>En las fotos, si duda entre χ o τ y una x, o entre I y 1, gana lo corriente (<code>likely.ts</code>); si está seguro, no se toca. Medido con el modelo anterior: en 420 fotos simuladas, y en las 47 fórmulas con χ, τ o I de verdad, no cambió ninguna. Con el margen de la I, después ampliado a 4,5, cambia una, que ya se leía mal, y el 1 de imprenta se lee. Con el actual, en 240 cambia una, y la arregla.</li>
   </ul>
 </section>
 <section id="handwriting-limits" data-kind="rules">

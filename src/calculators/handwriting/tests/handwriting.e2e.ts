@@ -878,6 +878,44 @@ test('de una foto con varias cosas se lee lo que se rodea, y luego otra', async 
   await expect(formula(page)).toHaveText('7+');
 });
 
+/** Suelta un archivo encima, o lo pega. */
+const give = (page: Page, how: 'drop' | 'paste', buffer: Buffer, type = 'image/png') => page.evaluate(([how, text, type]) => {
+  const data = new DataTransfer(), target = how === 'drop' ? document.querySelector('.ink-page')! : document.body;
+  data.items.add(new File([Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0))], 'captura.png', { type }));
+  if (how === 'paste') return void target.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  for (const name of ['dragover', 'drop']) target.dispatchEvent(new DragEvent(name, { dataTransfer: data, bubbles: true, cancelable: true }));
+}, [how, buffer.toString('base64'), type] as const);
+
+test('una captura se pega o se suelta sobre la hoja, y se rodea como cualquier foto', async ({ page }) => {
+  const shot = await paper(page);
+  for (const how of ['paste', 'drop'] as const) {
+    await give(page, how, shot);
+    await expect(page.locator('.ink-shot')).toBeVisible();
+    await expect(page.locator('.ink-drop')).toBeHidden();
+    await page.getByRole('button', { name: 'Leer entera' }).click();
+    await expect(formula(page)).toHaveText('7+7');
+    await more(page, 'Borrar todo');
+  }
+  await give(page, 'drop', Buffer.from('hola'), 'text/plain');
+  await expect(page.locator('.ink-status')).toHaveText('No se pudo abrir la imagen');
+});
+
+test('«Foto» deja elegir de dónde sale la imagen con ratón, y abre la cámara en un móvil', async ({ page, isMobile }) => {
+  await fakeCamera(page);
+  await more(page, 'Añadir desde una foto o la cámara');
+  if (isMobile) return expect(page.locator('.ink-film')).toBeVisible();
+  const offer = page.locator('.ink-offer');
+  await expect(offer).toContainText('Suelta aquí una imagen');
+  await expect(page.locator('.ink-film')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Ajustes de imagen' })).toBeHidden();
+  await give(page, 'paste', await paper(page));
+  await expect(page.locator('.ink-shot')).toBeVisible();
+  await page.getByRole('button', { name: 'Volver a la hoja' }).click();
+  await more(page, 'Añadir desde una foto o la cámara');
+  await offer.getByRole('button', { name: 'Misma foto' }).click();
+  await expect(page.locator('.ink-shot')).toBeVisible();
+});
+
 /** Una cámara de mentira que enseña un papel con «7 + 7» arriba y «7» abajo. */
 async function fakeCamera(page: Page, works = true): Promise<void> {
   await page.evaluate((ok) => {
