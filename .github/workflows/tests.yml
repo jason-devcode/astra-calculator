@@ -57,14 +57,17 @@ jobs:
     timeout-minutes: 5
     outputs:
       number: ${{ steps.next.outputs.number }}
+      changes: ${{ steps.next.outputs.changes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # las novedades salen de los commits desde la última versión
       - id: next
         run: |
           number=$(node scripts/next-version.mjs)
           echo "number=$number" >> "$GITHUB_OUTPUT"
+          { echo 'changes<<FIN_DE_NOVEDADES'; node scripts/release-notes.mjs; echo FIN_DE_NOVEDADES; } >> "$GITHUB_OUTPUT"
           echo "::notice title=Version::$number"
 
   build:
@@ -344,6 +347,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       VERSION: ${{ needs.version.outputs.number }}
+      CHANGES: ${{ needs.version.outputs.changes }}
     steps:
       - run: gh run download "$GITHUB_RUN_ID" --pattern 'bundle-*' --dir bundles
       - name: Hash the files
@@ -357,6 +361,10 @@ jobs:
         run: |
           {
             echo "Astra Calculator $VERSION. Install it over the one you have: your sheets and settings stay."
+            echo
+            printf '%s\n' "$CHANGES"
+            echo
+            echo "### Downloads"
             echo
             echo "| File | For |"
             echo "| --- | --- |"
