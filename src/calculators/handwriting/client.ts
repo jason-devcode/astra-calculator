@@ -3,18 +3,17 @@ import { persist, restore } from '@/core/persist';
 import { createStore } from '@/core/store';
 import { bindActions, bindView } from '@/ui/hyper';
 import { draw, settle } from '@/ui/math';
-import { createChooser, type Choice } from './chooser';
 import { lookCloser } from './closer';
 import { pageCodec } from './codecs';
 import { initialState, reduce, type State } from './engine';
 import { frameOf, type Stroke } from './ink';
+import { createLens, type Notice } from './lens';
 import modelUrl from './model/symbols.bin?url';
 import { readModel } from './network';
 import { bindPen } from './pen';
-import { placed, strokesOf } from './photo';
+import { placed } from './photo';
 import { createReader } from './reader';
 import { blank, fromImage, fromStrokes, type Reading } from './reading';
-import { grayOf, openPhoto } from './snapshot';
 import { spansOf } from './spans';
 import { choicesFor, isDoubtful } from './view-model';
 import type { Token } from './vision';
@@ -34,7 +33,6 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
   const store = createStore<State, Parameters<typeof reduce>[1]>({ ...initialState, ...restore<State>(storage, codecs) }, reduce);
   const host = root.querySelector<HTMLElement>('.ink-canvas')!;
   const formula = root.querySelector<HTMLElement>('.ink-formula')!;
-  const picker = root.querySelector<HTMLInputElement>('input[type=file]')!;
   const update = bindView(root);
   let disposed = false;
   let scene: Scene | undefined;
@@ -45,10 +43,10 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
   let looked: { strokes: readonly Stroke[]; tokens: readonly Token[] } | undefined;
   /** Símbolo que se está corrigiendo. */
   let chosen: number | undefined;
-  /** La última foto, y si se está eligiendo qué leer de ella. */
-  let photo: ImageBitmap | undefined, picking = false;
+  /** Lo último leído en vivo con la cámara. */
+  let filmed: typeof looked;
   /** Clave del aviso, para que cambie con el idioma. */
-  let status: '' | 'loading' | 'load.failed' | 'copied' | 'copy.failed' | 'photo.reading' | 'photo.empty' | 'photo.failed' = 'loading';
+  let status: '' | 'loading' | 'load.failed' | 'copied' | 'copy.failed' | Notice = 'loading';
   /** Si lo guardado se escribió en una pantalla mayor, se ve más pequeño en vez de cortado. */
   let scale = 1;
 
@@ -56,7 +54,7 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
     const { page, past } = store.state;
     const filled = page.strokes.length > 0;
     update({
-      empty: !filled && !live && !picking, picking, again: photo !== undefined, filled, canUndo: past.length > 0, choosing: chosen !== undefined,
+      ...lens.view, empty: !filled && !live && !lens.open, filled: filled && !lens.open, readable: Boolean(reading.latex) && (filled || lens.open), canUndo: past.length > 0 && !lens.open, choosing: chosen !== undefined,
       choices: chosen === undefined ? none : choicesFor(reading.options(chosen)), status: status && i18n.t(status), reader: watcher.ready ? 'image' : 'strokes',
     });
   }
@@ -90,7 +88,19 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
     paint();
   }
 
+  /** Una línea larga, tramo a tramo. */
+  async function lookAlong(spans: readonly (readonly Stroke[])[], look: (strokes: readonly Stroke[]) => Promise<readonly Token[] | null>): Promise<readonly Token[] | null> {
+    const tokens: Token[] = [];
+    for (const span of spans) {
+      const part = await look(span);
+      if (!part) return null;
+      tokens.push(...part);
+    }
+    return tokens;
+  }
+
   async function readPage(): Promise<void> {
+    if (lens.open) return; // debajo de la foto o la cámara no se lee
     const { page } = store.state;
     if (!page.strokes.length) return display(blank);
     // Sin el orden de escritura, el lector de trazos no sirve: se espera al otro.
@@ -101,16 +111,11 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
     }
     if (!watcher.ready) return display(read ? fromStrokes(read(page)) : blank);
     if (looked?.strokes !== page.strokes) {
-      const fresh = (): boolean => !disposed && store.state.page.strokes === page.strokes;
+      const fresh = (): boolean => !disposed && !lens.open && store.state.page.strokes === page.strokes;
       const look = async (strokes: readonly Stroke[]): Promise<readonly Token[] | null> => (fresh() ? watcher.read(strokes) : null);
-      const spans = spansOf(page.strokes);
-      let first: readonly Token[] | null = [];
-      for (const span of spans) {
-        const part = await look(span);
-        first = part && first && [...first, ...part];
-      }
+      const spans = spansOf(page.strokes), first = await lookAlong(spans, look);
       const tokens = first && read && !page.photo && spans.length === 1 ? await lookCloser(first, page.strokes, read({ ...page, fixes: [] }).row, look) : first;
-      if (disposed || !tokens) return; // ya se está leyendo algo más nuevo
+      if (!fresh() || !tokens) return; // ya se está leyendo algo más nuevo
       looked = { strokes: page.strokes, tokens };
     }
     if (looked.strokes === store.state.page.strokes) display(fromImage(looked.tokens, store.state.page.said));
@@ -158,52 +163,41 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
     if (!disposed) paint();
   }
 
-  /** Enseña la foto, o la quita. */
-  function pick(on: boolean): void {
-    picking = on;
-    status = '';
-    paint();
-    if (on) chooser.show(photo!);
-  }
-
-  /** Pasa a la hoja lo rodeado, o todo lo escrito en la foto. */
-  function take(choice?: Choice): void {
-    const { scale: shrunk, left, top, ...gray } = grayOf(photo!, choice?.frame);
-    const strokes = strokesOf(gray).map((stroke) => stroke.map((value, i) => value / shrunk + (i % 2 ? top : left))).filter((stroke) => !choice || choice.has(stroke));
-    if (strokes.length) {
-      picking = false;
+  const lens = createLens(root, storage, {
+    strokesOf: (gray) => watcher.strokes(gray),
+    write(strokes) {
       store.dispatch({ type: 'photo', strokes: placed(strokes, host.clientWidth, host.clientHeight) });
-    }
-    status = strokes.length ? 'photo.reading' : 'photo.empty';
-    paint();
-  }
-  const chooser = createChooser(root.querySelector<HTMLCanvasElement>('.ink-shot')!, take);
-
-  async function load(file: File): Promise<void> {
-    try {
-      const opened = await openPhoto(file);
-      if (disposed) return opened.close();
-      photo?.close();
-      photo = opened;
-      pick(true);
-    } catch {
-      status = 'photo.failed';
-      if (!disposed) paint();
-    }
-  }
+      status = 'photo.reading';
+      paint();
+    },
+    async follow(strokes) {
+      const tokens = watcher.ready ? await lookAlong(spansOf(strokes), (span) => watcher.read(span)) : null;
+      if (disposed || !lens.open || !tokens?.length) return false;
+      filmed = { strokes, tokens };
+      display(fromImage(tokens, undefined));
+      return true;
+    },
+    keep() {
+      if (!filmed) return;
+      store.dispatch({ type: 'photo', strokes: placed(filmed.strokes, host.clientWidth, host.clientHeight) });
+      looked = { strokes: store.state.page.strokes, tokens: filmed.tokens };
+    },
+    changed(notice, closed) {
+      status = notice;
+      if (closed) {
+        display(blank);
+        void readPage();
+      } else paint();
+    },
+  });
 
   const stopActions = bindActions(root, {
-    photo(from) {
-      picker.toggleAttribute('capture', from === 'camera');
-      picker.click();
-    },
-    whole: () => take(),
-    cancel: () => pick(false),
-    again: () => pick(true),
+    ...lens.actions,
     undo: () => store.dispatch({ type: 'undo' }),
     clear: () => store.dispatch({ type: 'clear' }),
     copy: () => void copy(),
     choose(index) {
+      if (lens.open) return; // en vivo la fórmula cambia sola: se corrige ya en la hoja
       const at = Number(index);
       chosen = at === chosen ? undefined : at;
       show();
@@ -221,11 +215,6 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
 
   // Los símbolos son pequeños: si se toca al lado de uno, vale el más cercano.
   const stop = new AbortController();
-  picker.addEventListener('change', () => {
-    const [file] = picker.files ?? [];
-    picker.value = ''; // para poder elegir la misma otra vez
-    if (file) void load(file);
-  }, { signal: stop.signal });
   formula.addEventListener('click', (event) => {
     if ((event.target as Element).closest('button')) return;
     const distance = (button: Element): number => {
@@ -275,8 +264,7 @@ const mount: Mount = (root, { storage, graphics, i18n }) => {
     unsubscribe();
     stopSaving();
     watcher.dispose();
-    chooser.dispose();
-    photo?.close();
+    lens.dispose();
     stop.abort();
     stopPen();
     stopActions();

@@ -83,20 +83,75 @@ test('de una foto con varias cosas se lee lo que se rodea, y luego otra', async 
   await expect(formula(page)).toHaveText('7+');
 });
 
-test('la cámara se ofrece donde se toca la pantalla', async ({ page }, { project }) => {
-  const camera = page.getByRole('button', { name: 'Sacar foto' });
-  if (project.name !== 'movil') return expect(camera).toBeHidden();
-  await load(page, 'Sacar foto', await paper(page));
-  await page.getByRole('button', { name: 'Leer entera' }).click();
-  await expect(page.locator('.ink input[type=file]')).toHaveAttribute('capture');
-  await expect(formula(page)).toHaveText('7+7');
+/** Una cámara de mentira que enseña un papel con «7 + 7» arriba y «7» abajo. */
+async function fakeCamera(page: Page, works = true): Promise<void> {
+  await page.evaluate((ok) => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1280, height: 960 }), pen = canvas.getContext('2d')!;
+    const paint = (): void => {
+      pen.fillStyle = '#d8d4c8';
+      pen.fillRect(0, 0, 1280, 960);
+      Object.assign(pen, { strokeStyle: '#26315f', lineWidth: 9, lineCap: 'round', lineJoin: 'round' });
+      pen.stroke(new Path2D('M250 380h160l-100 230M520 490h150M595 415v150M790 380h160l-100 230M500 720h110l-70 160'));
+    };
+    setInterval(paint, 40);
+    paint();
+    const stream = canvas.captureStream(25);
+    Object.assign(window, { filming: () => stream.getTracks().some((track) => track.readyState === 'live') });
+    navigator.mediaDevices.getUserMedia = () => (ok ? Promise.resolve(stream) : Promise.reject(new Error('no')));
+  }, works);
+}
+const filming = (page: Page) => page.evaluate(() => (window as unknown as { filming(): boolean }).filming());
+
+test('la cámara lee en vivo lo que hay en el recuadro, y se pasa a la hoja', async ({ page }) => {
+  await fakeCamera(page);
+  await page.getByRole('button', { name: 'Cámara' }).click();
+  await expect(formula(page)).toHaveText('7+7', { timeout: 15_000 });
+  // Con el teclado se baja el recuadro hasta la otra línea.
+  const focus = page.getByRole('group', { name: 'Recuadro de enfoque' });
+  await focus.focus();
+  for (let i = 0; i < 17; i++) await page.keyboard.press('ArrowDown');
+  await expect(formula(page)).toHaveText('7', { timeout: 15_000 });
+  await page.getByRole('button', { name: 'Pasar a la hoja' }).click();
+  await expect(page.locator('.ink-film')).toBeHidden();
+  await expect(formula(page)).toHaveText('7');
+  expect(await filming(page)).toBe(false);
+});
+
+test('en modo foto se saca y se lee, y la app recuerda modo y ajustes', async ({ page }) => {
+  await fakeCamera(page);
+  await page.getByRole('button', { name: 'Cámara' }).click();
+  await page.getByRole('button', { name: 'Foto', exact: true }).click();
+  await page.getByRole('button', { name: 'Ajustes de imagen' }).click();
+  await page.getByLabel('Contraste').fill('1.5');
+  await expect(page.locator('.ink-film video')).toHaveCSS('filter', 'brightness(1) contrast(1.5)');
+  await page.getByRole('button', { name: 'Sacar foto' }).click();
+  await expect(formula(page)).toHaveText('7+7', { timeout: 15_000 });
+  await page.getByRole('button', { name: 'Borrar todo' }).click();
+  await page.reload();
+  await fakeCamera(page);
+  await page.getByRole('button', { name: 'Cámara' }).click();
+  await expect(page.getByRole('button', { name: 'Sacar foto' })).toBeVisible();
+  await expect(page.locator('.ink-film video')).toHaveCSS('filter', 'brightness(1) contrast(1.5)');
+});
+
+test('al ir a otra calculadora la cámara se apaga, y sin permiso lo dice', async ({ page }) => {
+  await fakeCamera(page);
+  await page.getByRole('button', { name: 'Cámara' }).click();
+  await expect(page.locator('.ink-film video')).toBeVisible();
+  await page.evaluate(() => { location.hash = 'standard'; });
+  await expect.poll(() => filming(page)).toBe(false);
+  await page.evaluate(() => { location.hash = 'handwriting'; });
+  await fakeCamera(page, false);
+  await page.getByRole('button', { name: 'Cámara' }).click();
+  await expect(page.locator('.ink-status')).toHaveText('No se pudo abrir la cámara');
+  await expect(page.getByRole('button', { name: 'Cargar foto' })).toBeVisible();
 });
 
 test('una foto sin nada escrito o un archivo que no es una imagen lo dicen', async ({ page }) => {
   await load(page, 'Cargar foto', await paper(page, false));
   await page.getByRole('button', { name: 'Leer entera' }).click();
   await expect(page.locator('.ink-status')).toHaveText('No se ve nada escrito en la foto');
-  await page.getByRole('button', { name: 'Dejar la foto' }).click();
+  await page.getByRole('button', { name: 'Volver a la hoja' }).click();
   await load(page, 'Cargar foto', Buffer.from('hola'));
   await expect(page.locator('.ink-status')).toHaveText('No se pudo abrir la imagen');
 });
