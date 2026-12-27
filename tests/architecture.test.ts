@@ -70,6 +70,18 @@ it('boot.js conoce los mismos idiomas que el contrato', () => {
   expect(listed).toEqual([...LANGS]);
 });
 
+it('la app instalada solo carga lo suyo, y de lo demás solo admite WebAssembly', () => {
+  const { csp } = JSON.parse(read('src-tauri/tauri.conf.json')).app.security as { csp: string };
+  const rules = Object.fromEntries(csp.split(';').map((rule) => { const [name, ...sources] = rule.trim().split(' '); return [name, sources]; }));
+  // `wasm-unsafe-eval` compila WebAssembly; `unsafe-eval` y `unsafe-inline` ejecutarían texto como código.
+  expect(rules).toEqual({
+    'default-src': ["'self'"],
+    'script-src': ["'self'", "'wasm-unsafe-eval'"],
+    'img-src': ["'self'", 'data:'],
+    'connect-src': ["'self'", 'ipc:', 'http://ipc.localhost'],
+  });
+});
+
 it('los tests esperan a fc.assert, que es asíncrono: sin ello un fallo no cuenta', () => {
   const loose = globSync('src/**/*.test.ts').filter((path) => /^\s*fc\.assert\(/m.test(read(path)));
   expect(loose).toEqual([]);

@@ -35,6 +35,7 @@
     </tbody>
   </table>
   <p>En las mismas 621 fórmulas de validación, el de imagen acierta enteras el 68 % y el de trazos el 26 % (<a href="handwriting-models.html">modelos</a>). Las fotos usarán el de imagen.</p>
+  <p>El de imagen corre en WebAssembly, y por eso la política de seguridad de la app instalada lleva <code>wasm-unsafe-eval</code>. No permite ejecutar JavaScript escrito como texto ni cargar código de fuera; un test impide abrirla más.</p>
   <p>Una fracción junto a un sumatorio deja letras de 15 píxeles, y ahí el de imagen confunde <code>n</code> con <code>x</code>. Esas partes se leen también ampliadas. En 900 fórmulas con fracción queda igual (gana 1 y pierde 1, casi nunca hace falta), pero arregla las dos de letra real que lo motivaron. Hacerlo en todas las fracciones empeora: del 61 % al 57 %.</p>
   <p>Probado y descartado, porque arreglaba casi tantas fórmulas como estropeaba: que voten los dos en cada símbolo (gana 5 y pierde 2 de 420) y dar ventaja a una letra que ya sale en la fórmula (gana 5 y pierde 5 de 830).</p>
 </section>
