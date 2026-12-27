@@ -1,4 +1,4 @@
-/** Al leer una foto, si el lector duda entre dos símbolos que se parecen, gana el más corriente. Aprendió de letra a mano, y la de imprenta le despista. */
+/** Al leer una foto, si el lector duda entre dos símbolos que se parecen, gana el más corriente: la letra de imprenta aún le despista. */
 import type { Token } from './vision';
 
 /** Lo que cree ver, y lo que suele ser. */

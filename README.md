@@ -132,7 +132,7 @@ It also reads paper:
 - **Correct it.** Pick another reading for a symbol, or press the keyboard button and type the LaTeX yourself.
 - **Keep it.** Save the formula to your sheets with the piece of image it came from, and export every sheet as a `.zip` with the text, the data and the images.
 
-Short, sharp formulas read well. Long or blurry lines still come out with many mistakes, and the camera has not been tried on many phones yet.
+Short, sharp formulas read well, handwritten or printed. Long or blurry lines and matrices of fractions still come out with mistakes, and the camera has not been tried on many phones yet.
 
 The models in `src/calculators/handwriting/model/` were trained on [MathWriting](https://arxiv.org/abs/2404.10690) and are licensed CC BY-NC-SA 4.0, not MIT: no commercial use.
 
