@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="docs.css">
 </head>
 <body>
-<nav><a href="index.html">Inicio</a> · <a href="architecture.html">Arquitectura</a> · <a href="testing.html">Tests</a> · <a href="dependencies.html">Dependencias</a> · <a href="handwriting.html">Escritura a mano</a> · <a href="tasks.html">Tareas</a></nav>
+<nav><a href="index.html">Inicio</a> · <a href="architecture.html">Arquitectura</a> · <a href="testing.html">Tests</a> · <a href="dependencies.html">Dependencias</a> · <a href="handwriting.html">Escritura a mano</a> · <a href="sheets.html">Hojas</a> · <a href="tasks.html">Tareas</a></nav>
 <main>
 <h1>Tareas</h1>
 <p>Estados: <code>todo</code>, <code>doing</code>, <code>done</code>. Al terminar una tarea, cambia su <code>data-status</code> en el mismo commit.</p>
@@ -26,7 +26,7 @@
 <section id="task-release" data-kind="task" data-status="done">
   <h2>Compilar y publicar solo</h2>
   <p>Cada subida a <code>main</code> que pasa los tests compila AppImage, deb, instalador de Windows y los APK, abre la app en Linux y Windows y renueva la versión <code>nightly</code> con sus hashes SHA-256. Los de Linux y Windows no van firmados.</p>
-  <p>Para una versión definitiva: cambiar <code>version</code> en <code>package.json</code>, hacer commit y subir la etiqueta <code>vX.Y.Z</code> correspondiente. Si no coinciden, no se publica.</p>
+  <p>Para una versión definitiva: cambiar <code>version</code> en <code>package.json</code>, hacer commit y subir la etiqueta <code>vX.Y.Z</code> correspondiente. Si no coinciden, no se publica. Los enlaces de descarga del README llevan la versión: un test avisa si se quedan atrás.</p>
 </section>
 <section id="task-standard" data-kind="task" data-status="done">
   <h2>Calculadora estándar</h2>
@@ -62,7 +62,7 @@
   <h2>APK de Android</h2>
   <p>GitHub compila un APK por arquitectura: <code>arm64-v8a</code> (ARMv8-A), <code>armeabi-v7a</code> (ARMv7-A), <code>x86</code> y <code>x86_64</code>. Al publicar una versión definitiva, <code>scripts/check-android.mjs</code> los abre en un emulador, hace una cuenta pulsando la pantalla y comprueba que las barras del sistema no tapan la app. El emulador es de 64 bits: los dos de 32 bits se compilan y se revisan, pero no se abren.</p>
   <p>Versiones: de Android 7.0 (API 24, el mínimo de Tauri) a Android 16 (API 36, con la que se compila). En el emulador se prueba con Android 15. La interfaz necesita Android System WebView 114 o posterior, por <code>popover</code>. No se ha probado en otras versiones.</p>
-  <p>El proyecto de Android se genera en cada compilación (<code>src-tauri/gen/</code> no se guarda); los iconos salen de <code>src-tauri/icons/android/</code>, y la actividad y los colores de las barras, de <code>src-tauri/android/</code>.</p>
+  <p>El proyecto de Android se genera en cada compilación (<code>src-tauri/gen/</code> no se guarda); los iconos salen de <code>src-tauri/icons/android/</code>, y la actividad, <code>Files.kt</code> (guardar la exportación) y los colores de las barras, de <code>src-tauri/android/</code>. El permiso de cámara se añade al manifiesto en <code>tests.yml</code>.</p>
 </section>
 <section id="android-key" data-kind="guide">
   <h2>Clave de firma de Android</h2>
