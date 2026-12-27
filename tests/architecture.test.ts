@@ -130,10 +130,11 @@ describe('documentación', () => {
     expect(android).toEqual(surfaces);
   });
 
-  it('las ramas de trabajo no compilan: solo main y las versiones definitivas', () => {
+  it('las ramas de trabajo no compilan: solo main', () => {
     const jobs = read('.github/workflows/tests.yml').split(/^  (?=[\w-]+:$)/m).filter((job) => job.includes('tauri build') || job.includes('tauri android build'));
     expect(jobs).toHaveLength(2);
-    for (const job of jobs) expect(job).toContain("if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))");
+    for (const job of jobs) expect(job).toMatch(/needs: version\n[^]*next-version\.mjs \$\{\{ needs\.version\.outputs\.number }}/); // con su número
+    expect(read('.github/workflows/tests.yml')).toMatch(/^  version:\n.+\n    needs: tests\n    if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'$/m);
   });
 
   it('las descargas del README llevan a la última versión, y son los archivos que se publican', () => {

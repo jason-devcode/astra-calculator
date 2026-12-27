@@ -164,7 +164,7 @@ These links always download the latest version:
 | Android, older devices (ARMv7-A) | [`astra-calculator-android-armeabi-v7a.apk`](https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-android-armeabi-v7a.apk) |
 | Android on x86: Chromebooks and emulators | [`astra-calculator-android-x86_64.apk`](https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-android-x86_64.apk), or [`astra-calculator-android-x86.apk`](https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-android-x86.apk) on old 32-bit systems |
 
-Every push that passes the tests also publishes a [nightly build](https://github.com/jason-devcode/astra-calculator/releases/tag/nightly) with the latest code, which may change or break.
+Every change that passes the tests becomes a new version. Install it over the one you have: your sheets and settings stay.
 
 On Android you need version 7.0 or later, with *Android System WebView* 114 or later; it updates itself from the Play Store. Android asks for permission to install apps from outside the store. The Windows and Linux files are not digitally signed, so Windows may show a warning before opening the installer. Each release lists the SHA-256 hash of every file. To check a download on Linux, run this in the folder with the file and `SHA256SUMS.txt`:
 
