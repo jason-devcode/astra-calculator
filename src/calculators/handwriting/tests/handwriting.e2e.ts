@@ -689,6 +689,50 @@ test('en un plano se ponen divisiones, nombres y vectores que van con él', asyn
   await expect(formula(page)).toHaveText(''); // nada de esto se lee
 });
 
+test('un toque basta para seleccionar: el plano, su vector, y vuelta a lo que se hacía', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 900 });
+  await page.getByRole('button', { name: 'Fórmula y sus botones' }).click();
+  await shape(page, 'Plano cartesiano', [60, 40], [150, 150], [260, 240]); // centro en (160, 140), a 20 por división
+  await page.getByRole('button', { name: '+ Vector' }).click(); // de (0, 0) a (2, 3): hasta (200, 80)
+  const figures = async () => (await page0(page)).figures!.map(({ kind, x, y, width, height }) => [kind, ...[x, y, width, height].map(Math.round)]);
+  const plane = page.getByRole('textbox', { name: 'Eje →' }), vector = page.getByRole('textbox', { name: 'Nombre del vector' }), pen = page.getByRole('button', { name: 'Lápiz', exact: true });
+  await write(page, [[330, 400]]); // fuera: se vuelve al lápiz
+  await expect(pen).toHaveAttribute('aria-pressed', 'true');
+
+  await write(page, [[60 + 12, 140]]); // con el lápiz, en el eje
+  await expect(plane).toBeVisible();
+  await write(page, [[180, 110]]); // y en su vector, con el plano seleccionado
+  await expect(vector).toBeVisible();
+  await write(page, [[200, 80], [210, 90], [220, 100]]); // se tira de su punta
+  await expect.poll(figures).toEqual([['plane', 60, 40, 200, 200], ['vector', 160, 140, 60, -40]]);
+  await write(page, [[240, 220]]); // dentro del plano, donde no hay nada: el plano
+  await expect(plane).toBeVisible();
+  await write(page, [[190, 120], [180, 130], [170, 140]]); // se coge el vector sin tocarlo antes: se mueve él, no el plano
+  await expect.poll(figures).toEqual([['plane', 60, 40, 200, 200], ['vector', 140, 160, 60, -40]]);
+
+  await page.getByRole('button', { name: 'Mover y elegir' }).click();
+  await write(page, [[240, 220]]); // con la mano, en cualquier parte del plano
+  await expect(plane).toBeVisible();
+  await write(page, [[330, 400]]);
+  await expect(page.getByRole('button', { name: 'Mover y elegir' })).toHaveAttribute('aria-pressed', 'true');
+  expect((await page0(page)).figures).toHaveLength(2); // ningún toque ha dejado un punto
+  expect((await page0(page)).strokes).toHaveLength(0);
+});
+
+for (const mode of ['fórmulas', 'dibujo']) test(`una figura se levanta manteniéndola pulsada, en modo ${mode}`, async ({ page }) => {
+  if (mode === 'dibujo') await page.getByRole('button', { name: 'Modo dibujo' }).click();
+  await shape(page, 'Caja', [60, 60], [120, 100], [180, 140]);
+  await page.locator('[data-calculator=handwriting] [data-do=pen]').click();
+  const box = (await page.locator('.ink-canvas').boundingBox())!, client = await page.context().newCDPSession(page);
+  const finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) => client.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: box.x + x, y: box.y + y, id: 0 }] });
+  await finger('touchStart', 60, 100);
+  await page.waitForTimeout(600);
+  for (let i = 1; i <= 8; i++) await finger('touchMove', 60 + i * 5, 100 + i * 10);
+  await finger('touchEnd');
+  await expect.poll(async () => { const { strokes, figures } = await page0(page); return [strokes.length, ...figures!.map(({ x, y }) => [Math.round(x), Math.round(y)])]; }).toEqual([0, [100, 140]]);
+  await expect(page.getByRole('button', { name: 'Duplicar' })).toBeVisible(); // queda seleccionada
+});
+
 test('en papel rayado lo escrito se apoya en la línea al parar', async ({ page }) => {
   await more(page, 'Papel');
   await page.getByRole('button', { name: 'Líneas' }).click();
