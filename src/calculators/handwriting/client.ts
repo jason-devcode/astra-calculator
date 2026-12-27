@@ -68,7 +68,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   /** Cómo se ve lo que tapa el dedo. */
   let aid = AIDS.find((name) => name === storage.get('aid')) ?? 'loupe';
   /** Las expresiones de la hoja, y un trazo de la que se está usando. */
-  let groups: readonly (readonly number[])[] = [], anchor: Stroke | undefined;
+  let groups: readonly (readonly number[])[] = [], groupedFor: Page | undefined, anchor: Stroke | undefined;
   /** Símbolo que se está corrigiendo. */
   let chosen: number | undefined;
   /** Si se está escribiendo el LaTeX. */
@@ -142,7 +142,8 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
 
   /** Enseña lo que se sabe de la expresión actual. */
   function present(): void {
-    if (lens.open) return; // debajo de la foto o la cámara no se lee
+    // Debajo de la foto o la cámara no se lee. Y si la hoja acaba de cambiar, los grupos son los de antes: enseguida se rehacen.
+    if (lens.open || groupedFor !== store.state.page) return;
     const group = current(), next = group.length ? scribe.reading(store.state.page, group) : blank;
     if (!group.length) typing = false;
     if (next) return display(next);
@@ -165,6 +166,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     if (lens.open) return scribe.want([]);
     const { page } = store.state;
     groups = groupsIn(page);
+    groupedFor = page;
     const now = current(), looks = seen(eye(), host.clientWidth, host.clientHeight);
     const near = (group: readonly number[]): number => (group === now ? 0 : meets(boundsOf(page.strokes, group), looks) ? 1 : 2);
     const mine = [...groups].sort((a, b) => near(a) - near(b)).map((group) => pick(page, group));
@@ -224,6 +226,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   let cleanNow: readonly Typeset[] = [], cleanFor: readonly Stroke[] = [];
   let under: readonly Inked[] = [], over: readonly Inked[] = [];
   function refresh(): void {
+    if (groupedFor !== store.state.page) return sketch.redraw();
     cleanNow = cleanOnes(store.state.page, groups);
     const { book } = store.state, shown = visibleOf(book), at = shown.findIndex(({ id }) => id === currentOf(book).id);
     const inked = ({ page }: { page: Page }): Inked => ({ strokes: page.strokes, nibs: page.nibs, clean: cleanOnes(page, groupsIn(page)) });
