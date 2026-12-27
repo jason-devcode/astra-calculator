@@ -6,7 +6,7 @@ export type Box = { readonly from: number; readonly to: number } & (
   | { readonly kind: 'row' | 'fraction' | 'power' | 'index' | 'scripts' | 'limits' | 'name' | 'named' | 'root' | 'cube-root' | 'over' | 'under' | 'accent' | 'table' | 'cells' | 'hole'; readonly parts: readonly Box[] }
 );
 
-const isOperator = (part: Box | undefined): boolean => part?.kind === 'text' && /^[+−=·×÷±∓<>≤≥≠≈∼≃≡≅→←⇒⇔↔↦∈∉∋⊂⊃⊆⊇∪∩∧∨⊕⊗∝≪≫]$/.test(part.text);
+const isOperator = (part: Box | undefined): boolean => part?.kind === 'text' && /^[+−=·×÷±∓<>≤≥≠≈∼≃≡≅→←⇒⇔↔↦∈∉∋⊂⊃⊆⊇⊊∪∩∧∨⊕⊖⊗⊙∝≪≫≜⟺⟶↪⇌⊢⊨⊩]\u0338?$/.test(part.text);
 /** Un más o un menos que no une dos cosas: abre la fila o va tras otro signo o un paréntesis. */
 function isSign(parts: readonly Box[], at: number): boolean {
   const part = parts[at]!, before = parts[at - 1];
@@ -36,7 +36,10 @@ export function draw(box: Box): HTMLElement {
   element.className = `math-${box.kind}`;
   Object.assign(element.dataset, { from: box.from, to: box.to });
   if (!('parts' in box)) {
-    element.textContent = box.text;
+    // La raya que tacha un signo la pone el CSS: pocas fuentes la centran.
+    const struck = box.text === '≠' ? '=' : /^(.)\u0338$/.exec(box.text)?.[1];
+    element.textContent = struck ?? box.text;
+    if (struck) element.classList.add('math-struck');
     if (box.kind === 'big') element.dataset['sign'] = box.text;
     if (box.kind === 'text' && /^[a-z]$/i.test(box.text)) element.classList.add('math-variable');
     if (/^[α-ωϵϕϑ]$/.test(box.text)) element.classList.add('math-greek');
@@ -63,7 +66,7 @@ export function draw(box: Box): HTMLElement {
   return element;
 }
 
-const PAIRS: Readonly<Record<string, string>> = { '(': ')', '[': ']', '{': '}', '⟨': '⟩' };
+const PAIRS: Readonly<Record<string, string>> = { '(': ')', '[': ']', '{': '}', '⟨': '⟩', '⌊': '⌋', '⌈': '⌉', '|': '|', '‖': '‖' };
 /** Desde cuántas letras de alto crecen los paréntesis. */
 const TALL = 1.5;
 
@@ -92,9 +95,12 @@ function growFences(root: HTMLElement): void {
       const fence = baseOf(part), text = fence.textContent ?? '';
       const scripts = part.querySelector<HTMLElement>(':scope > .math-index > span + span, :scope > .math-scripts > .math-pair');
       if (text === '|' && scripts && at > 0) return growBar(fence, scripts, parts[at - 1]!, parseFloat(getComputedStyle(row).fontSize));
-      if (text in PAIRS) open.push({ fence, at });
       const from = open.findLastIndex((other) => PAIRS[other.fence.textContent!] === text);
-      if (from < 0) return;
+      // Una barra abre si no hay otra abierta; si la hay, la cierra.
+      if (from < 0) {
+        if (text in PAIRS) open.push({ fence, at });
+        return;
+      }
       const start = open[from]!;
       open.length = from;
       const inside = parts.slice(start.at + 1, at).map((element) => element.firstElementChild!.getBoundingClientRect());
@@ -167,7 +173,11 @@ function placeAccents(root: HTMLElement): void {
     const top = Math.min(...inks.map(({ baseline, ascent }) => baseline - ascent));
     const lean = letters.length === 1 && isItalic(letters[0]) ? (inks[0]!.ascent * SLANT) / 2 : 0;
     const middle = (Math.min(...inks.map(({ left }) => left)) + Math.max(...inks.map(({ right }) => right))) / 2 + lean;
-    const { size, baseline, descent, left, right } = ink(mark.firstElementChild as HTMLElement);
+    const sign = mark.firstElementChild as HTMLElement;
+    const { size, baseline, descent, left, right } = ink(sign);
+    // Sobre varias letras, el acento se estira hasta cubrirlas.
+    const wide = Math.max(...inks.map((letter) => letter.right)) - Math.min(...inks.map((letter) => letter.left));
+    if (letters.length > 1 && wide > right - left) Object.assign(sign.style, { display: 'inline-block', transform: `scaleX(${(wide / (right - left)).toFixed(2)})` });
     mark.style.translate = `${((middle - (left + right) / 2) / size).toFixed(3)}em ${((top - ACCENT * size - baseline - descent) / size).toFixed(3)}em`;
   }
 }

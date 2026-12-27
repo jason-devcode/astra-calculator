@@ -192,6 +192,35 @@ test.describe('la fórmula limpia se compone como en LaTeX', () => {
       expect(open.left - marks.at(-1)!.right).toBeGreaterThan(0.02);
     }
   });
+  test('las barras de un determinante cubren la matriz, y las de un valor absoluto no crecen', async ({ page }) => {
+    const { texts: [bar, ...inside] } = await measure(page, '| \\begin { m a t r i x } a & b \\\\ c & d \\end { m a t r i x } |');
+    expect(bar!.height).toBeGreaterThan(inside[2]!.bottom - inside[0]!.top - 0.6);
+    expect(inside.at(-1)!.height).toBeCloseTo(bar!.height, 1);
+    const { texts: [plain] } = await measure(page, '| x |');
+    expect(plain!.height).toBeLessThan(1.6);
+  });
+  test('un signo tachado lleva la raya en su centro', async ({ page }) => {
+    for (const sign of ['\\ne', '\\not <']) {
+      await measure(page, `a ${sign} b`);
+      // Se fotografía el signo: la raya cruza por el medio, así que las dos mitades tienen casi la misma tinta.
+      const shot = await page.locator('.ink-formula .math-struck').screenshot();
+      const [left, right] = await page.evaluate(async (data) => {
+        const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob()), pen = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+        pen.drawImage(image, 0, 0);
+        const { data: dots } = pen.getImageData(0, 0, image.width, image.height), dark = dots[0]!;
+        const ink = [0, 0];
+        for (let i = 0; i < dots.length; i += 4) if (Math.abs(dots[i]! - dark) > 90) ink[((i / 4) % image.width) < image.width / 2 ? 0 : 1]!++;
+        return ink as [number, number];
+      }, shot.toString('base64'));
+      expect(left / right, sign).toBeGreaterThan(0.55);
+      expect(left / right, sign).toBeLessThan(1.8);
+    }
+  });
+  test('la flecha de un vector cubre sus dos letras', async ({ page }) => {
+    const { texts: [a, b, arrow] } = await measure(page, '\\vec { A B }');
+    expect(arrow!.right - arrow!.left).toBeGreaterThan((b!.right - a!.left) * 0.8);
+    expect(Math.abs((arrow!.left + arrow!.right) / 2 - (a!.left + b!.right) / 2)).toBeLessThan(0.15);
+  });
   test('una coma deja hueco detrás, salvo la decimal', async ({ page }) => {
     const gap = async (latex: string): Promise<number> => { const { texts } = await measure(page, latex); return texts[2]!.left - texts[1]!.right; };
     expect(await gap('3 , 1 4')).toBeLessThan(0.05);

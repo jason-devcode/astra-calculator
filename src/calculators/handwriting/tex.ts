@@ -1,6 +1,6 @@
 /** Del LaTeX en trozos que escribe el modelo de imagen a la fórmula dibujada y al texto que se copia. */
 import type { Box } from '@/ui/math';
-import { FUNCTIONS, goesBelow, hasLimits, isBig, textOf } from './symbols';
+import { FUNCTIONS, goesBelow, hasLimits, isBig, isSymbol, textOf } from './symbols';
 
 type Shape = Extract<Box, { parts: unknown }>['kind'];
 
@@ -77,6 +77,8 @@ export function boxOf(tokens: readonly string[]): Box {
       eat(']');
       return [box('power', box('row'), degree), box('root', argument())];
     }
+    // Un signo tachado: ≮, ⊄…
+    if (token === '\\not' && at < tokens.length && isSymbol(tokens[at]!)) return [{ kind: 'text', text: `${textOf(tokens[at]!)}\u0338`, from: at, to: at++ }];
     if (token === '\\overline') return [box('over', argument())];
     if (token === '\\underline') return [box('under', argument())];
     if (token === '\\begin') return [table()];
