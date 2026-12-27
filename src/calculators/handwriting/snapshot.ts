@@ -5,6 +5,9 @@ import { plainTone, toned, type Tone } from './tone';
 /** Con más píxeles no se lee mejor: el modelo mira 128 de alto. */
 const LARGEST = 1600;
 
+/** Cuánto se amplía un trozo pequeño, si no pasa de los píxeles de una foto entera: con rayas de tres, un igual se cierra y parece un menos. */
+const GROWN = 2;
+
 /** Lo que se guarda en memoria: de sobra para acercarse a una línea de la hoja. */
 const KEPT = 3200;
 
@@ -35,7 +38,7 @@ export async function cutOf(image: ImageBitmap, part: Frame = { left: 0, top: 0,
 export function grayOf(photo: ImageBitmap, part: Frame = { left: 0, top: 0, right: photo.width, bottom: photo.height }, tone: Tone = plainTone, largest = LARGEST): Gray & { readonly scale: number; readonly left: number; readonly top: number } {
   const left = Math.max(Math.floor(part.left), 0), top = Math.max(Math.floor(part.top), 0);
   const across = Math.max(Math.min(Math.ceil(part.right), photo.width) - left, 1), down = Math.max(Math.min(Math.ceil(part.bottom), photo.height) - top, 1);
-  const scale = Math.min(largest / Math.max(across, down), 1);
+  const side = Math.max(across, down), scale = side > largest ? largest / side : Math.max(Math.min(largest / Math.sqrt(across * down), GROWN), 1);
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(Math.round(across * scale), 1);
   canvas.height = Math.max(Math.round(down * scale), 1);

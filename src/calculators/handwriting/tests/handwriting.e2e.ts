@@ -825,6 +825,27 @@ test('una foto pasa a la hoja, se lee y se puede completar a mano', async ({ pag
   await expect(page.getByRole('button', { name: 'Cargar foto' })).toBeVisible();
 });
 
+test('de una captura oscura y con brillo se lee lo rodeado, como una sola fórmula', async ({ page }) => {
+  const dark = Buffer.from(await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1080, height: 2000 }), pen = canvas.getContext('2d')!;
+    pen.fillStyle = '#020203';
+    pen.fillRect(0, 0, 1080, 2000);
+    Object.assign(pen, { strokeStyle: '#58a8ff', shadowColor: '#2b6fff', shadowBlur: 10, lineWidth: 4, lineCap: 'round', lineJoin: 'round' });
+    // 7 = 7. Medido en una captura de verdad: rayas de 3 o 4 píxeles, a 14 una de otra, y entre ellas un brillo de 10 a 20 sobre 255.
+    pen.stroke(new Path2D('M400 300h50l-32 80M500 334h56M500 348h56M610 300h50l-32 80'));
+    return canvas.toDataURL('image/png').split(',')[1]!;
+  }), 'base64');
+  await load(page, 'Cargar foto', dark);
+  const shown = page.locator('.ink-shot'), box = (await shown.boundingBox())!, scale = Math.min(box.width / 1080, box.height / 2000), left = box.x + (box.width - 1080 * scale) / 2, top = box.y + (box.height - 2000 * scale) / 2;
+  const at = (x: number, y: number) => [left + x * scale, top + y * scale] as const;
+  await page.mouse.move(...at(60, 220));
+  await page.mouse.down();
+  for (const [x, y] of [[1020, 220], [1020, 460], [60, 460], [60, 230]] as const) await page.mouse.move(...at(x, y), { steps: 8 });
+  await page.mouse.up();
+  await expect(formula(page)).toHaveText('7=7', { timeout: 15_000 });
+  await expect(page.locator('.ink-tag')).toHaveCount(1);
+});
+
 test('de una foto con varias cosas se lee lo que se rodea, y luego otra', async ({ page }) => {
   await load(page, 'Cargar foto', await paper(page));
   const shot = page.locator('.ink-shot');

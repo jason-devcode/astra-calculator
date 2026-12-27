@@ -17,6 +17,8 @@ const BROAD = 0.04;
 const INK = 0.4;
 /** Y cuánto llega a oscurecer lo más marcado de un trozo escrito. */
 const FIRM = 0.7;
+/** Luz que se suma a los fondos oscuros antes de comparar, de 255. */
+const GLOW = 60;
 /** El papel cambia despacio: basta mirarlo reducido. */
 const SHRINK = 4;
 /** Donde hay sombra o desenfoque el boli oscurece menos, pero no menos que esta parte de lo que llega a oscurecer. */
@@ -96,7 +98,8 @@ function darkness({ width, height, light }: Gray): { dark: Float32Array; line: F
   const filled = extreme(small, extreme(small, small.light, half, lighter), half, darker);
   const paper = mean.map((value, at) => value || first[at]!), beside = paper.map((value, at) => darker(value, filled[at]!));
   const dark = new Float32Array(light.length), line = new Float32Array(light.length);
-  const contrast = (behind: number, value: number): number => Math.max(1 - (chalk ? behind / value : value / behind), 0);
+  // Sobre negro, el doble de casi nada sigue siendo casi nada: sin sumar algo de luz, el resplandor de una pantalla parecería tinta.
+  const contrast = (behind: number, value: number): number => Math.max(1 - (chalk ? (behind + GLOW) / (value + GLOW) : value / behind), 0);
   for (let y = 0, at = 0; y < height; y++) {
     const row = Math.floor(y / SHRINK) * small.width;
     for (let x = 0; x < width; x++, at++) {
