@@ -537,6 +537,67 @@ test('escribir encima de una expresión sin pararse no la levanta', async ({ pag
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('astra.handwriting.page')!).strokes.length)).toBe(4);
 });
 
+const page0 = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('astra.handwriting.page')!) as { strokes: number[][]; nibs: number[][]; figures?: { kind: string; x: number; y: number; width: number; height: number; size: number; points?: number[] }[] });
+
+test('lo seleccionado se agranda por una esquina: una expresión con su forma, una caja a su aire', async ({ page }) => {
+  await write(page, seven(60, 60), ...plus(115, 64));
+  await expect(formula(page)).toHaveText('7+');
+  const before = await page0(page), wide = (strokes: number[][]) => { const xs = strokes.flat().filter((_, i) => i % 2 === 0); return Math.max(...xs) - Math.min(...xs); };
+  const xs = before.strokes.flatMap((s) => s.filter((_, i) => i % 2 === 0)), ys = before.strokes.flatMap((s) => s.filter((_, i) => i % 2)), [right, bottom, left, top] = [Math.max(...xs), Math.max(...ys), Math.min(...xs), Math.min(...ys)];
+  await page.getByRole('button', { name: 'Seleccionar rodeando' }).click();
+  await write(page, [[75, 60]]);
+  await expect(page.getByRole('button', { name: 'Duplicar' })).toBeVisible();
+  await write(page, [[right + 12, bottom + 12], [right + 60, bottom + 40], [right + 12 + (right - left), bottom + 12 + (bottom - top)]]);
+  await expect.poll(async () => wide((await page0(page)).strokes) / wide(before.strokes)).toBeCloseTo(2, 1);
+  const after = await page0(page);
+  expect([after.strokes[0]![0], after.strokes[0]![1]].map((value, i) => Math.abs(value! - before.strokes[0]![i]!) < 6)).toEqual([true, true]); // la esquina contraria no se mueve
+  expect(after.nibs[0]![0]! / before.nibs[0]![0]!).toBeCloseTo(2, 1);
+  await expect(formula(page)).toHaveText('7+'); // se lee igual
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect.poll(async () => (await page0(page)).strokes).toEqual(before.strokes);
+
+  await page.getByRole('button', { name: 'Texto y figuras' }).click();
+  await page.getByRole('button', { name: 'Caja' }).click();
+  await write(page, [[60, 200], [100, 230], [160, 250]]);
+  await page.getByRole('button', { name: 'Seleccionar rodeando' }).click();
+  await write(page, [[60, 225]]);
+  await write(page, [[172, 262], [200, 262], [222, 262]]);
+  await expect.poll(async () => { const box = (await page0(page)).figures![0]!; return [Math.round(box.width), Math.round(box.height), Math.round(box.size * 10)]; }).toEqual([150, 50, 35]);
+
+  await page.getByRole('button', { name: 'Texto y figuras' }).click();
+  await page.getByRole('button', { name: 'Flecha' }).click();
+  await write(page, [[60, 300], [100, 300], [160, 300]]);
+  await page.getByRole('button', { name: 'Seleccionar rodeando' }).click();
+  await write(page, [[110, 300]]);
+  await write(page, [[160, 300], [180, 320], [200, 330]]); // de una flecha se mueve la punta
+  await expect.poll(async () => { const arrow = (await page0(page)).figures![1]!; return [arrow.x, arrow.y, arrow.width, arrow.height].map(Math.round); }).toEqual([60, 300, 140, 30]);
+});
+
+for (const printed of [false, true]) test(`ajustar un trazo suelto cambia lo que se lee${printed ? ', también en LaTeX' : ''}`, async ({ page }) => {
+  await write(page, ...plus(120, 100)); // un más cuya raya vertical, apartada, deja de cruzar
+  await expect(formula(page)).toHaveText('+');
+  await write(page, seven(60, 96), seven(185, 96));
+  await expect(formula(page)).toHaveText('7+7');
+  if (printed) await page.getByRole('button', { name: 'Ver esta expresión en LaTeX' }).click();
+  await page.getByRole('button', { name: 'Seleccionar rodeando' }).click();
+  await write(page, [[75, 96]]);
+  await page.getByRole('button', { name: 'Ajustar trazos' }).click();
+  const before = await page0(page);
+  await write(page, [[140, 104], [140, 60], [140, 20], [140, 4]]); // la raya vertical, muy arriba
+  await expect.poll(async () => { const { strokes } = await page0(page); return strokes.map((stroke, i) => Math.round(stroke[1]! - before.strokes[i]![1]!)); }).toEqual([0, -100, 0, 0]);
+  await expect(formula(page)).not.toHaveText('7+7'); // se ha vuelto a leer
+  await expect(page.locator('.ink-picked code')).toHaveText(/7/);
+  await expect(page.locator('.ink-tag')).toBeHidden(); // seleccionando no estorba
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect(formula(page)).toHaveText('7+7');
+  // Y un trazo se estira por su esquina sin cambiar de grosor.
+  await write(page, [[122, 120]]);
+  await write(page, [[172, 132], [185, 132], [202, 132]]);
+  await expect.poll(async () => { const { strokes, nibs } = await page0(page), [bar] = strokes; return [Math.round(Math.abs(bar!.at(-2)! - bar![0]!) / 10), nibs[0]![0]]; }).toEqual([7, before.nibs[0]![0]]);
+  await page.getByRole('button', { name: 'Hecho' }).click();
+  await expect(page.getByRole('button', { name: 'Ajustar trazos' })).toBeVisible();
+});
+
 test('en papel rayado lo escrito se apoya en la línea al parar', async ({ page }) => {
   await more(page, 'Papel');
   await page.getByRole('button', { name: 'Líneas' }).click();

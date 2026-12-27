@@ -42,7 +42,7 @@ export type Action =
   /** Añade a la hoja lo de otra: una foto, una nota. */
   | { readonly type: 'add'; readonly page: Page }
   /** Pone unos trazos en otro sitio. Con `quiet` no es un paso al deshacer: va con lo que se acaba de escribir. */
-  | { readonly type: 'move'; readonly strokes: readonly number[]; readonly to: readonly Stroke[]; readonly quiet?: true; /** Figuras que se mueven con ellos, y cómo quedan. */ readonly figures?: ReadonlyMap<Figure, Figure> }
+  | { readonly type: 'move'; readonly strokes: readonly number[]; readonly to: readonly Stroke[]; readonly quiet?: true; /** Cuánto engordan. */ readonly grows?: number; /** Los trazos de la expresión que se está ajustando: sigue siendo una, y se lee de nuevo. */ readonly together?: readonly number[]; /** Figuras que se mueven con ellos, y cómo quedan. */ readonly figures?: ReadonlyMap<Figure, Figure> }
   /** Esos trazos son una expresión, y lo que quedaba con ellos, otra u otras. */
   | { readonly type: 'bond'; readonly strokes: readonly number[]; readonly rest: readonly (readonly number[])[] }
   /** Enseña una expresión en LaTeX, o la devuelve a la letra. Lo que quedaba con ella pasa a ser otra. */
@@ -137,8 +137,13 @@ export function reduce(state: State, action: Action): State {
     }
     case 'move': {
       const to = new Map(action.strokes.map((i, k) => [i, action.to[k]!]));
-      const next = { ...page, strokes: page.strokes.map((stroke, i) => to.get(i) ?? stroke), ...(page.figures && { figures: page.figures.map((figure) => action.figures?.get(figure) ?? figure) }) };
-      return action.quiet ? { ...state, page: next } : turn(next);
+      const { grows = 1 } = action, nibs = grows === 1 ? page.nibs : page.nibs.map((nib, i) => (nib && to.has(i) ? { ...nib, size: Math.min(Math.max(nib.size * grows, 0.1), 500) } : nib));
+      const next = { ...page, nibs, strokes: page.strokes.map((stroke, i) => to.get(i) ?? stroke), ...(page.figures && { figures: page.figures.map((figure) => action.figures?.get(figure) ?? figure) }) };
+      if (action.quiet) return { ...state, page: next };
+      if (!action.together) return turn(next);
+      const { together } = action, fresh = rebond(next, together, []);
+      // El LaTeX escrito a mano taparía lo que se acaba de ajustar.
+      return turn({ ...fresh, words: fresh.words.flatMap(({ typed, ...word }): Word[] => (typed === undefined || !same(word.strokes, together) ? [{ ...word, ...(typed !== undefined && { typed }) }] : word.said || word.printed ? [word] : [])) });
     }
     case 'bond': return turn(rebond(page, action.strokes, action.rest));
     case 'print': {

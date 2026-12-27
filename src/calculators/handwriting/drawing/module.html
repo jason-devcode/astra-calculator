@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><title>Módulo · Escritura · Dibujo</title></head>
+<body>
+<main>
+<h1>Escritura: seleccionar y dibujar</h1>
+<p>Parte del módulo <a href="../module.html">Escritura</a>. El papel y las expresiones, en <a href="../paper/module.html">Papel</a>.</p>
+<section id="handwriting-drawing-files" data-kind="map">
+  <h2>Archivos</h2>
+  <table>
+    <tr><td><code>figures.ts</code></td><td>Texto, flechas, líneas, cajas, círculos, rombos y globos.</td></tr>
+    <tr><td><code>transform.ts</code></td><td>Mover y cambiar de tamaño, y qué hace cada esquina.</td></tr>
+    <tr><td><code>carry.ts</code></td><td>Coger una expresión por su asa, o manteniéndola pulsada.</td></tr>
+  </table>
+</section>
+<section id="handwriting-select" data-kind="rules">
+  <h2>Seleccionar y cambiar</h2>
+  <ul>
+    <li>Rodear selecciona trazos; arrastrados, se vuelve a decidir de qué expresión son. Un toque selecciona la expresión entera.</li>
+    <li>Una expresión se mueve sin cambiar de herramienta (<code>carry.ts</code>): arrastrando el asa que tiene junto a «TeX», o manteniéndola pulsada 0,45 segundos con el lápiz o la mano. Se levanta con sombra, deja su hueco a trazos y sigue al dedo, en letra o en LaTeX. Con un lápiz de verdad solo vale el asa, o la mano: pararse es pensar.</li>
+    <li>Lo seleccionado se cambia de tamaño por sus esquinas (<code>transform.ts</code>). Las expresiones, los textos y las selecciones mezcladas conservan su forma y engordan con ella; una figura sola se deforma sin engordar, y de una flecha o una línea se mueve cada punta. Dentro del recuadro se mueve, aunque sea diminuto.</li>
+    <li>«Ajustar trazos» deja mover, estirar o borrar cada trazo de la expresión seleccionada, con su LaTeX a la vista mientras se vuelve a leer. Si estaba en LaTeX, enseña la letra. La expresión sigue siendo una aunque un trazo se aleje, y se olvida lo que se hubiera escrito a mano, que taparía el ajuste.</li>
+  </ul>
+</section>
+<section id="handwriting-figures" data-kind="rules">
+  <h2>Texto y figuras</h2>
+  <ul>
+    <li>Acompañan a las fórmulas sin tocarlas. Van en <code>page.figures</code>, aparte de los trazos: el lector no las recibe, no cuentan para separar expresiones ni salen en el LaTeX. Rodear una fórmula con una caja no cambia lo que se lee.</li>
+    <li>Una figura se dibuja arrastrando de un punto a otro; un toque sin arrastrar no deja nada. Su línea tiene el grosor del lápiz elegido.</li>
+    <li>El texto se escribe donde se toca, en un campo puesto sobre el papel, y queda al salir de él. Tocarlo otra vez con la misma herramienta, o dos veces al seleccionar, lo abre. Vacío, desaparece. Si el teclado lo tapara, el papel sube.</li>
+    <li>Se seleccionan, mueven, duplican, borran y deshacen igual que los trazos, y juntos. Si solo hay figuras seleccionadas, no se ofrece nada de LaTeX. El imán no las mueve.</li>
+    <li>Son de su capa: se ocultan, guardan, exportan y descargan en la imagen con ella.</li>
+  </ul>
+</section>
+</main>
+</body>
+</html>

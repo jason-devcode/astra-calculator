@@ -90,8 +90,11 @@ const t = texts(manifest.id, es);
       <button type="button" class="key ink-only" data-do="print" data-show="printed=false" {...mark({ text: t('print') })}>{textOf(t('print'))}</button>
       <button type="button" class="key ink-only" data-do="print" data-show="printed" {...mark({ text: t('print.back') })} hidden>{textOf(t('print.back'))}</button>
       <button type="button" class="key ink-only" data-do="unite" {...mark({ text: t('picked.unite'), title: t('picked.unite.why') })}>{textOf(t('picked.unite'))}</button>
-      <button type="button" class="key" data-do="twin" {...mark({ text: t('picked.twin') })}>{textOf(t('picked.twin'))}</button>
-      <button type="button" class="key" data-do="drop" {...mark({ text: t('picked.drop') })}>{textOf(t('picked.drop'))}</button>
+      <button type="button" class="key" data-do="adjust:on" data-show="loosable" {...mark({ text: t('loose'), title: t('loose.why') })} hidden>{textOf(t('loose'))}</button>
+      <code data-show="isLoose" data-text="latex" hidden></code>
+      <button type="button" class="key" data-do="adjust:off" data-show="isLoose" {...mark({ text: t('loose.done') })} hidden>{textOf(t('loose.done'))}</button>
+      <button type="button" class="key" data-do="twin" data-show="whole" {...mark({ text: t('picked.twin') })}>{textOf(t('picked.twin'))}</button>
+      <button type="button" class="key" data-do="drop" data-enabled="droppable" {...mark({ text: t('picked.drop') })}>{textOf(t('picked.drop'))}</button>
     </div>
     <div class="ink-chips" data-show="chipped" data-each="chips"><template><div class="ink-tag">
       <button type="button" data-set="do=action" {...mark({ label: t('peek'), title: t('peek') })}>TeX</button>

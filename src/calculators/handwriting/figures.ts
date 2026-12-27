@@ -1,5 +1,6 @@
 /** Texto y figuras para acompañar a las fórmulas. No son trazos: el lector no los ve ni cuentan para separar expresiones. */
 import { frameOf, type Frame, type Stroke } from './ink';
+import { changeX, changeY, growth, type Change } from './transform';
 
 export const SHAPES = ['arrow', 'line', 'box', 'ellipse', 'diamond', 'bubble'] as const;
 export type Shape = (typeof SHAPES)[number];
@@ -44,7 +45,17 @@ export function drawn(kind: Shape, from: readonly [number, number], to: readonly
   if (kind === 'arrow' || kind === 'line') return { kind, x: ax, y: ay, width: bx - ax, height: by - ay, size };
   return { kind, x: Math.min(ax, bx), y: Math.min(ay, by), width: Math.abs(bx - ax), height: Math.abs(by - ay), size };
 }
-export const moveFigure = (figure: Figure, dx: number, dy: number): Figure => ({ ...figure, x: figure.x + dx, y: figure.y + dy });
+/** La misma figura, movida o con otro tamaño. */
+export function changeFigure(figure: Figure, change: Change): Figure {
+  return { ...figure, x: changeX(change, figure.x), y: changeY(change, figure.y), width: figure.width * change.wide, height: figure.height * change.high, size: figure.size * growth(change) };
+}
+/** Las puntas que se pueden mover por separado: x0, y0, x1, y1… */
+export const pointsOfFigure = (figure: Figure): number[] => (figure.kind === 'arrow' || figure.kind === 'line' ? [figure.x, figure.y, figure.x + figure.width, figure.y + figure.height] : []);
+/** Con una de sus puntas en otro sitio. */
+export function withPoint(figure: Figure, at: number, x: number, y: number): Figure {
+  if (at === 0) return { ...figure, x, y, width: figure.x + figure.width - x, height: figure.y + figure.height - y };
+  return { ...figure, width: x - figure.x, height: y - figure.y };
+}
 
 /** Si un punto la toca: su línea, o cualquier parte de un texto. */
 export function touchesFigure(figure: Figure, x: number, y: number, reach: number, touched: (strokes: readonly Stroke[], x: number, y: number, reach: number) => readonly number[]): boolean {
