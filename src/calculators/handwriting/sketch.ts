@@ -3,8 +3,9 @@ import { getStroke } from 'perfect-freehand';
 import type { Dispose } from '@/core/contracts';
 import { paintPrint, type Print } from '@/ui/math-print';
 import { frameOf, heightOf, widthOf, type Frame, type Nib, type Stroke } from './ink';
-import { frameOfFigure, LEADING, linesOfFigure, type Figure } from './figures';
+import { detailsOf, frameOfFigure, LEADING, linesOfFigure, planesOf, type Figure } from './figures';
 import { linesOf, marginOf, type Paper } from './paper';
+import type { Plane } from './plane';
 import type { Change } from './transform';
 import { meets, seen, type View } from './view';
 
@@ -79,10 +80,11 @@ const PLAIN: Nib = { size: 5 };
 const LOUPE = 128, GROWS = 1.6, RISE = 112;
 
 export const fontOf = (size: number): string => `${size}px system-ui, sans-serif`;
+const CLOSED: ReadonlySet<Figure['kind']> = new Set(['box', 'ellipse', 'diamond', 'bubble', 'triangle']);
 /** Los bordes ya calculados de los trazos de dibujo. */
 const drawings = new WeakMap<Figure, Path2D>();
 /** Una figura, del color que tenga puesto el lápiz. */
-function paintFigure(pen: CanvasRenderingContext2D, figure: Figure): void {
+function paintFigure(pen: CanvasRenderingContext2D, figure: Figure, planes: readonly Plane[]): void {
   if (figure.kind === 'text') {
     pen.font = fontOf(figure.size);
     pen.textBaseline = 'alphabetic';
@@ -95,12 +97,25 @@ function paintFigure(pen: CanvasRenderingContext2D, figure: Figure): void {
     return pen.fill(path);
   }
   Object.assign(pen, { strokeStyle: pen.fillStyle, lineWidth: figure.size, lineCap: 'round', lineJoin: 'round' });
-  for (const line of linesOfFigure(figure)) {
+  const trace = (line: Stroke, closed: boolean): void => {
     pen.beginPath();
     for (let i = 0; i < line.length; i += 2) pen.lineTo(line[i]!, line[i + 1]!);
-    if (figure.kind !== 'arrow' && figure.kind !== 'line') pen.closePath();
+    if (closed) pen.closePath();
     pen.stroke();
+  };
+  const { thin, faint, labels } = detailsOf(figure, planes), alpha = pen.globalAlpha;
+  Object.assign(pen, { lineWidth: figure.size * 0.3, globalAlpha: alpha * 0.35 });
+  for (const line of faint) trace(line, false);
+  Object.assign(pen, { lineWidth: figure.size * 0.5, globalAlpha: alpha });
+  for (const line of thin) trace(line, false);
+  pen.lineWidth = figure.size;
+  for (const line of linesOfFigure(figure)) trace(line, CLOSED.has(figure.kind));
+  Object.assign(pen, { textAlign: 'center', textBaseline: 'middle' });
+  for (const { text, x, y, size, slanted } of labels) {
+    pen.font = slanted ? `italic ${size}px 'Noto Serif', serif` : fontOf(size);
+    pen.fillText(text, x, y);
   }
+  pen.textAlign = 'start';
 }
 
 export function createSketch(host: HTMLElement, sheet: () => Sheet): Sketch {
@@ -209,12 +224,13 @@ export function createSketch(host: HTMLElement, sheet: () => Sheet): Sketch {
   }
   function paintInk(pen: CanvasRenderingContext2D, { strokes, nibs, clean, figures = [] }: Inked, visible: Frame, fading: ReadonlySet<number>, picked: Sheet['picked']): void {
     const typeset = new Set(clean.flatMap((formula) => formula.strokes));
+    const planes = planesOf(figures).map((plane) => (picked?.figures.get(plane) ?? plane) as Plane);
     for (const figure of figures) {
       const moved = picked?.figures.get(figure);
       if (figure === hidden || (!moved && !meets(frameOfFigure(figure), visible))) continue;
       pen.save();
       if (moved) pen.fillStyle = getComputedStyle(host).getPropertyValue('--picked');
-      paintFigure(pen, moved ?? figure);
+      paintFigure(pen, moved ?? figure, planes);
       pen.restore();
     }
     const held = new Set<number>(); // los de fórmulas elegidas enteras: se mueven como se ven, en LaTeX
@@ -289,11 +305,11 @@ export function createSketch(host: HTMLElement, sheet: () => Sheet): Sketch {
   function paintTop(): void {
     clear(top);
     if (drafting) {
-      const { view } = sheet();
+      const { view, figures = [] } = sheet();
       top.pen.save();
       top.pen.scale(view.zoom, view.zoom);
       top.pen.translate(-view.x, -view.y);
-      paintFigure(top.pen, drafting);
+      paintFigure(top.pen, drafting, planesOf(figures));
       top.pen.restore();
     }
     if (ring) {

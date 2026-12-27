@@ -38,7 +38,7 @@ const t = texts(manifest.id, es);
     <div><span {...mark({ text: t('aid') })}>{textOf(t('aid'))}</span><Segmented label={t('aid')} name="aid" options={[{ value: 'loupe', text: t('aid.loupe') }, { value: 'offset', text: t('aid.offset') }, { value: 'none', text: t('aid.none') }]} /></div>
   </div>
   <div class="ink-panel ink-shapes" data-show="panel=shapes" role="group" {...mark({ label: t('shapes') })} hidden>
-    {([['text', 'M5 6V4h14v2M12 4v16M9 20h6'], ['arrow', 'M5 19 19 5M10 5h9v9'], ['line', 'M5 19 19 5'], ['box', 'M4 6h16v12H4z'], ['ellipse', 'M3 12a9 7 0 1 0 18 0 9 7 0 1 0-18 0'], ['diamond', 'M12 3l9 9-9 9-9-9z'], ['bubble', 'M4 4h16v12h-9l-5 4v-4H4z']] as const).map(([name, d]) => (
+    {([['text', 'M5 6V4h14v2M12 4v16M9 20h6'], ['arrow', 'M5 19 19 5M10 5h9v9'], ['line', 'M5 19 19 5'], ['box', 'M4 6h16v12H4z'], ['ellipse', 'M3 12a9 7 0 1 0 18 0 9 7 0 1 0-18 0'], ['diamond', 'M12 3l9 9-9 9-9-9z'], ['bubble', 'M4 4h16v12h-9l-5 4v-4H4z'], ['triangle', 'M12 4 21 19H3z'], ['angle', 'M19 5 4 19h16M10 13.5a8 8 0 0 1 2 5.5'], ['plane', 'M12 21V3M9 6l3-3 3 3M3 12h18M18 9l3 3-3 3M7 11v2M16 11v2M11 7.5h2M11 16.5h2'], ['vector', 'M5 20 19 8M13.5 8H19v5.5M5 6h7M10 4l2 2-2 2']] as const).map(([name, d]) => (
       <button type="button" class="icon-button" data-do={`tool:${name}`} data-pressed={`tool=${name}`} {...mark({ label: t(`shape.${name}`), title: t(`shape.${name}`) })}><Icon drawing={{ d }} /></button>
     ))}
   </div>
@@ -92,6 +92,25 @@ const t = texts(manifest.id, es);
     <p class="ink-hint" data-show="blankWrite" {...mark({ text: t('hint') })}>{textOf(t('hint'))}</p>
     <p class="ink-hint" data-show="blankDraw" {...mark({ text: t('hint.draw') })} hidden>{textOf(t('hint.draw'))}</p>
     <div class="ink-picked" data-set="ink=hasInk" data-show="hasPicked" role="group" {...mark({ label: t('picked') })} hidden>
+      <div class="ink-props" data-show="isCorners" hidden>
+        <Segmented label={t('marks')} name="marks" options={[{ value: 'none', text: t('marks.none') }, { value: 'letters', text: t('marks.letters') }, { value: 'degrees', text: t('marks.degrees') }]} />
+        <div data-show="lettered">
+          <label><span {...mark({ text: t('letter.first') })}>{textOf(t('letter.first'))}</span><input type="text" inputmode="text" maxlength="12" autocapitalize="off" autocomplete="off" data-value="letter0" data-input="letter:0" /></label>
+          <label><span {...mark({ text: t('letter.second') })}>{textOf(t('letter.second'))}</span><input type="text" inputmode="text" maxlength="12" autocapitalize="off" autocomplete="off" data-value="letter1" data-input="letter:1" data-show="isTriangle" /></label>
+          <label><span {...mark({ text: t('letter.third') })}>{textOf(t('letter.third'))}</span><input type="text" inputmode="text" maxlength="12" autocapitalize="off" autocomplete="off" data-value="letter2" data-input="letter:2" data-show="isTriangle" /></label>
+        </div>
+      </div>
+      <div class="ink-props" data-show="isPlane" hidden>
+        <div><label><span {...mark({ text: t('plane.across') })}>{textOf(t('plane.across'))}</span><input type="text" inputmode="numeric" maxlength="12" autocapitalize="off" autocomplete="off" data-value="across" data-input="divide:across" /></label><label><span {...mark({ text: t('plane.up') })}>{textOf(t('plane.up'))}</span><input type="text" inputmode="numeric" maxlength="12" autocapitalize="off" autocomplete="off" data-value="up" data-input="divide:up" /></label><label><span {...mark({ text: t('plane.nameX') })}>{textOf(t('plane.nameX'))}</span><input type="text" inputmode="text" maxlength="12" autocapitalize="off" autocomplete="off" data-value="nameX" data-input="axis:0" /></label><label><span {...mark({ text: t('plane.nameY') })}>{textOf(t('plane.nameY'))}</span><input type="text" inputmode="text" maxlength="12" autocapitalize="off" autocomplete="off" data-value="nameY" data-input="axis:1" /></label></div>
+        <div class="ink-toggles"><button type="button" class="key" data-do="flip:grid" data-pressed="grid" {...mark({ text: t('plane.grid') })}>{textOf(t('plane.grid'))}</button><button type="button" class="key" data-do="flip:numbers" data-pressed="numbers" {...mark({ text: t('plane.numbers') })}>{textOf(t('plane.numbers'))}</button><button type="button" class="key" data-do="flip:positive" data-pressed="positive" {...mark({ text: t('plane.positive') })}>{textOf(t('plane.positive'))}</button></div>
+        <div class="ink-toggles"><button type="button" class="key" data-do="addVector" {...mark({ text: t('plane.vector') })}>{textOf(t('plane.vector'))}</button></div>
+      </div>
+      <div class="ink-props" data-show="isVector" hidden>
+        <div><label><span {...mark({ text: t('vector.name') })}>{textOf(t('vector.name'))}</span><input type="text" inputmode="text" maxlength="12" autocapitalize="off" autocomplete="off" data-value="vectorName" data-input="vectorName" /></label></div>
+        <div data-show="onPlane"><label><span {...mark({ text: t('vector.ax') })}>{textOf(t('vector.ax'))}</span><input type="text" inputmode="decimal" maxlength="12" autocapitalize="off" autocomplete="off" data-value="ax" data-input="end:ax" /></label><label><span {...mark({ text: t('vector.ay') })}>{textOf(t('vector.ay'))}</span><input type="text" inputmode="decimal" maxlength="12" autocapitalize="off" autocomplete="off" data-value="ay" data-input="end:ay" /></label><label><span {...mark({ text: t('vector.bx') })}>{textOf(t('vector.bx'))}</span><input type="text" inputmode="decimal" maxlength="12" autocapitalize="off" autocomplete="off" data-value="bx" data-input="end:bx" /></label><label><span {...mark({ text: t('vector.by') })}>{textOf(t('vector.by'))}</span><input type="text" inputmode="decimal" maxlength="12" autocapitalize="off" autocomplete="off" data-value="by" data-input="end:by" /></label></div>
+        <div class="ink-toggles" data-show="onPlane"><button type="button" class="key" data-do="parts" data-pressed="parts" {...mark({ text: t('vector.parts') })}>{textOf(t('vector.parts'))}</button></div>
+      </div>
+      <div class="ink-props ink-greek" data-show="greeked" role="group" {...mark({ label: t('greek') })} hidden>{['α', 'β', 'γ', 'δ', 'θ', 'φ', 'λ', 'μ', 'π', 'ω'].map((letter) => <button type="button" class="key" data-do={`greek:${letter}`}>{letter}</button>)}</div>
       <button type="button" class="key ink-only" data-do="print" data-show="printed=false" {...mark({ text: t('print') })}>{textOf(t('print'))}</button>
       <button type="button" class="key ink-only" data-do="print" data-show="printed" {...mark({ text: t('print.back') })} hidden>{textOf(t('print.back'))}</button>
       <button type="button" class="key ink-only" data-do="unite" {...mark({ text: t('picked.unite'), title: t('picked.unite.why') })}>{textOf(t('picked.unite'))}</button>

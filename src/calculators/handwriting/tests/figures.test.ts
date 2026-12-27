@@ -16,9 +16,9 @@ describe('las figuras', () => {
     expect(drawn('box', [100, 80], [40, 20], 3)).toEqual({ kind: 'box', x: 40, y: 20, width: 60, height: 60, size: 3 });
     expect(drawn('arrow', [100, 80], [40, 20], 3)).toMatchObject({ x: 100, y: 80, width: -60, height: -60 });
   });
-  it('ninguna se sale de lo arrastrado, salvo la punta de una flecha', () => fc.assert(fc.property(
+  it('ninguna se sale de lo arrastrado, salvo las puntas de flecha, y un ángulo, que lleva su otro lado a la derecha', () => fc.assert(fc.property(
     fc.constantFrom(...SHAPES), fc.integer({ min: -500, max: 500 }), fc.integer({ min: -500, max: 500 }), fc.integer({ min: 5, max: 400 }), fc.integer({ min: 5, max: 400 }), (kind, x, y, width, height) => {
-      const { left, top, right, bottom } = frameOfFigure(drawn(kind, [x, y], [x + width, y + height], 3)), over = kind === 'arrow' ? 20 : 0.01;
+      const { left, top, right, bottom } = frameOfFigure(drawn(kind, [x, y], [x + width, y + height], 3)), over = kind === 'arrow' || kind === 'vector' || kind === 'plane' ? 20 : kind === 'angle' ? 1e4 : 0.01;
       expect(Math.min(left - x, top - y, x + width - right, y + height - bottom)).toBeGreaterThanOrEqual(-over);
     },
   )));
