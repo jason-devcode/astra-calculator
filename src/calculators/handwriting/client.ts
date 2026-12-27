@@ -29,6 +29,7 @@ import { createReader } from './reader';
 import { blank, fromImage, type Reading } from './reading';
 import { createScribe, lookAlong } from './scribe';
 import { createSketch, fontOf, type Inked, type Sheet, type Typeset } from './sketch';
+import { cursorFor, type Grip, type Over } from './cursor';
 import { changeStroke, cornersOf, growth, resized, shifted, still, type Change } from './transform';
 import { placeOf } from './typeset';
 import { choicesFor, isDoubtful } from './view-model';
@@ -148,6 +149,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
       ...lens.view, empty: !any && !live && !writing && !lens.open, filled: any && !lens.open, readable: Boolean(reading.latex) && (filled || lens.open), canUndo: past.length > 0 && !lens.open, canRedo: next.length > 0 && !lens.open, tool: tool === 'pen' ? size : tool, hasPicked: (picked.size + pickedFigures.size > 0 || loose !== null) && !lifted && !lens.open, hasInk: picked.size > 0 && !loose, isLoose: loose !== null, whole: !loose, loosable: !loose && pickedGroup() !== undefined, droppable: picked.size + pickedFigures.size > 0, isPen: tool === 'pen', sketching, scribing: !sketching, blankDraw: sketching && blankPage, blankWrite: !sketching && blankPage, panel, zooming, unfolded: unfolded(), chips, chipped: !lens.open && !live && ((tool === 'pen' && !sketching) || tool === 'hand'), peeking: peeking && !lens.open && Boolean(reading.latex), full: full && !lens.open, barred: !full || lens.open, isMenu: panel === 'menu' || panel === 'paper' || panel === 'layers', isShaping: panel === 'shapes' || tool === 'text' || SHAPES.some((name) => name === tool), neat, cleaned, printed: isPrinted(store.state.page, picked.size ? pickedOnes() : current()), ...layerRows(book), kind: paper.kind, gap: paper.gap, ruled: paper.kind !== 'blank', magnet: paper.magnet, look: paper.notebook ? 'notebook' : 'plain', aid, zoom: `${Math.round(eye().zoom * 100)} %`, paper: !lens.open, choosing: chosen !== undefined, typing: typing && filled && !lens.open, editable: current().length > 0 && !lens.open, latex: typed() ?? reading.latex,
       choices: chosen === undefined ? none : choicesFor(reading.options(chosen)), status: status && i18n.t(status), reader: watcher.ready ? 'image' : 'strokes',
     });
+    aim();
     if (peeking && cardFormula.firstElementChild) settle(cardFormula);
     placeChips();
   }
@@ -442,6 +444,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     zoom: (factor, x, y) => { if (!carrying) look(zoomed(eye(), factor, x, y)); },
     holds: () => tool === 'hand',
     writes: () => live,
+    grip(now) { grip = now; aim(); },
     tap(x, y) {
       if (carrying) return;
       const thing = thingAt(...toPaper(eye(), [x, y]) as [number, number]);
@@ -656,11 +659,33 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   /** El asa que hay ahí, si hay alguna. */
   function handleAt(x: number, y: number): { corner?: number; point?: number } | undefined {
     if (!picked.size && !pickedFigures.size) return undefined;
-    const box = joined([...[...picked].map((stroke) => frameOf([stroke])), ...[...pickedFigures].map(frameOfFigure)]), { zoom } = eye();
+    const box = pickedBox(), { zoom } = eye();
     const [near] = handlesOf(aired(box), [...pickedFigures]).map((each) => ({ ...each, far: Math.hypot(each.x - x, each.y - y) * zoom })).sort((a, b) => a.far - b.far);
     // Dentro de lo seleccionado se mueve, aunque sea tan pequeño que las asas queden encima.
     const inner = near?.corner !== undefined && x > box.left && x < box.right && y > box.top && y < box.bottom;
     return near && near.far < GRAB && !inner ? near : undefined;
+  }
+  /** Si ahí se coge lo seleccionado. */
+  function onPicked(x: number, y: number): boolean {
+    if (!picked.size && !pickedFigures.size) return false;
+    const { left, right, top, bottom } = pickedBox(), air = NEAR / eye().zoom;
+    return x > left - air && x < right + air && y > top - air && y < bottom + air;
+  }
+  const pickedBox = (): Frame => joined([...[...picked].map((stroke) => frameOf([stroke])), ...[...pickedFigures].map(frameOfFigure)]);
+  /** Por dónde va el ratón sin pulsar, y si algo lo tiene cogido para mover el papel. */
+  let hover: readonly [number, number] | null = null, grip: Grip | undefined, aiming = 0;
+  function overAt(x: number, y: number): Over | undefined {
+    const handle = handleAt(x, y);
+    if (handle) return handle;
+    if (loose) return touchedLoose(x, y).length ? 'picked' : undefined;
+    return onPicked(x, y) ? 'picked' : thingAt(x, y) ? 'thing' : undefined;
+  }
+  /** Pone el cursor que toca. Mientras se arrastra algo, se queda el que había. */
+  function aim(): void {
+    if (drag && !carrying) return;
+    const over = hover && tool === 'select' && !lens.open ? overAt(...toPaper(eye(), hover) as [number, number]) : undefined;
+    const cursor = cursorFor({ tool, reach: ERASER, over, grip: carrying ? 'moving' : grip });
+    if (host.style.cursor !== cursor) host.style.cursor = cursor;
   }
   /** Los trazos sueltos que hay ahí, primero el más corto: es el que cuesta más acertar. */
   function touchedLoose(x: number, y: number): number[] {
@@ -670,7 +695,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   /** Rodea para elegir, o arrastra lo elegido. Un toque elige la expresión entera. */
   function choose({ points }: Trail, done: boolean): void {
     const paperPoints = toPaper(eye(), points), [sx, sy] = paperPoints as [number, number], [x, y] = paperPoints.slice(-2) as [number, number];
-    const { strokes } = store.state.page, chosenNow = pickedOnes();
+    const { strokes } = store.state.page;
     if (loose && points.length <= 4 && !drag) {
       const [hit] = handleAt(sx, sy) ? [] : touchedLoose(sx, sy);
       if (hit !== undefined) {
@@ -680,15 +705,14 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
       } else if (!handleAt(sx, sy)) select([]);
     }
     if (points.length <= 4 && !drag && picked.size + pickedFigures.size) {
-      const box = joined([...chosenNow.map((i) => frameOf([strokes[i]!])), ...[...pickedFigures].map(frameOfFigure)]), { left, right, top, bottom } = box, air = NEAR / eye().zoom;
+      const box = pickedBox();
       const near = handleAt(sx, sy);
       if (near) drag = { x: sx, y: sy, change: still, box, ...(near.corner !== undefined ? { corner: near.corner } : { point: near.point! }) };
-      else if (sx > left - air && sx < right + air && sy > top - air && sy < bottom + air) {
+      else if (onPicked(sx, sy)) {
         // Dentro del recuadro puede haber otra cosa, como un vector en su plano: si se coge ella, se mueve ella.
-        const thing = loose ? undefined : thingAt(sx, sy), onPicked = [...pickedFigures].some((figure) => touchesFigure(figure, sx, sy, NEAR / 2 / eye().zoom, touched));
-        if (thing && !onPicked && !isGroup(thing) && thing.kind !== 'plane' && !pickedFigures.has(thing)) select([], [thing]);
-        const now = [...[...picked].map((stroke) => frameOf([stroke])), ...[...pickedFigures].map(frameOfFigure)];
-        drag = { x: sx, y: sy, change: still, box: joined(now) };
+        const thing = loose ? undefined : thingAt(sx, sy), grabbed = [...pickedFigures].some((figure) => touchesFigure(figure, sx, sy, NEAR / 2 / eye().zoom, touched));
+        if (thing && !grabbed && !isGroup(thing) && thing.kind !== 'plane' && !pickedFigures.has(thing)) select([], [thing]);
+        drag = { x: sx, y: sy, change: still, box: pickedBox() };
       }
     }
     if (drag) {
@@ -830,7 +854,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
       else select([]);
       readPage();
       settleSoon();
-      setTimeout(() => { carrying = false; }); // el lápiz y los gestos aún tienen que enterarse de que se ha soltado
+      setTimeout(() => { carrying = false; aim(); }); // el lápiz y los gestos aún tienen que enterarse de que se ha soltado
     },
   });
   const stopPen = bindPen(host, {
@@ -1167,6 +1191,13 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     if (panel) open('');
   }, { signal: stop.signal, capture: true });
   host.addEventListener('mousedown', (event) => event.preventDefault(), { signal: stop.signal });
+  // Una vez por fotograma. Un dedo no tiene cursor.
+  host.addEventListener('pointermove', (event) => {
+    if (event.pointerType === 'touch' || event.buttons) return;
+    const { left, top } = host.getBoundingClientRect();
+    hover = [event.clientX - left, event.clientY - top];
+    aiming ||= requestAnimationFrame(() => { aiming = 0; aim(); });
+  }, { signal: stop.signal });
   field.addEventListener('input', placeField, { signal: stop.signal });
   field.addEventListener('blur', finish, { signal: stop.signal });
   field.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.stopPropagation(); field.blur(); } }, { signal: stop.signal });
@@ -1230,6 +1261,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     stop.abort();
     stopPen();
     stopCarry();
+    cancelAnimationFrame(aiming);
     stopGestures();
     stopActions();
     stopLanguage();

@@ -12,7 +12,7 @@
 .ink-page[data-look='notebook'] { --rule: #a9c4e4; --margin: #e08a8a; --picked: #c2410c; background: #fdfaf0; color: #1c2f6b; }
 .ink-page[data-look='print'] { --rule: #c9d3df; --picked: #1f3f8f; background: #fff; color: #10151f; }
 .ink-page[data-look='notebook'] .ink-hint { color: #4c5a86; }
-.ink-canvas { position: absolute; inset: 0; touch-action: none; cursor: crosshair; }
+.ink-canvas { position: absolute; inset: 0; touch-action: none; }
 .ink-canvas canvas { position: absolute; inset: 0; }
 /* En su franja, sin tapar el papel. */
 .ink-pens { display: flex; flex-shrink: 0; justify-content: center; height: 40px; }

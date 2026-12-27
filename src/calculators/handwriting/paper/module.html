@@ -14,6 +14,7 @@
     <tr><td><code>view.ts</code>, <code>gestures.ts</code></td><td>Qué parte del papel se ve, y moverse por él.</td></tr>
     <tr><td><code>group.ts</code>, <code>scribe.ts</code>, <code>memory.ts</code></td><td>Qué trazos forman cada expresión, leerlas una a una y recordarlo.</td></tr>
     <tr><td><code>paper.ts</code>, <code>magnet.ts</code></td><td>Cuadrícula, líneas y cuaderno, y apoyar lo escrito en ellas.</td></tr>
+    <tr><td><code>cursor.ts</code></td><td>El cursor del ratón.</td></tr>
     <tr><td><code>typeset.ts</code></td><td>Sitio y tamaño de cada fórmula en limpio.</td></tr>
   </table>
 </section>
@@ -28,6 +29,7 @@
     <li>Cada expresión leída lleva encima un botón «TeX» con su vista previa: la fórmula, su código y copiar, pasar a LaTeX o corregir. Se cierra con su aspa, tocando el papel o con Escape. Así no hace falta lo de abajo. Va a la izquierda, donde no estorba para seguir escribiendo, y solo con el lápiz o la mano. Al moverse por el papel se recolocan sin rehacerse.</li>
     <li>Todo se guarda solo y vuelve como estaba: capas, papel, vista, herramienta, lo recogido y la pantalla completa. Un texto a medias se guarda al salir. No se guardan los pasos de deshacer.</li>
     <li>«Exportar» lleva a un <code>.json</code> la sesión entera: las capas y todo lo de <code>DESK</code> (<code>client.ts</code>). Al importarla ocupa el lugar de lo que hay, y deshacer devuelve lo escrito antes. Si en esta pantalla no se viera nada, busca lo escrito.</li>
+    <li>Con ratón, el cursor dice qué hará el clic: cruz al escribir o dibujar, un círculo del alcance de la goma, mano al mover el papel (también con espacio o el botón central) y barra en los textos. Al seleccionar es una flecha, que cambia sobre lo que se puede coger, mover o estirar.</li>
     <li>Los avisos flotan arriba y no ocupan sitio cuando no hay.</li>
   </ul>
 </section>
