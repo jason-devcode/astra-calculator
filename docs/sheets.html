@@ -40,7 +40,7 @@
     <tr><td><code>notes.json</code></td><td>Lo mismo para un programa, con los trazos en <code>data</code> y <code>reviewed</code>. Para entrenar un lector valen solo las revisadas: en las demás el LaTeX puede estar mal.</td></tr>
     <tr><td><code>images/</code></td><td>El recorte original de cada nota, sin los ajustes de la cámara ni los datos de la foto.</td></tr>
   </table>
-  <p>La app instalada de Android no descarga lo que crea la propia página, así que allí no se ofrece. Está en <a href="tasks.html#task-handwriting">tareas</a>.</p>
+  <p>La app instalada de Android no descarga lo que crea la propia página: el archivo pasa a trozos a <code>src-tauri/android/Files.kt</code>, que pregunta dónde guardarlo. Es la única función propia que se da a la página, y solo escribe donde elige el usuario.</p>
 </section>
 </main>
 </body>
