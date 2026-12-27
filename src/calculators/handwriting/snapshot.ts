@@ -1,5 +1,6 @@
 import type { Frame } from './ink';
 import type { Gray } from './photo';
+import { plainTone, toned, type Tone } from './tone';
 
 /** Con más píxeles no se lee mejor: el modelo mira 128 de alto. */
 const LARGEST = 1600;
@@ -17,10 +18,10 @@ export async function openPhoto(file: Blob): Promise<ImageBitmap> {
 }
 
 /** La luz de cada píxel de la foto, o de una parte. */
-export function grayOf(photo: ImageBitmap, part: Frame = { left: 0, top: 0, right: photo.width, bottom: photo.height }): Gray & { readonly scale: number; readonly left: number; readonly top: number } {
+export function grayOf(photo: ImageBitmap, part: Frame = { left: 0, top: 0, right: photo.width, bottom: photo.height }, tone: Tone = plainTone, largest = LARGEST): Gray & { readonly scale: number; readonly left: number; readonly top: number } {
   const left = Math.max(Math.floor(part.left), 0), top = Math.max(Math.floor(part.top), 0);
   const across = Math.max(Math.min(Math.ceil(part.right), photo.width) - left, 1), down = Math.max(Math.min(Math.ceil(part.bottom), photo.height) - top, 1);
-  const scale = Math.min(LARGEST / Math.max(across, down), 1);
+  const scale = Math.min(largest / Math.max(across, down), 1);
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(Math.round(across * scale), 1);
   canvas.height = Math.max(Math.round(down * scale), 1);
@@ -30,7 +31,7 @@ export function grayOf(photo: ImageBitmap, part: Frame = { left: 0, top: 0, righ
   pen.imageSmoothingQuality = 'high';
   pen.drawImage(photo, left, top, across, down, 0, 0, canvas.width, canvas.height);
   const { data, width, height } = pen.getImageData(0, 0, canvas.width, canvas.height);
-  const light = new Uint8Array(width * height);
-  for (let i = 0; i < light.length; i++) light[i] = data[i * 4]! * 0.3 + data[i * 4 + 1]! * 0.59 + data[i * 4 + 2]! * 0.11;
+  const light = new Uint8Array(width * height), tones = Uint8Array.from({ length: 256 }, (_, value) => toned(tone, value));
+  for (let i = 0; i < light.length; i++) light[i] = tones[Math.floor(data[i * 4]! * 0.3 + data[i * 4 + 1]! * 0.59 + data[i * 4 + 2]! * 0.11)]!;
   return { width, height, light, scale, left, top };
 }
