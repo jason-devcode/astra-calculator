@@ -142,6 +142,8 @@ export default {
   'vector.bx': 'To x',
   'vector.by': 'To y',
   'vector.parts': 'Components',
+  'download.pdf': 'Download the whole canvas as PDF',
+  'saved.pdf': 'PDF saved',
   zoom: 'Zoom',
   'zoom.in': 'Zoom in',
   'zoom.out': 'Zoom out',

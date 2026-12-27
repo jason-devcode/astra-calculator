@@ -10,6 +10,7 @@
 .ink-page { --picked: var(--primary); --rule: color-mix(in srgb, var(--on-surface) 16%, transparent); --margin: transparent; color: var(--on-surface); }
 /* Un cuaderno es claro también de noche: sus colores no dependen del tema. */
 .ink-page[data-look='notebook'] { --rule: #a9c4e4; --margin: #e08a8a; --picked: #c2410c; background: #fdfaf0; color: #1c2f6b; }
+.ink-page[data-look='print'] { --rule: #c9d3df; --picked: #1f3f8f; background: #fff; color: #10151f; }
 .ink-page[data-look='notebook'] .ink-hint { color: #4c5a86; }
 .ink-canvas { position: absolute; inset: 0; touch-action: none; cursor: crosshair; }
 .ink-canvas canvas { position: absolute; inset: 0; }
@@ -29,7 +30,7 @@
 .ink-shapes [aria-pressed='true'], .ink-sizes [aria-pressed='true'], .ink-corner [aria-pressed='true'] { color: var(--primary); }
 .ink-sizes { display: flex; flex: 1; }
 .ink-sizes .icon-button { flex: 1; height: 44px; }
-.ink-menu { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.ink-menu { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .ink-menu .key { height: 64px; }
 .ink-menu small { font-size: 12px; }
 /* Una esquina avisa de que hay opciones debajo. */

@@ -1,4 +1,5 @@
 import type { Calculation, Mount, Replace } from '@/core/contracts';
+import { pdfOf } from '@/core/pdf';
 import { createStore } from '@/core/store';
 import { bindActions, bindView, isEditing } from '@/ui/hyper';
 import { draw, settle, type Box } from '@/ui/math';
@@ -9,7 +10,7 @@ import { blockOf, currentOf, exportItems, exportSession, importFile, isLayer, re
 import { emptyPage, isPrinted, pick, wordOf, type Page } from './engine';
 import { bindCarry } from './carry';
 import { circled } from './chooser';
-import { changeFigure, drawn, frameOfFigure, freehand, hasOptions, LEADING, planesOf, pointsOfFigure, SHAPES, TEXT, touchesFigure, withPoint, type Figure, type Shape, type Text } from './figures';
+import { changeFigure, detailsOf, drawn, frameOfFigure, freehand, hasOptions, LEADING, planesOf, pointsOfFigure, SHAPES, TEXT, touchesFigure, withPoint, type Figure, type Shape, type Text } from './figures';
 import { LETTER as LETTERS, MARKS } from './geometry';
 import { bindGestures } from './gestures';
 import { boundsOf, groupsOf, letterOf } from './group';
@@ -126,7 +127,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   /** La imagen de la que salieron esos trazos, y la nota donde ya están guardados. */
   let origin: { strokes: ReadonlySet<Stroke>; picture: Blob } | undefined, kept: { strokes: ReadonlySet<Stroke>; replace: Replace } | undefined;
   /** Clave del aviso, para que cambie con el idioma. */
-  let status: '' | 'loading' | 'load.failed' | 'copied' | 'copy.failed' | 'saved' | 'save.failed' | 'full' | 'opened' | 'mode.draw' | 'mode.write' | 'import.failed' | Notice = 'loading';
+  let status: '' | 'loading' | 'load.failed' | 'copied' | 'copy.failed' | 'saved' | 'saved.pdf' | 'save.failed' | 'full' | 'opened' | 'mode.draw' | 'mode.write' | 'import.failed' | Notice = 'loading';
 
   /** La expresión con la que se trabaja: la última escrita o tocada. */
   function current(): readonly number[] {
@@ -381,19 +382,27 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     return cornersOf(box).map(([x, y], corner) => ({ x, y, corner }));
   }
 
-  /** Descarga lo que se ve, letra o limpio, entero o solo lo seleccionado. */
-  async function download(): Promise<void> {
-    const { strokes, nibs } = store.state.page, ones = picked.size + pickedFigures.size ? pickedOnes() : strokes.map((_, i) => i), chosenOnes = new Set(ones), place = new Map(ones.map((old, now) => [old, now]));
-    const mine: Inked = { figures: pickedFigures.size + picked.size ? [...pickedFigures] : store.state.page.figures, strokes: ones.map((i) => strokes[i]!), nibs: ones.map((i) => nibs[i] ?? null), clean: cleanNow.filter((formula) => formula.strokes.every((i) => chosenOnes.has(i))).map((formula) => ({ ...formula, strokes: formula.strokes.map((i) => place.get(i)!) })) };
-    const some = picked.size + pickedFigures.size > 0, layers = some ? [mine] : [...under, mine, ...over];
-    const frames = layers.flatMap((layer) => [...(layer.strokes.length ? [frameOf(layer.strokes)] : []), ...(layer.figures ?? []).map(frameOfFigure), ...layer.clean.map(({ print, x, y, size: letter }) => ({ left: x, top: y, right: x + print.width * letter, bottom: y + print.height * letter }))]);
-    if (!frames.length) return;
+  /** Lo que se ve, letra o limpio, para llevarlo a un archivo: todo, o solo lo seleccionado. */
+  function framed(some: boolean): { sheet: Omit<Sheet, 'view'>; frame: Frame } | undefined {
+    const { strokes, nibs, figures } = store.state.page, ones = some ? pickedOnes() : strokes.map((_, i) => i), chosenOnes = new Set(ones), place = new Map(ones.map((old, now) => [old, now]));
+    const mine: Inked = { figures: some ? [...pickedFigures] : figures, strokes: ones.map((i) => strokes[i]!), nibs: ones.map((i) => nibs[i] ?? null), clean: cleanNow.filter((formula) => formula.strokes.every((i) => chosenOnes.has(i))).map((formula) => ({ ...formula, strokes: formula.strokes.map((i) => place.get(i)!) })) };
+    const layers = some ? [mine] : [...under, mine, ...over];
+    const frames = layers.flatMap((layer) => [...(layer.strokes.length ? [frameOf(layer.strokes)] : []), ...(layer.figures ?? []).flatMap((figure) => [frameOfFigure(figure), ...detailsOf(figure, planesOf(layer.figures ?? [])).labels.map(({ text, x, y, size: tall }) => ({ left: x - text.length * tall * 0.3, top: y - tall / 2, right: x + text.length * tall * 0.3, bottom: y + tall / 2 }))]), ...layer.clean.map(({ print, x, y, size: letter }) => ({ left: x, top: y, right: x + print.width * letter, bottom: y + print.height * letter }))]);
+    if (!frames.length) return undefined;
     const around = joined(frames), air = 24, frame = { left: around.left - air, top: around.top - air, right: around.right + air, bottom: around.bottom + air };
-    const scale = Math.min(4, LARGEST / Math.max(widthOf(frame), heightOf(frame)));
+    return { sheet: { ...mine, under: some ? [] : under, over: some ? [] : over, fading: new Set(), paper, marked: null, loose: [], picked: null }, frame };
+  }
+  /** Descarga lo que se ve en una imagen, o el lienzo entero en un PDF de una página. */
+  async function download(kind: 'png' | 'pdf'): Promise<void> {
+    const what = framed(kind === 'png' && picked.size + pickedFigures.size > 0);
+    if (!what) return;
+    const { sheet, frame } = what, wide = widthOf(frame), high = heightOf(frame), scale = Math.min(4, LARGEST / Math.max(wide, high));
     try {
-      const file = await sketch.picture({ ...mine, under: some ? [] : under, over: some ? [] : over, fading: new Set(), paper, marked: null, loose: [], picked: null }, frame, scale);
-      await (await import('@/ui/save')).saveFile(file, `astra-${new Intl.DateTimeFormat('sv').format()}.png`);
-      status = 'saved';
+      let file = await sketch.picture(sheet, frame, scale, kind === 'png' ? 'image/png' : 'image/jpeg');
+      // Una unidad del papel es un píxel de pantalla: 96 por pulgada, y un punto son 72.
+      if (kind === 'pdf') file = new Blob([pdfOf(new Uint8Array(await file.arrayBuffer()), { width: Math.ceil(wide * scale), height: Math.ceil(high * scale) }, wide * 0.75, high * 0.75)], { type: 'application/pdf' });
+      await (await import('@/ui/save')).saveFile(file, `astra-${new Intl.DateTimeFormat('sv').format()}.${kind}`);
+      status = kind === 'png' ? 'saved' : 'saved.pdf';
     } catch {
       status = 'save.failed';
     }
@@ -967,7 +976,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
       refresh();
       paint();
     },
-    download() { open(''); void download(); },
+    download(kind) { open(''); void download(kind === 'pdf' ? 'pdf' : 'png'); },
     // Pulsar el que ya está abierto, o «Más» desde uno de los suyos, lo cierra.
     panel(name) {
       const same = name === panel || (name === 'menu' && (panel === 'paper' || panel === 'layers'));

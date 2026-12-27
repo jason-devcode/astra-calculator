@@ -67,8 +67,8 @@ export interface Sketch {
   hide(figure: Figure | null): void;
   /** El trazo a medias, en píxeles de pantalla, o el sitio de la goma; null, nada. */
   live(what: { stroke: Stroke; nib: Nib; /** Con lupa y punta a la vista: hay un dedo encima. */ aid?: 'loupe' | 'offset' | undefined } | { x: number; y: number; reach: number } | null): void;
-  /** Una imagen PNG de esa parte del papel, con tantos píxeles por unidad. */
-  picture(sheet: Omit<Sheet, 'view'>, frame: Frame, scale: number): Promise<Blob>;
+  /** Una imagen de esa parte del papel, con tantos píxeles por unidad. */
+  picture(sheet: Omit<Sheet, 'view'>, frame: Frame, scale: number, type: 'image/png' | 'image/jpeg'): Promise<Blob>;
   dispose: Dispose;
 }
 
@@ -355,14 +355,18 @@ export function createSketch(host: HTMLElement, sheet: () => Sheet): Sketch {
     lasso(loop) { ring = loop; soon(); },
     shape(figure) { drafting = figure; soon(); },
     hide(figure) { hidden = figure; stale = true; soon(); },
-    picture(what, frame, scale) {
+    picture(what, frame, scale, type) {
+      // Un PDF se imprime: siempre en papel claro. Se pinta de una vez, así que en la pantalla no se nota.
+      const page = host.parentElement!, look = page.dataset['look'];
+      if (type === 'image/jpeg' && look !== 'notebook') page.dataset['look'] = 'print';
       const canvas = document.createElement('canvas'), width = Math.ceil(widthOf(frame) * scale), height = Math.ceil(heightOf(frame) * scale), pen = canvas.getContext('2d')!;
       Object.assign(canvas, { width, height });
       pen.fillStyle = getComputedStyle(host.parentElement!).backgroundColor;
       pen.fillRect(0, 0, width, height);
       pen.fillStyle = getComputedStyle(host).color;
       paintSheet(pen, { ...what, view: { x: frame.left, y: frame.top, zoom: scale } }, width, height);
-      return new Promise((resolve, reject) => { canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('sin imagen'))), 'image/png'); });
+      if (look !== undefined) page.dataset['look'] = look;
+      return new Promise((resolve, reject) => { canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('sin imagen'))), type, 0.92); });
     },
     dispose() {
       cancelAnimationFrame(frame);

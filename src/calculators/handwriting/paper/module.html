@@ -61,6 +61,7 @@
     <li>«En limpio» cambia la letra por la fórmula de imprenta, en su sitio y del tamaño de lo escrito, con el mismo zoom. Lo que aún no se ha leído se ve como se escribió, así que se puede seguir escribiendo.</li>
     <li>La fórmula se compone una vez con HTML y <code>printOf</code> (<code>src/ui/math-print.ts</code>) copia dónde cae cada letra, raya y signo, para pintarla en el lienzo a cualquier tamaño.</li>
     <li>Se descarga en PNG lo que se ve, letra o limpio, con su papel; si hay algo seleccionado, solo eso. Hasta 6000 píxeles de lado.</li>
+    <li>El PDF lleva siempre el lienzo entero, con todas las capas a la vista, en una sola página de su tamaño: no se corta nada. El papel es claro aunque la app esté oscura, para poder imprimirlo. Dentro va una imagen (<code>src/core/pdf.ts</code>, sin dependencias), así que se ve igual que en la app, pero su texto no se puede seleccionar.</li>
     <li>También por separado: «Pasar a LaTeX» cambia solo una expresión, la seleccionada o la actual, y se sigue trabajando con ella en el papel: se mueve, se corrige y se escribe alrededor. Los trazos siguen guardados: «Volver a mi letra» los devuelve. Es cerrada: lo que se escriba al lado será otra expresión.</li>
     <li>Cuando la app agrupa mal, se rodea y «Una expresión» lo deja aparte de lo demás, o junta lo que estaba lejos. Lo que se escriba al lado se le une.</li>
   </ul>

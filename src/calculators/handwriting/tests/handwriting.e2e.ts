@@ -620,6 +620,23 @@ test('en modo dibujo lo trazado no se lee, y se vuelve a escribir cuando se quie
   await expect(formula(page)).toHaveText('7');
 });
 
+test('todo el lienzo se exporta a un PDF de una página, también lo que no cabe en la pantalla', async ({ page }) => {
+  await write(page, seven(60, 60));
+  await shape(page, 'Caja', [100, 200], [150, 240], [200, 260]);
+  await page.locator('.ink-canvas').hover();
+  await page.mouse.wheel(0, 2000);
+  await page.getByRole('button', { name: 'Lápiz', exact: true }).click();
+  await write(page, seven(60, 200));
+  const download = page.waitForEvent('download');
+  await more(page, 'Descargar todo el lienzo en PDF');
+  const file = await download, text = readFileSync(await file.path()).toString('latin1');
+  expect(file.suggestedFilename()).toMatch(/^astra-[\d-]+\.pdf$/);
+  await expect(page.locator('.ink-status')).toHaveText('PDF guardado');
+  const { strokes } = await page0(page), ys = strokes.flatMap((stroke) => stroke.filter((_, i) => i % 2)), [, width, height] = /MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(text)!.map(Number);
+  expect(height! / 0.75 - 48).toBeCloseTo(Math.max(...ys) - Math.min(...ys), 0); // de la primera a la última, con su margen
+  expect(width! / 0.75).toBeGreaterThan(140);
+});
+
 /** Coge una figura del panel y la arrastra. */
 async function shape(page: Page, name: string, ...stroke: [number, number][]): Promise<void> {
   await page.getByRole('button', { name: 'Texto y figuras' }).click();
