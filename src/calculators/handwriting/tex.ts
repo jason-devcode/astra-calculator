@@ -1,6 +1,6 @@
 /** Del LaTeX en trozos que escribe el modelo de imagen a la fórmula dibujada y al texto que se copia. */
 import type { Box } from '@/ui/math';
-import { FUNCTIONS, hasLimits, isBig, textOf } from './symbols';
+import { FUNCTIONS, goesBelow, hasLimits, isBig, textOf } from './symbols';
 
 type Shape = Extract<Box, { parts: unknown }>['kind'];
 
@@ -14,9 +14,9 @@ const box = (kind: Shape, ...parts: Box[]): Box => ({ kind, parts, from: -1, to:
  */
 export function boxOf(tokens: readonly string[]): Box {
   let at = 0;
-  const named = new Set(functionsIn(tokens).flatMap(({ from, name }) => [...name].map((_, i) => from + i)));
+  const names = new Map(functionsIn(tokens).map(({ from, name }) => [from, name]));
   const eat = (token: string): boolean => tokens[at] === token && ++at > 0;
-  const symbol = (index: number, label = tokens[index]!): Box => ({ kind: isBig(label) ? 'big' : named.has(index) ? 'upright' : 'text', text: textOf(label), from: index, to: index });
+  const symbol = (index: number, label = tokens[index]!): Box => ({ kind: isBig(label) ? 'big' : 'text', text: textOf(label), from: index, to: index });
   const wrap = (parts: Box[]): Box => (parts.length ? box('row', ...parts) : box('hole'));
 
   /** Hasta uno de esos trozos, sin gastarlo. */
@@ -41,6 +41,7 @@ export function boxOf(tokens: readonly string[]): Box {
   }
 
   function attach(base: Box, mark: '^' | '_', script: Box): Box {
+    if (base.kind === 'name' && mark === '_' && goesBelow(names.get((base.parts[0] as Box).from)!)) return box('named', base, script);
     if (base.kind === 'big' && hasLimits(tokens[base.from]!)) return mark === '^' ? box('limits', base, script, box('row')) : box('limits', base, box('row'), script);
     if (base.kind === 'limits') return mark === '^' ? box('limits', base.parts[0]!, script, base.parts[2]!) : box('limits', base.parts[0]!, base.parts[1]!, script);
     if ('parts' in base && base.kind === 'index' && mark === '^') return box('scripts', base.parts[0]!, script, base.parts[1]!);
@@ -61,6 +62,8 @@ export function boxOf(tokens: readonly string[]): Box {
   }
 
   function atom(): Box[] {
+    const name = names.get(at);
+    if (name) return [box('name', ...[...name].map((letter): Box => ({ kind: 'upright', text: letter, from: at, to: at++ })))];
     const index = at++, token = tokens[index]!;
     if (token === '{') {
       const parts = row('}');

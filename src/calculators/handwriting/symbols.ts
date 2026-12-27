@@ -37,6 +37,8 @@ const cased = new Map(list('c o s u v w x z k p').map((letter) => [letter, lette
 export const smallOf = (label: string): string | undefined => (cased.has(label) ? label : [...cased].find(([, large]) => large === label)?.[0]);
 export const largeOf = (small: string): string => cased.get(small)!;
 
+/** Funciones que llevan lo suyo debajo: el límite cuando n tiende a algo, el máximo en x. */
+export const goesBelow = (name: string): boolean => name === 'lim' || name === 'max' || name === 'min';
 export const FUNCTIONS = list('arcsin arccos arctan sinh cosh tanh sin cos tan cot sec csc log exp lim max min det ln');
 
 const shown = new Map(Object.entries({

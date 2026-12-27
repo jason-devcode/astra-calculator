@@ -3,7 +3,7 @@
 /** Una forma con sus partes, o un texto. No sabe de HTML: así se prueba sin navegador. `from` y `to` dicen de qué parte del original sale. */
 export type Box = { readonly from: number; readonly to: number } & (
   | { readonly kind: 'text' | 'upright' | 'big'; readonly text: string }
-  | { readonly kind: 'row' | 'fraction' | 'power' | 'index' | 'scripts' | 'limits' | 'root' | 'cube-root' | 'over' | 'under' | 'accent' | 'table' | 'cells' | 'hole'; readonly parts: readonly Box[] }
+  | { readonly kind: 'row' | 'fraction' | 'power' | 'index' | 'scripts' | 'limits' | 'name' | 'named' | 'root' | 'cube-root' | 'over' | 'under' | 'accent' | 'table' | 'cells' | 'hole'; readonly parts: readonly Box[] }
 );
 
 const isOperator = (part: Box | undefined): boolean => part?.kind === 'text' && /^[+−=·×÷±∓<>≤≥≠≈∼≃≡≅→←⇒⇔↔↦∈∉∋⊂⊃⊆⊇∪∩∧∨⊕⊗∝≪≫]$/.test(part.text);
@@ -11,6 +11,17 @@ const isOperator = (part: Box | undefined): boolean => part?.kind === 'text' && 
 function isSign(parts: readonly Box[], at: number): boolean {
   const part = parts[at]!, before = parts[at - 1];
   return part.kind === 'text' && /^[+−±∓]$/.test(part.text) && (!before || isOperator(before) || (before.kind === 'text' && /^[([{,]$/.test(before.text)));
+}
+
+/** Lo primero que se ve de una parte, sin sus exponentes ni lo que lleve debajo. */
+const headOf = (part: Box): Box => ('parts' in part && ['power', 'index', 'scripts', 'named'].includes(part.kind) ? headOf(part.parts[0]!) : part);
+/** Entre el nombre de una función y lo que tiene al lado va un hueco: sin x, 2 sin x. Con paréntesis o signos, no hace falta. */
+function isApart(part: Box, before: Box | undefined): boolean {
+  if (!before || isOperator(part) || isOperator(before)) return false;
+  const [head, last] = [headOf(part), headOf(before)];
+  const opens = (box: Box): boolean => box.kind === 'text' && /^[([{|]$/.test(box.text);
+  const closes = (box: Box): boolean => box.kind === 'text' && /^[)\]}|,]$/.test(box.text);
+  return (last.kind === 'name' && !opens(head) && !closes(head)) || (head.kind === 'name' && !opens(last));
 }
 
 /** Dibuja una fórmula con HTML corriente: MathML depende de que el sistema tenga una fuente matemática. */
@@ -30,6 +41,7 @@ export function draw(box: Box): HTMLElement {
     child.append(draw(part));
     // El signo de −x va pegado; el de 2 − x, no.
     if (isOperator(part) && box.parts.length > 2 && !isSign(box.parts, i)) child.className = 'math-operator';
+    if (box.kind === 'row' && isApart(part, box.parts[i - 1])) child.classList.add('math-apart');
     element.append(child);
   });
   if (box.kind === 'accent') element.dataset['sign'] = element.lastElementChild!.textContent!;
@@ -102,6 +114,8 @@ function spaceItalics(root: HTMLElement): void {
 
 /** Hueco entre una letra y su acento. */
 const ACCENT = 0.08;
+/** Cuánto se inclina una cursiva: lo que se va a la derecha por cada unidad que sube. */
+const SLANT = 0.2;
 
 /** Dónde está la línea base de un texto en la ventana. */
 function baselineOf(element: HTMLElement): number {
@@ -113,24 +127,27 @@ function baselineOf(element: HTMLElement): number {
   return bottom;
 }
 
-/** Baja o sube cada acento hasta dejarlo cerca de su letra: una x es mucho más baja que una b. */
+/** Deja cada acento cerca de su letra, que puede ser baja o alta, y centrado sobre lo de arriba: en cursiva, algo a la derecha. */
 function placeAccents(root: HTMLElement): void {
   const pen = document.createElement('canvas').getContext('2d');
   if (!pen) return;
-  const ink = (element: HTMLElement): { size: number; baseline: number; ascent: number; descent: number } => {
+  const ink = (element: HTMLElement): { size: number; baseline: number; ascent: number; descent: number; left: number; right: number } => {
     const { fontStyle, fontSize, fontFamily } = getComputedStyle(element);
     pen.font = `${fontStyle} ${PROBE}px ${fontFamily}`;
-    const { actualBoundingBoxAscent, actualBoundingBoxDescent } = pen.measureText(element.textContent!);
-    const size = parseFloat(fontSize);
-    return { size, baseline: baselineOf(element), ascent: (actualBoundingBoxAscent / PROBE) * size, descent: (actualBoundingBoxDescent / PROBE) * size };
+    const { actualBoundingBoxAscent, actualBoundingBoxDescent, actualBoundingBoxLeft, actualBoundingBoxRight } = pen.measureText(element.textContent!);
+    const size = parseFloat(fontSize), unit = size / PROBE, { left } = element.getBoundingClientRect();
+    return { size, baseline: baselineOf(element), ascent: actualBoundingBoxAscent * unit, descent: actualBoundingBoxDescent * unit, left: left - actualBoundingBoxLeft * unit, right: left + actualBoundingBoxRight * unit };
   };
   for (const accent of root.querySelectorAll('.math-accent')) {
     const [base, mark] = [...accent.children] as [HTMLElement, HTMLElement];
     const letters = [...base.querySelectorAll<HTMLElement>('.math-text, .math-upright')];
     if (!letters.length || base.querySelector('.math-fraction, .math-root, .math-table')) continue;
-    const top = Math.min(...letters.map(ink).map(({ baseline, ascent }) => baseline - ascent));
-    const { size, baseline, descent } = ink(mark.firstElementChild as HTMLElement);
-    mark.style.translate = `0 ${((top - ACCENT * size - baseline - descent) / size).toFixed(3)}em`;
+    const inks = letters.map(ink);
+    const top = Math.min(...inks.map(({ baseline, ascent }) => baseline - ascent));
+    const lean = letters.length === 1 && isItalic(letters[0]) ? (inks[0]!.ascent * SLANT) / 2 : 0;
+    const middle = (Math.min(...inks.map(({ left }) => left)) + Math.max(...inks.map(({ right }) => right))) / 2 + lean;
+    const { size, baseline, descent, left, right } = ink(mark.firstElementChild as HTMLElement);
+    mark.style.translate = `${((middle - (left + right) / 2) / size).toFixed(3)}em ${((top - ACCENT * size - baseline - descent) / size).toFixed(3)}em`;
   }
 }
 

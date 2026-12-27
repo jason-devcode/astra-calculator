@@ -143,6 +143,38 @@ test.describe('la fórmula limpia se compone como en LaTeX', () => {
       }
     }
   });
+  test('lo que lleva un límite va debajo y centrado, sin mover la línea', async ({ page }) => {
+    await measure(page, 'x + l i m _ { n } x');
+    const at = await page.evaluate(() => {
+      const size = parseFloat(getComputedStyle(document.querySelector('.ink-formula')!).fontSize);
+      const box = (selector: string, n = 0) => { const { left, right, top, bottom } = document.querySelectorAll(`.ink-formula ${selector}`)[n]!.getBoundingClientRect(); return { left: left / size, right: right / size, top: top / size, bottom: bottom / size, middle: (left + right) / 2 / size }; };
+      return { name: box('.math-name'), below: box('.math-named > span + span'), letter: box('.math-named > span + span .math-text'), first: box('> .math-row > span:first-child > .math-text'), next: box('> .math-row > span:nth-last-child(2) > .math-text') }; // la última es la marca del eje
+    });
+    expect(at.below.top).toBeGreaterThan(at.first.top + 0.7);
+    expect(Math.abs(at.letter.middle - at.name.middle)).toBeLessThan(0.03);
+    expect(at.next.left - at.name.right).toBeGreaterThan(0.12);
+    expect(Math.abs(at.next.bottom - at.first.bottom)).toBeLessThan(0.02);
+  });
+  test('un acento va centrado sobre lo alto de la letra', async ({ page }) => {
+    for (const letter of ['x', 'v', 'A', 'y']) {
+      await measure(page, `\\hat { ${letter} }`);
+      const off = await page.evaluate(() => {
+        const [base, mark] = [...document.querySelectorAll<HTMLElement>('.ink-formula .math-accent .math-text')];
+        // Se pinta la letra en grande y se mira dónde está la tinta de su parte de arriba.
+        const { fontFamily, fontSize } = getComputedStyle(base!), canvas = document.createElement('canvas'), pen = canvas.getContext('2d')!, size = parseFloat(fontSize);
+        canvas.width = canvas.height = 400;
+        pen.font = `italic 200px ${fontFamily}`;
+        pen.fillText(base!.textContent!, 100, 250);
+        const { data } = pen.getImageData(0, 0, 400, 400), inked = (x: number, y: number): boolean => data[(y * 400 + x) * 4 + 3]! > 128;
+        const rows = Array.from({ length: 400 }, (_, y) => Array.from({ length: 400 }, (_, x) => x).filter((x) => inked(x, y)));
+        const top = rows.findIndex((row) => row.length > 0), high = rows.slice(top, top + 12).flat();
+        const peak = base!.getBoundingClientRect().left / size + ((Math.min(...high) + Math.max(...high)) / 2 - 100) / 200;
+        const { left, right } = mark!.getBoundingClientRect();
+        return (left + right) / 2 / size - peak;
+      });
+      expect(Math.abs(off), letter).toBeLessThan(0.08);
+    }
+  });
   test('las cursivas no se meten en los paréntesis', async ({ page }) => {
     for (const letter of ['f', 'x', 'V', 'd', 'g', 'y', 'j']) {
       await measure(page, `( ${letter} ) ( x )`);

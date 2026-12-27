@@ -18,14 +18,10 @@ describe('el LaTeX se dibuja como se lee', () => {
     ['x + 1', 'x+1'], ['\\frac { a } { 2 }', 'fraction(a|2)'], ['x ^ { 2 }', 'power(x|2)'], ['a _ { n }', 'index(a|n)'], ['x _ { i } ^ { 2 }', 'scripts(x|2|i)'], ['x ^ { 2 } _ { i }', 'scripts(x|2|i)'],
     ['\\sqrt { x }', 'root(x)'], ['\\sqrt [ 3 ] { x }', 'power(|3)root(x)'], ['\\hat { x }', 'accent(x|ˆ)'], ['\\overline { a b }', 'over(ab)'], ['\\underline { a }', 'under(a)'], ['\\mathbb { R }', 'ℝ'], ['\\alpha', 'α'],
     ['[ \\begin { m a t r i x } 1 & 2 \\\\ 3 & 4 \\end { m a t r i x } ]', '[table(cells(1|2)|cells(3|4))]'],
+    ['s i n x', 'name(s|i|n)x'], ['c o s ^ { 2 } x', 'power(name(c|o|s)|2)x'], ['l i m _ { n } x', 'named(name(l|i|m)|n)x'], ['l n _ { 2 } x', 'index(name(l|n)|2)x'],
     ['\\sum _ { n } ^ { 2 } a', 'limits(∑|2|n)a'], ['\\sum _ { n }', 'limits(∑||n)'], ['\\int _ { 0 } ^ { 1 }', 'scripts(∫|1|0)'],
     ['\\frac { \\frac { 1 } { 2 } } { 3 }', 'fraction(fraction(1|2)|3)'],
   ])('%s', (text, expected) => expect(shape(text)).toBe(expected));
-
-  it('el nombre de una función va recto, y una variable, en cursiva', () => {
-    const { parts } = boxOf(tokens('s i n x')) as Extract<Box, { parts: unknown }>;
-    expect(parts.map(({ kind }) => kind)).toEqual(['upright', 'upright', 'upright', 'text']);
-  });
 
   it('cada símbolo recuerda qué parte del texto es', () => {
     const places: number[] = [];
