@@ -2,14 +2,15 @@ import type { Calculation, Mount, Replace } from '@/core/contracts';
 import { persist, restore } from '@/core/persist';
 import { createStore } from '@/core/store';
 import { bindActions, bindView, isEditing } from '@/ui/hyper';
-import { draw, settle } from '@/ui/math';
+import { draw, settle, type Box } from '@/ui/math';
 import { packBox } from '@/ui/math-pack';
+import { printOf, type Print } from '@/ui/math-print';
 import { pageCodec, PHOTO } from './codecs';
-import { emptyPage, initialState, pick, reduce, wordOf, type Page, type State } from './engine';
+import { emptyPage, initialState, isPrinted, pick, reduce, wordOf, type Page, type State } from './engine';
 import { circled } from './chooser';
 import { bindGestures } from './gestures';
-import { boundsOf, groupsOf } from './group';
-import { middleOf, type Stroke } from './ink';
+import { boundsOf, groupsOf, letterOf } from './group';
+import { heightOf, joined, middleOf, widthOf, type Stroke } from './ink';
 import { createLens, type Notice } from './lens';
 import modelUrl from './model/symbols.bin?url';
 import { readModel } from './network';
@@ -20,7 +21,8 @@ import { placed } from './photo';
 import { createReader } from './reader';
 import { blank, fromImage, type Reading } from './reading';
 import { createScribe, lookAlong } from './scribe';
-import { createSketch } from './sketch';
+import { createSketch, type Sheet } from './sketch';
+import { placeOf } from './typeset';
 import { choicesFor, isDoubtful } from './view-model';
 import { fitted, meets, panned, plainView, readView, seen, toPaper, zoomed, type View } from './view';
 import type { Token } from './vision';
@@ -31,6 +33,8 @@ const SIZES = [3, 5, 9];
 /** Radio de la goma en la pantalla, y hasta dónde vale tocar cerca de un trazo o de un símbolo. */
 const ERASER = 10, NEAR = 24;
 const NOTE = 50_000;
+/** Lado mayor de una imagen descargada, en píxeles. */
+const LARGEST = 6000;
 /** Lo que amplía cada pulsación. */
 const STEP = 1.25;
 /** Hueco entre lo que ya hay y lo que se añade. */
@@ -60,6 +64,8 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   let reading: Reading = blank;
   let view: View | undefined = storage.get('view') ? readView(storage.get('view')) : undefined;
   let paper = readPaper(storage.get('paper')), papering = false;
+  /** Si se ven las fórmulas en limpio en vez de la letra. */
+  let cleaned = storage.get('clean') === true;
   /** Cómo se ve lo que tapa el dedo. */
   let aid = AIDS.find((name) => name === storage.get('aid')) ?? 'loupe';
   /** Las expresiones de la hoja, y un trazo de la que se está usando. */
@@ -73,7 +79,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   /** La imagen de la que salieron esos trazos, y la nota donde ya están guardados. */
   let origin: { strokes: ReadonlySet<Stroke>; picture: Blob } | undefined, kept: { strokes: ReadonlySet<Stroke>; replace: Replace } | undefined;
   /** Clave del aviso, para que cambie con el idioma. */
-  let status: '' | 'loading' | 'load.failed' | 'copied' | 'copy.failed' | Notice = 'loading';
+  let status: '' | 'loading' | 'load.failed' | 'copied' | 'copy.failed' | 'saved' | 'save.failed' | Notice = 'loading';
 
   /** La expresión con la que se trabaja: la última escrita o tocada. */
   function current(): readonly number[] {
@@ -87,7 +93,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     const { page, past, next } = store.state;
     const filled = page.strokes.length > 0;
     update({
-      ...lens.view, empty: !filled && !live && !lens.open, filled: filled && !lens.open, readable: Boolean(reading.latex) && (filled || lens.open), canUndo: past.length > 0 && !lens.open, canRedo: next.length > 0 && !lens.open, tool: tool === 'pen' ? size : tool, hasPicked: picked.size > 0 && !lens.open, neat, papering: papering && !lens.open, kind: paper.kind, gap: paper.gap, ruled: paper.kind !== 'blank', magnet: paper.magnet, look: paper.notebook ? 'notebook' : 'plain', aid, zoom: `${Math.round(eye().zoom * 100)} %`, paper: !lens.open, choosing: chosen !== undefined, typing: typing && filled && !lens.open, editable: filled && !lens.open, latex: typed() ?? reading.latex,
+      ...lens.view, empty: !filled && !live && !lens.open, filled: filled && !lens.open, readable: Boolean(reading.latex) && (filled || lens.open), canUndo: past.length > 0 && !lens.open, canRedo: next.length > 0 && !lens.open, tool: tool === 'pen' ? size : tool, hasPicked: picked.size > 0 && !lens.open, neat, cleaned, printed: isPrinted(store.state.page, picked.size ? pickedOnes() : current()), papering: papering && !lens.open, kind: paper.kind, gap: paper.gap, ruled: paper.kind !== 'blank', magnet: paper.magnet, look: paper.notebook ? 'notebook' : 'plain', aid, zoom: `${Math.round(eye().zoom * 100)} %`, paper: !lens.open, choosing: chosen !== undefined, typing: typing && filled && !lens.open, editable: filled && !lens.open, latex: typed() ?? reading.latex,
       choices: chosen === undefined ? none : choicesFor(reading.options(chosen)), status: status && i18n.t(status), reader: watcher.ready ? 'image' : 'strokes',
     });
   }
@@ -136,10 +142,10 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   function readPage(): void {
     if (lens.open) return scribe.want(emptyPage, []);
     const { page } = store.state;
-    groups = groupsOf(page.strokes);
+    groups = groupsOf(page.strokes, page.bonds, (bond) => isPrinted(page, bond));
     const now = current(), looks = seen(eye(), host.clientWidth, host.clientHeight), near = (group: readonly number[]): number => (group === now ? 0 : meets(boundsOf(page.strokes, group), looks) ? 1 : 2);
     scribe.want(page, [...groups].sort((a, b) => near(a) - near(b)));
-    sketch.redraw();
+    refresh();
     present();
   }
 
@@ -151,9 +157,17 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   }
 
   const watcher = createWatcher(() => readPage());
-  const scribe = createScribe(() => watcher, () => read, () => { if (!disposed) present(); });
+  const scribe = createScribe(() => watcher, () => read, () => {
+    if (disposed) return;
+    refresh();
+    present();
+  });
 
   const unsubscribe = store.subscribe(() => {
+    // Hasta que se vuelva a leer, lo que cambió se ve como se escribió; lo demás sigue en limpio.
+    const { strokes } = store.state.page;
+    cleanNow = cleanNow.filter((formula) => formula.strokes.every((i) => strokes[i] === cleanFor[i]));
+    cleanFor = strokes;
     if (status !== 'loading' && status !== 'load.failed') status = '';
     chosen = undefined;
     paint();
@@ -163,12 +177,55 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   });
   const stopSaving = persist(store, storage, codecs);
 
+  /** Las fórmulas ya compuestas. Componer una cuesta: se hace una vez por lectura. */
+  const prints = new WeakMap<Box, Print>();
+  function cleanOnes(): Sheet['clean'] {
+    const { page } = store.state;
+    return groups.flatMap((group) => {
+      if (!group.every((i) => i < page.strokes.length) || !(cleaned || isPrinted(page, group))) return [];
+      const box = scribe.reading(page, group)?.box;
+      if (!box) return []; // aún sin leer: se ve la letra
+      const key = JSON.stringify(packBox(box)), known = boxes.get(key) ?? box;
+      boxes.set(key, known);
+      let print = prints.get(known);
+      if (!print) prints.set(known, print = printOf(known));
+      return [{ print, strokes: group, ...placeOf(print, boundsOf(page.strokes, group), letterOf(page.strokes, group)) }];
+    });
+  }
+  const boxes = new Map<string, Box>();
+  /** Se rehace al cambiar algo, no en cada fotograma. */
+  let cleanNow: Sheet['clean'] = [], cleanFor: readonly Stroke[] = [];
+  function refresh(): void {
+    cleanNow = cleanOnes();
+    cleanFor = store.state.page.strokes;
+    sketch.redraw();
+  }
+
   const sketch = createSketch(host, () => {
     const { strokes, nibs } = store.state.page, group = current();
     const whole = group.every((i) => i < strokes.length);
-    return { strokes, nibs, view: eye(), fading, paper, marked: picked.size ? null : groups.length > 1 && group.length && whole ? boundsOf(strokes, group) : null,
+    return { strokes, nibs, view: eye(), fading, paper, clean: cleanNow, marked: picked.size ? null : groups.length > 1 && group.length && whole ? boundsOf(strokes, group) : null,
       picked: picked.size ? { strokes: new Set(strokes.flatMap((stroke, i) => (picked.has(stroke) ? [i] : []))), dx: drag?.dx ?? 0, dy: drag?.dy ?? 0 } : null };
   });
+
+  /** Descarga lo que se ve, letra o limpio, entero o solo lo seleccionado. */
+  async function download(): Promise<void> {
+    const { strokes, nibs } = store.state.page, ones = picked.size ? pickedOnes() : strokes.map((_, i) => i);
+    if (!ones.length) return;
+    const chosenOnes = new Set(ones), clean = cleanNow.filter((formula) => formula.strokes.every((i) => chosenOnes.has(i)));
+    const frames = [boundsOf(strokes, ones), ...clean.map(({ print, x, y, size: letter }) => ({ left: x, top: y, right: x + print.width * letter, bottom: y + print.height * letter }))];
+    const around = joined(frames), air = 24, frame = { left: around.left - air, top: around.top - air, right: around.right + air, bottom: around.bottom + air };
+    const scale = Math.min(4, LARGEST / Math.max(widthOf(frame), heightOf(frame)));
+    try {
+      const place = new Map(ones.map((old, now) => [old, now]));
+      const file = await sketch.picture({ strokes: ones.map((i) => strokes[i]!), nibs: ones.map((i) => nibs[i] ?? null), fading: new Set(), paper, marked: null, picked: null, clean: clean.map((formula) => ({ ...formula, strokes: formula.strokes.map((i) => place.get(i)!) })) }, frame, scale);
+      await (await import('@/ui/save')).saveFile(file, `astra-${new Intl.DateTimeFormat('sv').format()}.png`);
+      status = 'saved';
+    } catch {
+      status = 'save.failed';
+    }
+    if (!disposed) paint();
+  }
 
   /** Mueve o amplía el papel. */
   let saving = 0;
@@ -234,6 +291,8 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     sketch.live({ x, y, reach: ERASER });
   }
 
+  /** Lo que queda de las expresiones de las que salen esos trazos. */
+  const restOf = (ones: readonly number[]): number[][] => { const out = new Set(ones); return groups.filter((group) => group.some((i) => out.has(i))).map((group) => group.filter((i) => !out.has(i))); };
   const pickedOnes = (): number[] => store.state.page.strokes.flatMap((stroke, i) => (picked.has(stroke) ? [i] : []));
   function select(strokes: Iterable<Stroke>): void {
     picked = new Set(strokes);
@@ -404,12 +463,34 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
       look(zoomed(eye(), way === 'in' ? STEP : way === 'out' ? 1 / STEP : 1 / eye().zoom, ...middle()));
     },
     drop() { store.dispatch({ type: 'erase', gone: pickedOnes() }); select([]); },
+    unite() {
+      const ones = pickedOnes();
+      anchor = store.state.page.strokes[ones[0]!];
+      store.dispatch({ type: 'bond', strokes: ones, rest: restOf(ones) });
+      select([]);
+    },
+    // Lo seleccionado, o la expresión actual, pasa de la letra a LaTeX y al revés.
+    print() {
+      const ones = picked.size ? pickedOnes() : [...current()];
+      if (!ones.length) return;
+      anchor = store.state.page.strokes[ones[0]!];
+      store.dispatch({ type: 'print', strokes: ones, rest: restOf(ones), on: !isPrinted(store.state.page, ones) });
+      select([]);
+      readPage();
+    },
     twin() {
       const { strokes, nibs } = store.state.page, ones = pickedOnes(), aside = 24 / eye().zoom, before = strokes.length;
       store.dispatch({ type: 'add', page: { ...emptyPage, strokes: ones.map((i) => strokes[i]!.map((value) => value + aside)), nibs: ones.map((i) => nibs[i] ?? null) } });
       anchor = store.state.page.strokes[before];
       select(store.state.page.strokes.slice(before));
     },
+    clean() {
+      cleaned = !cleaned;
+      storage.set('clean', cleaned);
+      refresh();
+      paint();
+    },
+    download: () => void download(),
     papering() { papering = !papering; paint(); },
     kind: (kind) => setPaper({ kind: kind as Paper['kind'] }),
     gap: (_, value) => setPaper({ gap: Number(value) }),
@@ -484,7 +565,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     if (lens.open) lens.actions['leave']!('', '');
     // Si sigue en la hoja, se va a ella; si no, se añade.
     const { strokes } = store.state.page, first = JSON.stringify(page.strokes[0]), still = strokes.find((stroke) => JSON.stringify(stroke.map((value) => Math.round(value * 100) / 100)) === first);
-    const group = still && groupsOf(strokes).find((each) => each.includes(strokes.indexOf(still)) && each.length === page.strokes.length);
+    const group = still && groups.find((each) => each.includes(strokes.indexOf(still)) && each.length === page.strokes.length);
     if (still && group) {
       anchor = still;
       look(fitted(boundsOf(strokes, group), host.clientWidth, host.clientHeight));
@@ -507,7 +588,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     if (act) { select([]); event.preventDefault(); store.dispatch({ type: act }); }
   }, { signal: stop.signal });
 
-  const theme = new MutationObserver(() => sketch.redraw());
+  const theme = new MutationObserver(refresh);
   theme.observe(document.documentElement, { attributeFilter: ['data-theme'] });
   const stopLanguage = i18n.subscribe(paint);
   paint();

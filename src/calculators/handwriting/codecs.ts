@@ -39,21 +39,21 @@ const isSaid = (raw: unknown): raw is Said => {
 
 /** Lo dicho de una expresión, si habla de trazos que existen. */
 function decodeWord(raw: unknown, count: number): Word[] {
-  const { strokes, said, typed } = (raw ?? {}) as Record<string, unknown>;
+  const { strokes, said, typed, printed } = (raw ?? {}) as Record<string, unknown>;
   if (!Array.isArray(strokes) || !strokes.length || !strokes.every((i) => Number.isInteger(i) && i >= 0 && i < count)) return [];
-  const word: Word = { strokes, ...(isSaid(said) && { said: { read: said.read, tokens: said.tokens, sure: said.sure } }), ...(typeof typed === 'string' && typed.length <= TYPED_LIMIT && { typed }) };
-  return word.said || word.typed !== undefined ? [word] : [];
+  const word: Word = { strokes, ...(isSaid(said) && { said: { read: said.read, tokens: said.tokens, sure: said.sure } }), ...(typeof typed === 'string' && typed.length <= TYPED_LIMIT && { typed }), ...(printed === true && { printed }) };
+  return word.said || word.typed !== undefined || word.printed ? [word] : [];
 }
 
 /** Centésimas: ampliada treinta veces, la letra sigue entera. */
 const round = (value: number): number => Math.round(value * 100) / 100;
 
 export const pageCodec: Codec<Page> = {
-  encode: ({ strokes, nibs, fixes, words }) => ({
-    strokes: strokes.map((stroke) => stroke.map(round)), nibs: nibs.map(encodeNib), ...(fixes.length > 0 && { fixes }), ...(words.length > 0 && { words }),
+  encode: ({ strokes, nibs, fixes, words, bonds }) => ({
+    strokes: strokes.map((stroke) => stroke.map(round)), nibs: nibs.map(encodeNib), ...(fixes.length > 0 && { fixes }), ...(words.length > 0 && { words }), ...(bonds.length > 0 && { bonds }),
   }),
   decode(raw) {
-    const { strokes, fixes, words, nibs, said, typed, photo } = (raw ?? {}) as Record<string, unknown>;
+    const { strokes, fixes, words, bonds, nibs, said, typed, photo } = (raw ?? {}) as Record<string, unknown>;
     if (!Array.isArray(strokes) || strokes.length > STROKES || !strokes.every(isStroke)) return undefined;
     // Las hojas de la 0.1 eran una sola expresión, con sus correcciones sueltas.
     const old = said !== undefined || typed !== undefined ? decodeWord({ strokes: strokes.map((_, i) => i), said, typed }, strokes.length) : [];
@@ -62,6 +62,7 @@ export const pageCodec: Codec<Page> = {
       strokes, nibs: photo === true ? pens.map((nib) => nib ?? { size: PHOTO, photo: true }) : pens,
       fixes: (Array.isArray(fixes) ? fixes : []).filter((fix) => isFix(fix, strokes.length)).map(({ strokes: parts, label }: Fix) => ({ strokes: parts, label })),
       words: Array.isArray(words) ? words.flatMap((word) => decodeWord(word, strokes.length)) : old,
+      bonds: Array.isArray(bonds) ? bonds.filter((bond) => Array.isArray(bond) && bond.length > 0 && bond.every((i) => Number.isInteger(i) && i >= 0 && i < strokes.length)) : [],
     };
   },
 };

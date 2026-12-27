@@ -5,6 +5,7 @@ import type { Stroke } from '../ink';
 import { magnet } from '../magnet';
 import { linesOf, plainPaper, readPaper, type Paper } from '../paper';
 import { FARTHEST, fitted, NEAREST, panned, plainView, readView, seen, toPaper, zoomed, type View } from '../view';
+import { placeOf } from '../typeset';
 import cases from './real.json';
 
 const views = fc.record({ x: fc.double({ min: -5000, max: 5000, noNaN: true }), y: fc.double({ min: -5000, max: 5000, noNaN: true }), zoom: fc.double({ min: FARTHEST, max: NEAREST, noNaN: true }) });
@@ -53,6 +54,13 @@ describe('qué trazos forman una expresión', () => {
     const strokes = [...cases[0]!.strokes, ...shift(cases[1]!.strokes, 0, 600)], count = groupsOf(strokes).length;
     for (const scale of [0.05, 0.5, 8]) expect(groupsOf(strokes.map((stroke) => stroke.map((value) => value * scale)))).toHaveLength(count);
   });
+  it('lo que forma el usuario manda: junta lo lejano y separa lo pegado, y lo nuevo se une a lo de al lado', () => {
+    const mark = (x: number): Stroke => [x, 0, x + 5, 30];
+    expect(groupsOf([mark(0), mark(20), mark(40)], [[0, 1], [2]])).toEqual([[0, 1], [2]]);
+    expect(groupsOf([mark(0), mark(900)], [[0, 1]])).toEqual([[0, 1]]);
+    expect(groupsOf([mark(0), mark(900), mark(920)], [[0], [1]])).toEqual([[0], [1, 2]]);
+    expect(groupsOf([mark(0), mark(20)], [[0]], () => true)).toEqual([[0], [1]]); // cerrada
+  });
   it('una hoja vacía no tiene ninguna', () => expect(groupsOf([])).toEqual([]));
 });
 
@@ -73,5 +81,16 @@ describe('el imán del papel', () => {
   it('el papel guardado vuelve igual, y lo dañado se cambia por lo de siempre', () => {
     const mine: Paper = { kind: 'squares', gap: 64, notebook: true, magnet: false };
     expect([readPaper(JSON.parse(JSON.stringify(mine))), readPaper({ kind: 'x', gap: 9999 })]).toEqual([mine, plainPaper]);
+  });
+});
+
+describe('la fórmula en limpio', () => {
+  const ink = { left: 100, top: 200, right: 400, bottom: 300 };
+  it('va centrada donde se escribió, del tamaño de su letra', () => {
+    expect(placeOf({ width: 2, height: 1 }, ink, 40)).toEqual({ size: 42, x: 208, y: 229 });
+  });
+  it('si no cabe a lo ancho, se encoge en vez de tapar a la de al lado', () => {
+    const { size, x } = placeOf({ width: 20, height: 1 }, ink, 40);
+    expect([size, x]).toEqual([15, 100]);
   });
 });

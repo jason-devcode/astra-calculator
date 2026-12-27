@@ -37,8 +37,11 @@ function lettersOf(frames: readonly Frame[]): number[] {
   });
 }
 
-/** Los trazos de cada expresión, por su número, en el orden en que se escribieron. */
-export function groupsOf(strokes: readonly Stroke[]): number[][] {
+/**
+ * Los trazos de cada expresión, por su número, en el orden en que se escribieron. `bonds` son las que ha formado el usuario:
+ * no se parten ni se juntan entre sí, pero lo que se escriba al lado se les une, salvo a las cerradas.
+ */
+export function groupsOf(strokes: readonly Stroke[], bonds: readonly (readonly number[])[] = [], closed: (bond: readonly number[]) => boolean = () => false): number[][] {
   if (!strokes.length) return [];
   const frames = strokes.map((stroke) => frameOf([stroke])), letters = lettersOf(frames);
   /** Lo lejos que están dos trazos: hasta 1 se atraen. */
@@ -50,11 +53,26 @@ export function groupsOf(strokes: readonly Stroke[]): number[][] {
   }
   const parent = strokes.map((_, i) => i);
   const root = (i: number): number => { while (parent[i] !== i) i = parent[i] = parent[parent[i]!]!; return i; };
+  /** La que formó el usuario, si ese grupo es una. */
+  const bond = new Map<number, number>();
+  bonds.forEach(([first, ...rest], name) => {
+    if (first === undefined) return;
+    for (const i of rest) parent[root(i)] = root(first);
+    bond.set(root(first), name);
+  });
+  const shut = new Set<number | undefined>(bonds.flatMap((each, name) => (closed(each) ? [name] : [])));
+  function join(i: number, j: number): boolean {
+    const a = root(i), b = root(j), left = bond.get(a), right = bond.get(b);
+    if (a === b || (left !== undefined && right !== undefined) || shut.has(left) || shut.has(right)) return false;
+    parent[a] = b;
+    if (left !== undefined) bond.set(b, left);
+    return true;
+  }
   const loose: [number, number, number][] = [];
   for (let i = 0; i < strokes.length; i++) {
     for (let j = 0; j < i; j++) {
       const distance = far(i, j);
-      if (distance <= 1) parent[root(i)] = root(j);
+      if (distance <= 1) join(i, j);
       else if (distance <= STRAY) loose.push([distance, i, j]);
     }
   }
@@ -64,12 +82,17 @@ export function groupsOf(strokes: readonly Stroke[]): number[][] {
   for (const [, i, j] of loose.sort((a, b) => a[0] - b[0])) {
     const a = root(i), b = root(j);
     if (a === b || Math.min(count.get(a)!, count.get(b)!) > FEW) continue;
-    parent[a] = b;
-    count.set(b, count.get(a)! + count.get(b)!);
+    if (join(i, j)) count.set(b, count.get(a)! + count.get(b)!);
   }
   const groups = new Map<number, number[]>();
   strokes.forEach((_, i) => { const key = root(i), group = groups.get(key); if (group) group.push(i); else groups.set(key, [i]); });
   return [...groups.values()];
+}
+
+/** Lo que mide una letra en una expresión. */
+export function letterOf(strokes: readonly Stroke[], group: readonly number[]): number {
+  const letters = lettersOf(group.map((i) => frameOf([strokes[i]!]))).sort((a, b) => a - b);
+  return letters[letters.length >> 1] ?? 0;
 }
 
 /** La caja de unos trazos. */

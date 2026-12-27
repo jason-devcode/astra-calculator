@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pageCodec } from '../codecs';
-import { emptyPage, fixOf, initialState, pick, reduce, STROKES, wordOf, type Action, type State } from '../engine';
+import { emptyPage, fixOf, initialState, isPrinted, pick, reduce, STROKES, wordOf, type Action, type State } from '../engine';
 
 const stroke = (x: number) => [x, 0, x, 40];
 const draw = (x: number): Action => ({ type: 'draw', stroke: stroke(x) });
@@ -37,14 +37,14 @@ describe('las correcciones', () => {
   it('la última sustituye a la anterior', () => expect(after(draw(0), fix([0], '1'), fix([0], 'l')).page.fixes).toEqual([{ strokes: [0], label: 'l' }]));
   it('siguen a sus trazos cuando se tacha otra cosa', () => {
     const { page } = after(draw(20), draw(300), fix([1], 'l'), scratch(0, 60));
-    expect(page).toEqual({ strokes: [stroke(300)], nibs: [null], fixes: [{ strokes: [0], label: 'l' }], words: [] });
+    expect(page).toEqual({ strokes: [stroke(300)], nibs: [null], fixes: [{ strokes: [0], label: 'l' }], words: [], bonds: [] });
   });
   it('desaparecen con sus trazos', () => expect(after(draw(20), fix([0], 'l'), scratch(0, 60)).page.fixes).toEqual([]));
 });
 
 it('añadir una guardada la suma a la hoja con sus correcciones, y deshacer la quita', () => {
   const kept = after(draw(80), { type: 'fix', fix: { strokes: [0], label: 'l' } }).page, state = after(draw(0), { type: 'add', page: kept });
-  expect(state.page).toEqual({ strokes: [stroke(0), stroke(80)], nibs: [null, null], fixes: [{ strokes: [1], label: 'l' }], words: [] });
+  expect(state.page).toEqual({ strokes: [stroke(0), stroke(80)], nibs: [null, null], fixes: [{ strokes: [1], label: 'l' }], words: [], bonds: [] });
   expect(reduce(state, { type: 'undo' }).page.strokes).toEqual([stroke(0)]);
 });
 
@@ -69,7 +69,7 @@ describe('lápiz, goma y rehacer', () => {
     expect(pageCodec.decode(JSON.parse(JSON.stringify(pageCodec.encode(page))))).toEqual(page);
   });
   it('un grosor dañado se cambia por el corriente, sin perder el trazo', () => {
-    expect(pageCodec.decode({ strokes: [[1, 2], [3, 4]], fixes: [], nibs: [['x'], [7, 5, 5]] })).toEqual({ strokes: [[1, 2], [3, 4]], fixes: [], words: [], nibs: [null, { size: 7 }] });
+    expect(pageCodec.decode({ strokes: [[1, 2], [3, 4]], fixes: [], nibs: [['x'], [7, 5, 5]] })).toEqual({ strokes: [[1, 2], [3, 4]], fixes: [], words: [], bonds: [], nibs: [null, { size: 7 }] });
   });
 });
 
@@ -95,7 +95,38 @@ describe('cada expresión guarda lo suyo', () => {
   it('sin trazos no hay fórmula que escribir', () => expect(after(type([], 'x'))).toBe(initialState));
   it('separar una se lleva lo suyo, con los trazos numerados de nuevo', () => {
     const { page } = after(draw(0), draw(50), draw(99), type([1, 2], 'a'), { type: 'fix', fix: { strokes: [2], label: 'l' } });
-    expect(pick(page, [1, 2])).toEqual({ strokes: [stroke(50), stroke(99)], nibs: [null, null], fixes: [{ strokes: [1], label: 'l' }], words: [{ strokes: [0, 1], typed: 'a' }] });
+    expect(pick(page, [1, 2])).toEqual({ strokes: [stroke(50), stroke(99)], nibs: [null, null], fixes: [{ strokes: [1], label: 'l' }], words: [{ strokes: [0, 1], typed: 'a' }], bonds: [] });
+  });
+});
+
+describe('formar una expresión a mano', () => {
+  const bond = (strokes: number[], ...rest: number[][]): Action => ({ type: 'bond', strokes, rest });
+  it('separa unos trazos de los demás, y se guarda y se deshace', () => {
+    const state = after(draw(0), draw(20), draw(40), bond([0, 1], [2]));
+    expect(state.page.bonds).toEqual([[0, 1], [2]]);
+    expect(pageCodec.decode(JSON.parse(JSON.stringify(pageCodec.encode(state.page))))).toEqual(state.page);
+    expect(reduce(state, { type: 'undo' }).page.bonds).toEqual([]);
+  });
+  it('un trazo está en una sola, y al borrarlo sale de ella', () => {
+    expect(after(draw(0), draw(20), draw(40), bond([0, 1]), bond([1, 2])).page.bonds).toEqual([[0], [1, 2]]);
+    expect(after(draw(0), draw(20), draw(40), bond([1, 2]), { type: 'erase', gone: [0, 1] }).page.bonds).toEqual([[0]]);
+  });
+});
+
+describe('una expresión en LaTeX', () => {
+  const print = (strokes: number[], rest: number[][], on = true): Action => ({ type: 'print', strokes, rest, on });
+  it('sus trazos y correcciones siguen ahí, y vuelve a la letra', () => {
+    const state = after(draw(0), draw(20), draw(40), { type: 'type', strokes: [0, 1], text: 'x' }, print([0, 1], [[2]]));
+    expect(isPrinted(state.page, [0, 1])).toBe(true);
+    expect(wordOf(state.page.words, [0, 1])?.typed).toBe('x');
+    expect(pageCodec.decode(JSON.parse(JSON.stringify(pageCodec.encode(state.page))))).toEqual(state.page);
+    const back = reduce(state, print([0, 1], [], false)).page;
+    expect([isPrinted(back, [0, 1]), wordOf(back.words, [0, 1])?.typed, back.strokes.length]).toEqual([false, 'x', 3]);
+  });
+  it('corregirla no la saca de LaTeX, y borrarle un trazo sí', () => {
+    const state = after(draw(0), draw(300), print([0, 1], []));
+    expect(isPrinted(reduce(state, { type: 'type', strokes: [0, 1], text: 'y' }).page, [0, 1])).toBe(true);
+    expect(isPrinted(reduce(state, { type: 'erase', gone: [0] }).page, [0])).toBe(false);
   });
 });
 
@@ -121,9 +152,9 @@ describe('lo guardado', () => {
     expect(pageCodec.decode(raw)).toBeUndefined();
   });
   it('una corrección de trazos que no existen se descarta sola', () => {
-    expect(pageCodec.decode({ strokes: [[1, 2]], fixes: [{ strokes: [5], label: 'x' }, { strokes: [0], label: '.' }] })).toEqual({ strokes: [[1, 2]], nibs: [null], words: [], fixes: [{ strokes: [0], label: '.' }] });
+    expect(pageCodec.decode({ strokes: [[1, 2]], fixes: [{ strokes: [5], label: 'x' }, { strokes: [0], label: '.' }] })).toEqual({ strokes: [[1, 2]], nibs: [null], words: [], bonds: [], fixes: [{ strokes: [0], label: '.' }] });
   });
   it('una hoja de la 0.1 se abre con sus correcciones', () => {
-    expect(pageCodec.decode({ strokes: [[1, 2], [3, 4]], fixes: [], typed: 'x^2', photo: true })).toEqual({ strokes: [[1, 2], [3, 4]], nibs: [{ size: 4, photo: true }, { size: 4, photo: true }], fixes: [], words: [{ strokes: [0, 1], typed: 'x^2' }] });
+    expect(pageCodec.decode({ strokes: [[1, 2], [3, 4]], fixes: [], typed: 'x^2', photo: true })).toEqual({ strokes: [[1, 2], [3, 4]], nibs: [{ size: 4, photo: true }, { size: 4, photo: true }], fixes: [], words: [{ strokes: [0, 1], typed: 'x^2' }], bonds: [] });
   });
 });

@@ -13,6 +13,8 @@ export interface Word {
   readonly said?: Said;
   /** LaTeX escrito a mano: vale más que lo leído mientras la formen los mismos trazos. */
   readonly typed?: string;
+  /** Se ve en LaTeX en lugar de la letra, que sigue guardada. */
+  readonly printed?: true;
 }
 export interface Page {
   readonly strokes: readonly Stroke[];
@@ -20,6 +22,8 @@ export interface Page {
   readonly nibs: readonly (Nib | null)[];
   readonly fixes: readonly Fix[];
   readonly words: readonly Word[];
+  /** Trazos que el usuario ha dicho que son una expresión, estén donde estén. */
+  readonly bonds: readonly (readonly number[])[];
 }
 export interface State {
   readonly page: Page;
@@ -35,6 +39,10 @@ export type Action =
   | { readonly type: 'add'; readonly page: Page }
   /** Pone unos trazos en otro sitio. Con `quiet` no es un paso al deshacer: va con lo que se acaba de escribir. */
   | { readonly type: 'move'; readonly strokes: readonly number[]; readonly to: readonly Stroke[]; readonly quiet?: true }
+  /** Esos trazos son una expresión, y lo que quedaba con ellos, otra u otras. */
+  | { readonly type: 'bond'; readonly strokes: readonly number[]; readonly rest: readonly (readonly number[])[] }
+  /** Enseña una expresión en LaTeX, o la devuelve a la letra. Lo que quedaba con ella pasa a ser otra. */
+  | { readonly type: 'print'; readonly strokes: readonly number[]; readonly rest: readonly (readonly number[])[]; readonly on: boolean }
   | { readonly type: 'fix'; readonly fix: Fix }
   | { readonly type: 'say'; readonly strokes: readonly number[]; readonly said: Said }
   | { readonly type: 'type'; readonly strokes: readonly number[]; readonly text: string }
@@ -45,23 +53,24 @@ const UNDO = 100;
 /** Desvío, en píxeles de la pantalla, que nadie nota y ahorra casi todos los puntos. */
 const SMOOTH = 0.2;
 
-export const emptyPage: Page = { strokes: [], nibs: [], fixes: [], words: [] };
+export const emptyPage: Page = { strokes: [], nibs: [], fixes: [], words: [], bonds: [] };
 export const initialState: State = { page: emptyPage, past: [], next: [] };
 
 export const same = (a: readonly number[], b: readonly number[]): boolean => a.length === b.length && a.every((value) => b.includes(value));
 
 /** Solo esos trazos, con lo que se sabe de ellos. */
-export function pick({ strokes, nibs, fixes, words }: Page, kept: readonly number[]): Page {
+export function pick({ strokes, nibs, fixes, words, bonds }: Page, kept: readonly number[]): Page {
   const place = new Map(kept.map((old, now) => [old, now])), all = (list: readonly number[]): boolean => list.every((i) => place.has(i));
   const move = (list: readonly number[]): number[] => list.flatMap((i) => place.get(i) ?? []);
   return {
     strokes: kept.map((i) => strokes[i]!), nibs: kept.map((i) => nibs[i] ?? null),
     fixes: fixes.filter((fix) => all(fix.strokes)).map((fix) => ({ ...fix, strokes: move(fix.strokes) })),
     // Sin alguno de sus trazos, lo escrito a mano ya no es exacto; lo corregido se vuelve a colocar al leer.
-    words: words.flatMap(({ strokes: old, said, typed }): Word[] => {
+    words: words.flatMap(({ strokes: old, said, typed, printed }): Word[] => {
       const left = move(old), whole = left.length === old.length;
-      return left.length && (said || (whole && typed !== undefined)) ? [{ strokes: left, ...(said && { said }), ...(whole && typed !== undefined && { typed }) }] : [];
+      return left.length && (said || (whole && (typed !== undefined || printed))) ? [{ strokes: left, ...(said && { said }), ...(whole && typed !== undefined && { typed }), ...(whole && printed && { printed }) }] : [];
     }),
+    bonds: bonds.map(move).filter((bond) => bond.length > 0),
   };
 }
 const without = (page: Page, gone: readonly number[]): Page => { const out = new Set(gone); return pick(page, page.strokes.flatMap((_, i) => (out.has(i) ? [] : [i]))); };
@@ -77,6 +86,17 @@ export function wordOf(words: readonly Word[], strokes: readonly number[]): Word
   }
   return best && { strokes: best.strokes, said: best.said! };
 }
+/** Lo dicho de una expresión con esos mismos trazos. */
+function exactly({ words }: Page, strokes: readonly number[]): Partial<Word> {
+  return words.find((word) => same(word.strokes, strokes)) ?? {};
+}
+/** Rehace los grupos formados a mano: cada trazo está en uno solo. */
+function rebond(page: Page, strokes: readonly number[], rest: readonly (readonly number[])[]): Page {
+  const now = [strokes, ...rest].filter((bond) => bond.length > 0), taken = new Set(now.flat());
+  return { ...page, bonds: [...page.bonds.map((bond) => bond.filter((i) => !taken.has(i))).filter((bond) => bond.length > 0), ...now] };
+}
+/** Si el usuario la pasó a LaTeX: lo que se escriba al lado ya no es de ella. */
+export const isPrinted = ({ words }: Page, strokes: readonly number[]): boolean => wordOf(words, strokes)?.printed === true;
 const reword = (page: Page, word: Word): Page => ({ ...page, words: [...page.words.filter((other) => !other.strokes.some((i) => word.strokes.includes(i))), word] });
 
 export function reduce(state: State, action: Action): State {
@@ -99,22 +119,29 @@ export function reduce(state: State, action: Action): State {
       const least = [...sizes].sort((a, b) => b - a)[STROKES - page.strokes.length] ?? -1, more = pick(action.page, sizes.flatMap((size, i) => (size > least ? [i] : [])));
       if (!more.strokes.length) return state;
       const from = page.strokes.length, shift = <T extends { strokes: readonly number[] }>(item: T): T => ({ ...item, strokes: item.strokes.map((i) => i + from) });
-      return turn({ strokes: [...page.strokes, ...more.strokes], nibs: [...page.nibs, ...more.nibs], fixes: [...page.fixes, ...more.fixes.map(shift)], words: [...page.words, ...more.words.map(shift)] });
+      return turn({ strokes: [...page.strokes, ...more.strokes], nibs: [...page.nibs, ...more.nibs], fixes: [...page.fixes, ...more.fixes.map(shift)], words: [...page.words, ...more.words.map(shift)], bonds: [...page.bonds, ...more.bonds.map((bond) => bond.map((i) => i + from))] });
     }
     case 'move': {
       const to = new Map(action.strokes.map((i, k) => [i, action.to[k]!]));
       const next = { ...page, strokes: page.strokes.map((stroke, i) => to.get(i) ?? stroke) };
       return action.quiet ? { ...state, page: next } : turn(next);
     }
+    case 'bond': return turn(rebond(page, action.strokes, action.rest));
+    case 'print': {
+      if (!action.strokes.length) return state;
+      const { printed: _, ...word } = { strokes: action.strokes, ...exactly(page, action.strokes) };
+      const next = reword(rebond(page, action.strokes, action.rest), { ...word, ...(action.on && { printed: true }) });
+      return turn({ ...next, words: next.words.filter(({ said, typed, printed }) => said || typed !== undefined || printed) });
+    }
     case 'fix': {
       const others = page.fixes.filter((fix) => !fix.strokes.some((i) => action.fix.strokes.includes(i)));
       return turn({ ...page, fixes: [...others, action.fix] });
     }
-    case 'say': return turn(reword(page, { strokes: action.strokes, said: action.said }));
+    case 'say': return turn(reword(page, { ...exactly(page, action.strokes), strokes: action.strokes, said: action.said }));
     // Escribir letra a letra es un solo paso al deshacer.
     case 'type': {
       if (!action.strokes.length) return state;
-      const before = wordOf(page.words, action.strokes), next = reword(page, { strokes: action.strokes, ...(before?.said && { said: before.said }), typed: action.text.slice(0, TYPED_LIMIT) });
+      const before = wordOf(page.words, action.strokes), next = reword(page, { ...exactly(page, action.strokes), strokes: action.strokes, ...(before?.said && { said: before.said }), typed: action.text.slice(0, TYPED_LIMIT) });
       return before?.typed === undefined ? turn(next) : { page: next, past, next: [] };
     }
     case 'undo': return past.length ? { page: past.at(-1)!, past: past.slice(0, -1), next: [...undone, page] } : state;

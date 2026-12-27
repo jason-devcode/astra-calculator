@@ -37,14 +37,19 @@ const t = texts(manifest.id, es);
     <div class="ink-canvas" role="img" {...mark({ label: t('canvas') })}></div>
     <p class="ink-hint" data-show="empty" {...mark({ text: t('hint') })}>{textOf(t('hint'))}</p>
     <div class="ink-picked" data-show="hasPicked" role="group" {...mark({ label: t('picked') })} hidden>
+      <button type="button" class="key" data-do="print" data-show="printed=false" {...mark({ text: t('print') })}>{textOf(t('print'))}</button>
+      <button type="button" class="key" data-do="print" data-show="printed" {...mark({ text: t('print.back') })} hidden>{textOf(t('print.back'))}</button>
+      <button type="button" class="key" data-do="unite" {...mark({ text: t('picked.unite'), title: t('picked.unite.why') })}>{textOf(t('picked.unite'))}</button>
       <button type="button" class="key" data-do="twin" {...mark({ text: t('picked.twin') })}>{textOf(t('picked.twin'))}</button>
       <button type="button" class="key" data-do="drop" {...mark({ text: t('picked.drop') })}>{textOf(t('picked.drop'))}</button>
     </div>
+    <button type="button" class="ink-face" data-do="clean" data-show="paper" data-pressed="cleaned" {...mark({ text: t('clean'), title: t('clean.why') })}>{textOf(t('clean'))}</button>
     <button type="button" class="icon-button ink-papers" data-do="papering" data-show="paper" data-pressed="papering" {...mark({ label: t('papering'), title: t('papering') })}><Icon drawing={{ d: 'M6 3h9l4 4v14H6zM9 11h7M9 14.5h7M9 18h5' }} /></button>
     <div class="ink-zoom" data-show="paper" role="group" {...mark({ label: t('zoom') })}>
       <button type="button" class="icon-button" data-do="zoom:out" {...mark({ label: t('zoom.out'), title: t('zoom.out') })}><Icon drawing={{ d: 'M6 12h12' }} /></button>
       <button type="button" class="ink-percent" data-do="zoom:reset" data-text="zoom" {...mark({ title: t('zoom.reset') })}></button>
       <button type="button" class="icon-button" data-do="zoom:in" {...mark({ label: t('zoom.in'), title: t('zoom.in') })}><Icon drawing={{ d: 'M6 12h12M12 6v12' }} /></button>
+      <button type="button" class="icon-button" data-do="download" data-enabled="filled" {...mark({ label: t('download'), title: t('download') })}><Icon drawing={{ d: 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14' }} /></button>
       <button type="button" class="icon-button" data-do="zoom:fit" data-enabled="filled" {...mark({ label: t('zoom.fit'), title: t('zoom.fit') })}><Icon drawing={{ d: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M9 9l6 6M15 9l-6 6' }} /></button>
     </div>
     <div class="ink-photo" data-show="empty">
@@ -85,6 +90,7 @@ const t = texts(manifest.id, es);
   <div class="ink-result">
     <div class="ink-read">
       <div class="ink-formula math math-display" role="group" {...mark({ label: t('formula') })}></div>
+      <button type="button" class="icon-button" data-do="print" data-show="editable" data-pressed="printed" {...mark({ label: t('print.why'), title: t('print.why') })} hidden><Icon drawing={{ d: 'M5 6h9M9.5 6v12M7.5 18h4M14.5 13l5 5M19.5 13l-5 5' }} /></button>
       <button type="button" class="icon-button" data-do="typing" data-show="editable" data-pressed="typing" {...mark({ label: t('typing'), title: t('typing') })} hidden><Icon drawing={{ d: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3' }} /></button>
     </div>
     <textarea class="ink-latex" rows="2" maxlength="2000" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" data-show="typing" data-value="latex" data-input="type" {...mark({ label: t('latex') })} hidden></textarea>

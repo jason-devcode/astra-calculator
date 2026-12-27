@@ -100,7 +100,7 @@ describe('documentación', () => {
     document.write(read(path));
     return document;
   };
-  const files = [...globSync('docs/*.html'), ...globSync('src/calculators/*/module.html')];
+  const files = [...globSync('docs/*.html'), ...globSync('src/calculators/**/module.html')];
   const pages = new Map(files.map((path) => [resolve(path), load(path)]));
   const versions = (attribute: string) => Object.fromEntries(
     [...pages.get(resolve('docs/dependencies.html'))!.querySelectorAll(`[${attribute}]`)]

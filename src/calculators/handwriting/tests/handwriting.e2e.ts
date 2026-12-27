@@ -132,6 +132,74 @@ test('se rodea lo escrito y se arrastra a otro sitio, y se puede deshacer', asyn
   await expect.poll(lefts).toEqual([first, second]);
 });
 
+test('en limpio, la fórmula ocupa el sitio de la letra, y se descarga como imagen', async ({ page }) => {
+  await write(page, seven(30, 60), ...plus(85, 64), seven(150, 60));
+  await expect(formula(page)).toHaveText('7+7');
+  await expect.poll(() => inked(page)).toBeGreaterThan(0);
+  const written = await inked(page);
+  await page.getByRole('button', { name: 'En limpio' }).click();
+  await expect.poll(async () => Math.abs(await inked(page) - written) / written).toBeGreaterThan(0.1);
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Descargar como imagen' }).click();
+  const file = await download, bytes = readFileSync(await file.path());
+  expect(file.suggestedFilename()).toMatch(/\.png$/);
+  // El ancho va en la cabecera del PNG: lo escrito mide unos 150, más los márgenes, a cuatro píxeles por unidad.
+  expect([bytes.subarray(1, 4).toString(), bytes.readUInt32BE(16) > 700]).toEqual(['PNG', true]);
+  await page.getByRole('button', { name: 'En limpio' }).click();
+  await expect.poll(async () => Math.abs(await inked(page) - written) / written).toBeLessThan(0.02);
+});
+
+test('una fórmula pintada en el lienzo es igual que la compuesta con HTML', async ({ page }) => {
+  const gap = await page.evaluate(async () => {
+    const load = (path: string) => import(/* @vite-ignore */ path);
+    const [{ boxOf }, { draw, settle }, { printOf }, { tokensOf }] = await Promise.all([load('/src/calculators/handwriting/tex.ts'), load('/src/ui/math.ts'), load('/src/ui/math-print.ts'), load('/src/calculators/handwriting/typed.ts')]);
+    const box = boxOf(tokensOf('\\sum_{k=0}^{n}\\frac{\\sqrt{x_k^2}}{\\hat{y}}\\left(\\frac{a}{b}\\right)'));
+    const html = document.createElement('div');
+    html.className = 'math math-display';
+    html.style.cssText = 'position:absolute;left:0;top:0;font-size:100px';
+    html.append(draw(box));
+    document.body.append(html);
+    settle(html);
+    const from = html.getBoundingClientRect(), print = printOf(box);
+    const letters = [...html.querySelectorAll<HTMLElement>('.math-text')].map((letter) => letter.getBoundingClientRect().left - from.left);
+    const painted = print.marks.filter((mark: { kind: string }) => mark.kind === 'text').map((mark: { x: number }) => mark.x * 100);
+    return { count: [letters.length, painted.length], worst: Math.max(...letters.map((left, i) => Math.abs(left - painted[i]))), signs: print.marks.filter((mark: { kind: string }) => mark.kind === 'shape').length, bars: print.marks.filter((mark: { kind: string }) => mark.kind === 'bar').length };
+  });
+  expect(gap.count[0]).toBe(gap.count[1]);
+  expect(gap.worst).toBeLessThan(1); // de una letra de 100 píxeles
+  expect([gap.signs, gap.bars]).toEqual([2, 3]); // sumatorio y raíz; dos fracciones y la raya de la raíz
+});
+
+test('lo rodeado se puede leer aparte aunque esté pegado', async ({ page }) => {
+  await write(page, seven(30, 60), ...plus(85, 64), seven(150, 60));
+  await expect(formula(page)).toHaveText('7+7');
+  await page.getByRole('button', { name: 'Seleccionar rodeando' }).click();
+  await write(page, [[142, 45], [195, 45], [195, 125], [142, 125], [142, 50]]);
+  await page.getByRole('button', { name: 'Una expresión' }).click();
+  await expect(formula(page)).toHaveText('7');
+});
+
+test('una expresión pasa a LaTeX en el papel, se corrige allí y vuelve a la letra', async ({ page }) => {
+  await write(page, seven(30, 60), ...plus(85, 64), seven(150, 60));
+  await expect(formula(page)).toHaveText('7+7');
+  await expect.poll(() => inked(page)).toBeGreaterThan(0);
+  const written = await inked(page), differs = async () => Math.abs(await inked(page) - written) / written;
+  await page.getByRole('button', { name: 'Seleccionar rodeando' }).click();
+  await write(page, [[60, 62]]); // un toque la selecciona entera
+  await page.getByRole('button', { name: 'Pasar a LaTeX' }).click();
+  await expect.poll(differs).toBeGreaterThan(0.1);
+  // Lo que se escribe al lado es otra: no la cambia.
+  await page.getByRole('button', { name: 'Trazo medio' }).click();
+  await write(page, seven(210, 60));
+  await expect(formula(page)).toHaveText('7');
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect(formula(page)).toHaveText('7+7');
+  await page.reload();
+  await expect.poll(differs, { timeout: 20_000 }).toBeGreaterThan(0.1);
+  await page.getByRole('button', { name: 'Ver esta expresión en LaTeX o en mi letra' }).click();
+  await expect.poll(differs).toBeLessThan(0.02);
+});
+
 test('en papel rayado lo escrito se apoya en la línea al parar', async ({ page }) => {
   await page.getByRole('button', { name: 'Papel y dedo' }).click();
   await page.getByRole('button', { name: 'Líneas' }).click();
@@ -525,7 +593,7 @@ test.describe('la fórmula limpia se compone como en LaTeX', () => {
     }
   });
   test('las barras de un determinante cubren la matriz, y las de un valor absoluto no crecen', async ({ page }) => {
-    const { texts: [bar, ...inside] } = await measure(page, '| \\begin { m a t r i x } a & b \\\\ c & d \\end { m a t r i x } |');
+    const { texts: [bar, ...inside] } = await measure(page, '| \\begin { m a t r i x } a & b \\ c & d \\end { m a t r i x } |');
     expect(bar!.height).toBeGreaterThan(inside[2]!.bottom - inside[0]!.top - 0.6);
     expect(inside.at(-1)!.height).toBeCloseTo(bar!.height, 1);
     const { texts: [plain] } = await measure(page, '| x |');

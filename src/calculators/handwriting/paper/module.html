@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><title>Módulo · Escritura · Papel</title></head>
+<body>
+<main>
+<h1>Escritura: papel, lápiz y fórmulas en limpio</h1>
+<p>Parte del módulo <a href="../module.html">Escritura</a>.</p>
+<section id="handwriting-paper-files" data-kind="map">
+  <h2>Archivos</h2>
+  <table>
+    <tr><td><code>pen.ts</code></td><td>Dedo, lápiz o ratón: por dónde pasa y cuánto aprieta. También qué toca la goma.</td></tr>
+    <tr><td><code>sketch.ts</code>, <code>tidy.ts</code></td><td>Dibujar la tinta, y el trazo inteligente.</td></tr>
+    <tr><td><code>view.ts</code>, <code>gestures.ts</code></td><td>Qué parte del papel se ve, y moverse por él.</td></tr>
+    <tr><td><code>group.ts</code>, <code>scribe.ts</code></td><td>Qué trazos forman cada expresión, y leerlas una a una.</td></tr>
+    <tr><td><code>paper.ts</code>, <code>magnet.ts</code></td><td>Cuadrícula, líneas y cuaderno, y apoyar lo escrito en ellas.</td></tr>
+    <tr><td><code>typeset.ts</code></td><td>Sitio y tamaño de cada fórmula en limpio.</td></tr>
+  </table>
+</section>
+<section id="handwriting-canvas" data-kind="rules">
+  <h2>Papel y expresiones</h2>
+  <ul>
+    <li>El papel no tiene bordes. Se amplía del 10 % al 3000 % con dos dedos, Ctrl y rueda o los botones, y se mueve con dos dedos, la rueda, el botón central, la barra espaciadora o la mano. La vista se recuerda.</li>
+    <li>Cada expresión se lee, corrige, copia y guarda por separado. La que se usa es la última escrita o tocada, y va recuadrada si hay varias.</li>
+    <li>Qué trazos van juntos lo dicen unas cajas de atracción (<code>group.ts</code>), medidas en alturas de letra: alcanzan 1,7 hacia los lados, 0,6 en vertical y 1,1 sobre una raya de fracción. Un trazo suelto se une a lo más cercano. De 900 fórmulas reales, el 96,6 % queda en un solo grupo; en hojas de seis, separa bien el 79 % con una letra de hueco entre líneas, y el 95 % con tres.</li>
+    <li>El orden de escritura no ayuda a separarlas: la última letra de una y la primera de la siguiente también van seguidas.</li>
+    <li>Solo se vuelve a leer la expresión que cambia. Primero la actual, luego las que están a la vista.</li>
+    <li>Rodear selecciona trazos; arrastrados, se vuelve a decidir de qué expresión son. Un toque selecciona la expresión entera.</li>
+    <li>Con papel de cuadros o líneas, al parar 0,9 segundos el imán apoya la expresión en la línea más cercana. La mueve entera: empujando cada trazo por su lado se leía peor (67 % en vez de 73 %). No es un paso al deshacer.</li>
+    <li>Un dedo tapa lo que escribe. La lupa lo enseña ampliado encima; con «Tinta arriba», el trazo sale 56 píxeles por encima del dedo. Lápiz y ratón no lo necesitan.</li>
+    <li>El cuaderno es claro también con el tema oscuro.</li>
+  </ul>
+</section>
+<section id="handwriting-clean" data-kind="rules">
+  <h2>En limpio</h2>
+  <ul>
+    <li>«En limpio» cambia la letra por la fórmula de imprenta, en su sitio y del tamaño de lo escrito, con el mismo zoom. Lo que aún no se ha leído se ve como se escribió, así que se puede seguir escribiendo.</li>
+    <li>La fórmula se compone una vez con HTML y <code>printOf</code> (<code>src/ui/math-print.ts</code>) copia dónde cae cada letra, raya y signo, para pintarla en el lienzo a cualquier tamaño.</li>
+    <li>Se descarga en PNG lo que se ve, letra o limpio, con su papel; si hay algo seleccionado, solo eso. Hasta 6000 píxeles de lado.</li>
+    <li>También por separado: «Pasar a LaTeX» cambia solo una expresión, la seleccionada o la actual, y se sigue trabajando con ella en el papel: se mueve, se corrige y se escribe alrededor. Los trazos siguen guardados: «Volver a mi letra» los devuelve. Es cerrada: lo que se escriba al lado será otra expresión.</li>
+    <li>Cuando la app agrupa mal, se rodea y «Una expresión» lo deja aparte de lo demás, o junta lo que estaba lejos. Lo que se escriba al lado se le une.</li>
+  </ul>
+</section>
+<section id="handwriting-pen" data-kind="rules">
+  <h2>Lápiz y goma</h2>
+  <ul>
+    <li>El trazo sigue al dedo con un filtro que absorbe el temblor. Su grosor sale de la presión del lápiz o, si no la hay, de la velocidad; el borde lo calcula <code>perfect-freehand</code>.</li>
+    <li>Lo escrito y el trazo a medias van en dos lienzos 2D propios, y se pinta una vez por fotograma: escribir cuesta lo mismo con la hoja llena. No usa <code>graphics.scene</code>, que solo dibuja líneas de grosor fijo.</li>
+    <li>El trazo inteligente actúa al levantar el lápiz: endereza rectas, redondea círculos y suaviza curvas sin tocar las esquinas ni mover nada de sitio. Se puede apagar. No cambia lo que se lee: en 420 fórmulas, 72,9 % enteras con él y 73,3 % sin él.</li>
+    <li>La goma borra trazos enteros, atenuándolos mientras se pasa y de una vez al levantarla. El otro extremo de un lápiz también borra.</li>
+    <li>Tras usar un lápiz, los dedos no escriben durante tres segundos: suelen ser la mano apoyada.</li>
+    <li>Cada trazo guarda su grosor. Grosor y trazo inteligente se recuerdan.</li>
+  </ul>
+</section>
+</main>
+</body>
+</html>

@@ -1,6 +1,7 @@
 /** Dibuja la tinta. Lo ya escrito va en una capa y el trazo a medias en otra: así escribir cuesta lo mismo con la hoja llena. */
 import { getStroke } from 'perfect-freehand';
 import type { Dispose } from '@/core/contracts';
+import { paintPrint, type Print } from '@/ui/math-print';
 import { frameOf, heightOf, widthOf, type Frame, type Nib, type Stroke } from './ink';
 import { linesOf, marginOf, type Paper } from './paper';
 import { meets, seen, type View } from './view';
@@ -42,6 +43,8 @@ export interface Sheet {
   readonly paper: Paper;
   /** La expresión con la que se está trabajando, si hay varias. */
   readonly marked: Frame | null;
+  /** Fórmulas en limpio, con su sitio y su tamaño de letra; sus trazos no se pintan. */
+  readonly clean: readonly { readonly print: Print; readonly x: number; readonly y: number; readonly size: number; readonly strokes: readonly number[] }[];
   /** Lo seleccionado, y cuánto se ha arrastrado, en unidades del papel. */
   readonly picked: { readonly strokes: ReadonlySet<number>; readonly dx: number; readonly dy: number } | null;
 }
@@ -52,6 +55,8 @@ export interface Sketch {
   lasso(loop: Stroke | null): void;
   /** El trazo a medias, en píxeles de pantalla, o el sitio de la goma; null, nada. */
   live(what: { stroke: Stroke; nib: Nib; /** Con lupa y punta a la vista: hay un dedo encima. */ aid?: 'loupe' | 'offset' | undefined } | { x: number; y: number; reach: number } | null): void;
+  /** Una imagen PNG de esa parte del papel, con tantos píxeles por unidad. */
+  picture(sheet: Omit<Sheet, 'view'>, frame: Frame, scale: number): Promise<Blob>;
   dispose: Dispose;
 }
 
@@ -82,7 +87,12 @@ export function createSketch(host: HTMLElement, sheet: () => Sheet): Sketch {
 
   function paintPage(): void {
     clear(page);
-    const { clientWidth: width, clientHeight: height } = host, { strokes, nibs, view, fading, paper, marked, picked } = sheet(), { pen } = page, visible = seen(view, width, height);
+    paintSheet(page.pen, sheet(), host.clientWidth, host.clientHeight);
+  }
+
+  /** Papel, tinta y fórmulas, en una pantalla o en una imagen. */
+  function paintSheet(pen: CanvasRenderingContext2D, { strokes, nibs, view, fading, paper, marked, picked, clean }: Sheet, width: number, height: number): void {
+    const visible = seen(view, width, height), typeset = new Set(clean.flatMap((formula) => formula.strokes));
     pen.strokeStyle = getComputedStyle(host).getPropertyValue('--rule');
     pen.lineWidth = 1;
     pen.beginPath();
@@ -111,7 +121,9 @@ export function createSketch(host: HTMLElement, sheet: () => Sheet): Sketch {
       pen.setLineDash([]);
       pen.globalAlpha = 1;
     }
+    for (const { print, x, y, size } of clean) if (meets({ left: x, top: y, right: x + print.width * size, bottom: y + print.height * size }, visible)) paintPrint(pen, print, x, y, size);
     strokes.forEach((stroke, i) => {
+      if (typeset.has(i) && !picked?.strokes.has(i)) return;
       const nib = nibs[i] ?? PLAIN;
       let kept = paths.get(stroke);
       if (kept?.nib !== nib) paths.set(stroke, kept = { nib, frame: frameOf([stroke]), path: pathOf(outlineOf(stroke, nib, true)) });
@@ -209,6 +221,15 @@ export function createSketch(host: HTMLElement, sheet: () => Sheet): Sketch {
     redraw() { stale = true; soon(); },
     live(what) { current = what; soon(); },
     lasso(loop) { ring = loop; soon(); },
+    picture(what, frame, scale) {
+      const canvas = document.createElement('canvas'), width = Math.ceil(widthOf(frame) * scale), height = Math.ceil(heightOf(frame) * scale), pen = canvas.getContext('2d')!;
+      Object.assign(canvas, { width, height });
+      pen.fillStyle = getComputedStyle(host.parentElement!).backgroundColor;
+      pen.fillRect(0, 0, width, height);
+      pen.fillStyle = getComputedStyle(host).color;
+      paintSheet(pen, { ...what, view: { x: frame.left, y: frame.top, zoom: scale } }, width, height);
+      return new Promise((resolve, reject) => { canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('sin imagen'))), 'image/png'); });
+    },
     dispose() {
       cancelAnimationFrame(frame);
       resized.disconnect();
