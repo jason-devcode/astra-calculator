@@ -18,10 +18,12 @@ test('el menú cambia de calculadora y al volver a abrir sigue la última', asyn
 });
 
 test('pulsar en el menú la calculadora que ya está abierta lo cierra', async ({ page }) => {
-  await page.goto('/#programmer');
-  await expect(page.locator('[data-calculator=programmer][data-mounted]')).toBeVisible();
+  await page.goto('/');
+  const entry = page.locator('#nav a').first(), hash = (await entry.getAttribute('href'))!;
+  await page.goto(`/${hash}`);
+  await expect(page.locator('main:visible[data-mounted]')).toBeVisible();
   await page.getByRole('button', { name: 'Cambiar de calculadora' }).filter({ visible: true }).click();
-  await page.locator('#nav a[href="#programmer"]').click();
+  await entry.click();
   await expect(page.locator('#nav')).toBeHidden();
 });
 
