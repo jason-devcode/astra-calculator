@@ -844,6 +844,15 @@ test('de una captura oscura y con brillo se lee lo rodeado, como una sola fórmu
   await page.mouse.up();
   await expect(formula(page)).toHaveText('7=7', { timeout: 15_000 });
   await expect(page.locator('.ink-tag')).toHaveCount(1);
+  // En LaTeX ocupa más o menos lo mismo, aunque cada letra venga en trozos.
+  const wide = () => page.locator('.ink-canvas canvas').first().evaluate((canvas: HTMLCanvasElement) => {
+    const { data, width, height } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height), inked = Array.from({ length: width }, (_, x) => x).filter((x) => { for (let y = 0; y < height; y += 2) if (data[(y * width + x) * 4 + 3]! > 128) return true; return false; });
+    return inked.at(-1)! - inked[0]!;
+  });
+  const before = await wide();
+  await page.getByRole('button', { name: 'Ver esta expresión en LaTeX' }).click();
+  await expect.poll(async () => (await wide()) / before).toBeLessThan(0.99);
+  expect((await wide()) / before).toBeGreaterThan(0.4);
 });
 
 test('de una foto con varias cosas se lee lo que se rodea, y luego otra', async ({ page }) => {
