@@ -2,8 +2,8 @@
 
 /** Una forma con sus partes, o un texto. No sabe de HTML: así se prueba sin navegador. `from` y `to` dicen de qué parte del original sale. */
 export type Box = { readonly from: number; readonly to: number } & (
-  | { readonly kind: 'text' | 'upright'; readonly text: string }
-  | { readonly kind: 'row' | 'fraction' | 'power' | 'index' | 'scripts' | 'root' | 'cube-root' | 'hole'; readonly parts: readonly Box[] }
+  | { readonly kind: 'text' | 'upright' | 'big'; readonly text: string }
+  | { readonly kind: 'row' | 'fraction' | 'power' | 'index' | 'scripts' | 'limits' | 'root' | 'cube-root' | 'over' | 'accent' | 'table' | 'cells' | 'hole'; readonly parts: readonly Box[] }
 );
 
 /** Dibuja una fórmula con HTML corriente: MathML depende de que el sistema tenga una fuente matemática. */
