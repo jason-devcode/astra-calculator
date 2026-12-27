@@ -3,8 +3,10 @@ import { getStroke } from 'perfect-freehand';
 import type { Dispose } from '@/core/contracts';
 import { paintPrint, type Print } from '@/ui/math-print';
 import { frameOf, heightOf, widthOf, type Frame, type Nib, type Stroke } from './ink';
-import { frameOfFigure, LEADING, linesOfFigure, type Figure } from './figures';
+import { detailsOf, frameOfFigure, LEADING, linesOfFigure, planesOf, type Figure } from './figures';
 import { linesOf, marginOf, type Paper } from './paper';
+import type { Plane } from './plane';
+import type { Change } from './transform';
 import { meets, seen, type View } from './view';
 
 /** El borde de un trazo de grosor variable: x0, y0, x1, y1… */
@@ -49,8 +51,10 @@ export interface Sheet extends Inked {
   readonly paper: Paper;
   /** La expresión con la que se está trabajando, si hay varias. */
   readonly marked: Frame | null;
-  /** Lo seleccionado, y cuánto se ha arrastrado, en unidades del papel. */
-  readonly picked: { readonly strokes: ReadonlySet<number>; readonly figures: ReadonlySet<Figure>; readonly dx: number; readonly dy: number; /** Si se lleva en el dedo, el recuadro que ocupaba. */ readonly lifted: Frame | null } | null;
+  /** Dónde está cada trazo de la expresión que se ajusta. */
+  readonly loose: readonly Frame[];
+  /** Lo seleccionado, y cómo va quedando mientras se arrastra: los trazos, cambiados; cada figura, ya hecha. */
+  readonly picked: { readonly strokes: ReadonlySet<number>; readonly figures: ReadonlyMap<Figure, Figure>; readonly change: Change; /** Su recuadro y sus asas, en unidades del papel. */ readonly box: Frame | null; readonly handles: readonly number[]; /** Si se lleva en el dedo, el recuadro que ocupaba. */ readonly lifted: Frame | null } | null;
 }
 export interface Sketch {
   /** Vuelve a pintar lo escrito. */
@@ -63,31 +67,55 @@ export interface Sketch {
   hide(figure: Figure | null): void;
   /** El trazo a medias, en píxeles de pantalla, o el sitio de la goma; null, nada. */
   live(what: { stroke: Stroke; nib: Nib; /** Con lupa y punta a la vista: hay un dedo encima. */ aid?: 'loupe' | 'offset' | undefined } | { x: number; y: number; reach: number } | null): void;
-  /** Una imagen PNG de esa parte del papel, con tantos píxeles por unidad. */
-  picture(sheet: Omit<Sheet, 'view'>, frame: Frame, scale: number): Promise<Blob>;
+  /** Una imagen de esa parte del papel, con tantos píxeles por unidad. */
+  picture(sheet: Omit<Sheet, 'view'>, frame: Frame, scale: number, type: 'image/png' | 'image/jpeg'): Promise<Blob>;
   dispose: Dispose;
 }
 
+const transform = (pen: CanvasRenderingContext2D, { x, y, wide, high, dx, dy }: Change): void => pen.transform(wide, 0, 0, high, x - x * wide + dx, y - y * high + dy);
+/** Radio de un asa, en píxeles. */
+const HANDLE = 6;
 const PLAIN: Nib = { size: 5 };
 /** Diámetro de la lupa, lo que amplía y lo que sube sobre el dedo. */
 const LOUPE = 128, GROWS = 1.6, RISE = 112;
 
 export const fontOf = (size: number): string => `${size}px system-ui, sans-serif`;
+const CLOSED: ReadonlySet<Figure['kind']> = new Set(['box', 'ellipse', 'diamond', 'bubble', 'triangle']);
+/** Los bordes ya calculados de los trazos de dibujo. */
+const drawings = new WeakMap<Figure, Path2D>();
 /** Una figura, del color que tenga puesto el lápiz. */
-function paintFigure(pen: CanvasRenderingContext2D, figure: Figure): void {
+function paintFigure(pen: CanvasRenderingContext2D, figure: Figure, planes: readonly Plane[]): void {
   if (figure.kind === 'text') {
     pen.font = fontOf(figure.size);
     pen.textBaseline = 'alphabetic';
     figure.text.split('\n').forEach((line, i) => pen.fillText(line, figure.x, figure.y + figure.size * (LEADING * i + 1)));
     return;
   }
+  if (figure.kind === 'free') {
+    let path = drawings.get(figure);
+    if (!path) drawings.set(figure, path = pathOf(outlineOf(figure.points, figure, true)));
+    return pen.fill(path);
+  }
   Object.assign(pen, { strokeStyle: pen.fillStyle, lineWidth: figure.size, lineCap: 'round', lineJoin: 'round' });
-  for (const line of linesOfFigure(figure)) {
+  const trace = (line: Stroke, closed: boolean): void => {
     pen.beginPath();
     for (let i = 0; i < line.length; i += 2) pen.lineTo(line[i]!, line[i + 1]!);
-    if (figure.kind !== 'arrow' && figure.kind !== 'line') pen.closePath();
+    if (closed) pen.closePath();
     pen.stroke();
+  };
+  const { thin, faint, labels } = detailsOf(figure, planes), alpha = pen.globalAlpha;
+  Object.assign(pen, { lineWidth: figure.size * 0.3, globalAlpha: alpha * 0.35 });
+  for (const line of faint) trace(line, false);
+  Object.assign(pen, { lineWidth: figure.size * 0.5, globalAlpha: alpha });
+  for (const line of thin) trace(line, false);
+  pen.lineWidth = figure.size;
+  for (const line of linesOfFigure(figure)) trace(line, CLOSED.has(figure.kind));
+  Object.assign(pen, { textAlign: 'center', textBaseline: 'middle' });
+  for (const { text, x, y, size, slanted } of labels) {
+    pen.font = slanted ? `italic ${size}px 'Noto Serif', serif` : fontOf(size);
+    pen.fillText(text, x, y);
   }
+  pen.textAlign = 'start';
 }
 
 export function createSketch(host: HTMLElement, sheet: () => Sheet): Sketch {
@@ -119,7 +147,7 @@ export function createSketch(host: HTMLElement, sheet: () => Sheet): Sketch {
   }
 
   /** Papel, tinta y fórmulas, en una pantalla o en una imagen. */
-  function paintSheet(pen: CanvasRenderingContext2D, { view, fading, paper, marked, picked, under, over, ...now }: Sheet, width: number, height: number): void {
+  function paintSheet(pen: CanvasRenderingContext2D, { view, fading, paper, marked, loose, picked, under, over, ...now }: Sheet, width: number, height: number): void {
     const visible = seen(view, width, height);
     pen.strokeStyle = getComputedStyle(host).getPropertyValue('--rule');
     pen.lineWidth = 1;
@@ -150,9 +178,33 @@ export function createSketch(host: HTMLElement, sheet: () => Sheet): Sketch {
       pen.globalAlpha = 1;
     }
     for (const layer of under) paintInk(pen, layer, visible, none, null);
-    if (picked?.lifted) paintLift(pen, picked.lifted, picked.dx, picked.dy, view.zoom);
+    if (picked?.lifted) paintLift(pen, picked.lifted, picked.change.dx, picked.change.dy, view.zoom);
     paintInk(pen, now, visible, fading, picked);
     for (const layer of over) paintInk(pen, layer, visible, none, null);
+    if (loose.length) {
+      const air = 3 / view.zoom;
+      Object.assign(pen, { strokeStyle: getComputedStyle(host).getPropertyValue('--picked'), lineWidth: 1 / view.zoom, globalAlpha: 0.6 });
+      for (const frame of loose) pen.strokeRect(frame.left - air, frame.top - air, widthOf(frame) + 2 * air, heightOf(frame) + 2 * air);
+      pen.globalAlpha = 1;
+    }
+    if (picked?.box) paintBox(pen, picked.box, picked.handles, view.zoom);
+  }
+
+  /** El recuadro de lo seleccionado y las asas para cambiarlo. */
+  function paintBox(pen: CanvasRenderingContext2D, box: Frame, handles: readonly number[], zoom: number): void {
+    Object.assign(pen, { strokeStyle: getComputedStyle(host).getPropertyValue('--picked'), lineWidth: 1.5 / zoom });
+    pen.setLineDash([5 / zoom, 5 / zoom]);
+    pen.strokeRect(box.left, box.top, widthOf(box), heightOf(box));
+    pen.setLineDash([]);
+    pen.save();
+    pen.fillStyle = getComputedStyle(host.parentElement!).backgroundColor;
+    for (let i = 0; i < handles.length; i += 2) {
+      pen.beginPath();
+      pen.arc(handles[i]!, handles[i + 1]!, HANDLE / zoom, 0, 2 * Math.PI);
+      pen.fill();
+      pen.stroke();
+    }
+    pen.restore();
   }
 
   /** Una expresión levantada: su hueco, a trazos, y una hoja con sombra que sigue al dedo. */
@@ -172,15 +224,13 @@ export function createSketch(host: HTMLElement, sheet: () => Sheet): Sketch {
   }
   function paintInk(pen: CanvasRenderingContext2D, { strokes, nibs, clean, figures = [] }: Inked, visible: Frame, fading: ReadonlySet<number>, picked: Sheet['picked']): void {
     const typeset = new Set(clean.flatMap((formula) => formula.strokes));
+    const planes = planesOf(figures).map((plane) => (picked?.figures.get(plane) ?? plane) as Plane);
     for (const figure of figures) {
-      const moved = picked?.figures.has(figure);
+      const moved = picked?.figures.get(figure);
       if (figure === hidden || (!moved && !meets(frameOfFigure(figure), visible))) continue;
       pen.save();
-      if (moved) {
-        pen.translate(picked!.dx, picked!.dy);
-        pen.fillStyle = getComputedStyle(host).getPropertyValue('--picked');
-      }
-      paintFigure(pen, figure);
+      if (moved) pen.fillStyle = getComputedStyle(host).getPropertyValue('--picked');
+      paintFigure(pen, moved ?? figure, planes);
       pen.restore();
     }
     const held = new Set<number>(); // los de fórmulas elegidas enteras: se mueven como se ven, en LaTeX
@@ -190,7 +240,7 @@ export function createSketch(host: HTMLElement, sheet: () => Sheet): Sketch {
       if (!moved && !meets({ left: x, top: y, right: x + print.width * size, bottom: y + print.height * size }, visible)) continue;
       pen.save();
       if (moved) {
-        pen.translate(moved.dx, moved.dy);
+        transform(pen, moved.change);
         pen.fillStyle = getComputedStyle(host).getPropertyValue('--picked');
       }
       paintPrint(pen, print, x, y, size);
@@ -206,7 +256,7 @@ export function createSketch(host: HTMLElement, sheet: () => Sheet): Sketch {
       pen.globalAlpha = fading.has(i) ? 0.25 : 1;
       if (moved) {
         pen.save();
-        pen.translate(moved.dx, moved.dy);
+        transform(pen, moved.change);
         pen.fillStyle = getComputedStyle(host).getPropertyValue('--picked');
       }
       pen.fill(kept.path);
@@ -255,11 +305,11 @@ export function createSketch(host: HTMLElement, sheet: () => Sheet): Sketch {
   function paintTop(): void {
     clear(top);
     if (drafting) {
-      const { view } = sheet();
+      const { view, figures = [] } = sheet();
       top.pen.save();
       top.pen.scale(view.zoom, view.zoom);
       top.pen.translate(-view.x, -view.y);
-      paintFigure(top.pen, drafting);
+      paintFigure(top.pen, drafting, planesOf(figures));
       top.pen.restore();
     }
     if (ring) {
@@ -305,14 +355,18 @@ export function createSketch(host: HTMLElement, sheet: () => Sheet): Sketch {
     lasso(loop) { ring = loop; soon(); },
     shape(figure) { drafting = figure; soon(); },
     hide(figure) { hidden = figure; stale = true; soon(); },
-    picture(what, frame, scale) {
+    picture(what, frame, scale, type) {
+      // Un PDF se imprime: siempre en papel claro. Se pinta de una vez, así que en la pantalla no se nota.
+      const page = host.parentElement!, look = page.dataset['look'];
+      if (type === 'image/jpeg' && look !== 'notebook') page.dataset['look'] = 'print';
       const canvas = document.createElement('canvas'), width = Math.ceil(widthOf(frame) * scale), height = Math.ceil(heightOf(frame) * scale), pen = canvas.getContext('2d')!;
       Object.assign(canvas, { width, height });
       pen.fillStyle = getComputedStyle(host.parentElement!).backgroundColor;
       pen.fillRect(0, 0, width, height);
       pen.fillStyle = getComputedStyle(host).color;
       paintSheet(pen, { ...what, view: { x: frame.left, y: frame.top, zoom: scale } }, width, height);
-      return new Promise((resolve, reject) => { canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('sin imagen'))), 'image/png'); });
+      if (look !== undefined) page.dataset['look'] = look;
+      return new Promise((resolve, reject) => { canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('sin imagen'))), type, 0.92); });
     },
     dispose() {
       cancelAnimationFrame(frame);

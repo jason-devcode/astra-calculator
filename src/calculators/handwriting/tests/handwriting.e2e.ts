@@ -537,6 +537,158 @@ test('escribir encima de una expresión sin pararse no la levanta', async ({ pag
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('astra.handwriting.page')!).strokes.length)).toBe(4);
 });
 
+const page0 = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('astra.handwriting.page')!) as { strokes: number[][]; nibs: number[][]; figures?: { kind: string; x: number; y: number; width: number; height: number; size: number; points?: number[] }[] });
+
+test('lo seleccionado se agranda por una esquina: una expresión con su forma, una caja a su aire', async ({ page }) => {
+  await write(page, seven(60, 60), ...plus(115, 64));
+  await expect(formula(page)).toHaveText('7+');
+  const before = await page0(page), wide = (strokes: number[][]) => { const xs = strokes.flat().filter((_, i) => i % 2 === 0); return Math.max(...xs) - Math.min(...xs); };
+  const xs = before.strokes.flatMap((s) => s.filter((_, i) => i % 2 === 0)), ys = before.strokes.flatMap((s) => s.filter((_, i) => i % 2)), [right, bottom, left, top] = [Math.max(...xs), Math.max(...ys), Math.min(...xs), Math.min(...ys)];
+  await page.getByRole('button', { name: 'Seleccionar rodeando' }).click();
+  await write(page, [[75, 60]]);
+  await expect(page.getByRole('button', { name: 'Duplicar' })).toBeVisible();
+  await write(page, [[right + 12, bottom + 12], [right + 60, bottom + 40], [right + 12 + (right - left), bottom + 12 + (bottom - top)]]);
+  await expect.poll(async () => wide((await page0(page)).strokes) / wide(before.strokes)).toBeCloseTo(2, 1);
+  const after = await page0(page);
+  expect([after.strokes[0]![0], after.strokes[0]![1]].map((value, i) => Math.abs(value! - before.strokes[0]![i]!) < 6)).toEqual([true, true]); // la esquina contraria no se mueve
+  expect(after.nibs[0]![0]! / before.nibs[0]![0]!).toBeCloseTo(2, 1);
+  await expect(formula(page)).toHaveText('7+'); // se lee igual
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect.poll(async () => (await page0(page)).strokes).toEqual(before.strokes);
+
+  await page.getByRole('button', { name: 'Texto y figuras' }).click();
+  await page.getByRole('button', { name: 'Caja' }).click();
+  await write(page, [[60, 200], [100, 230], [160, 250]]);
+  await page.getByRole('button', { name: 'Seleccionar rodeando' }).click();
+  await write(page, [[60, 225]]);
+  await write(page, [[172, 262], [200, 262], [222, 262]]);
+  await expect.poll(async () => { const box = (await page0(page)).figures![0]!; return [Math.round(box.width), Math.round(box.height), Math.round(box.size * 10)]; }).toEqual([150, 50, 35]);
+
+  await page.getByRole('button', { name: 'Texto y figuras' }).click();
+  await page.getByRole('button', { name: 'Flecha' }).click();
+  await write(page, [[60, 300], [100, 300], [160, 300]]);
+  await page.getByRole('button', { name: 'Seleccionar rodeando' }).click();
+  await write(page, [[110, 300]]);
+  await write(page, [[160, 300], [180, 320], [200, 330]]); // de una flecha se mueve la punta
+  await expect.poll(async () => { const arrow = (await page0(page)).figures![1]!; return [arrow.x, arrow.y, arrow.width, arrow.height].map(Math.round); }).toEqual([60, 300, 140, 30]);
+});
+
+for (const printed of [false, true]) test(`ajustar un trazo suelto cambia lo que se lee${printed ? ', también en LaTeX' : ''}`, async ({ page }) => {
+  await write(page, ...plus(120, 100)); // un más cuya raya vertical, apartada, deja de cruzar
+  await expect(formula(page)).toHaveText('+');
+  await write(page, seven(60, 96), seven(185, 96));
+  await expect(formula(page)).toHaveText('7+7');
+  if (printed) await page.getByRole('button', { name: 'Ver esta expresión en LaTeX' }).click();
+  await page.getByRole('button', { name: 'Seleccionar rodeando' }).click();
+  await write(page, [[75, 96]]);
+  await page.getByRole('button', { name: 'Ajustar trazos' }).click();
+  const before = await page0(page);
+  await write(page, [[140, 104], [140, 60], [140, 20], [140, 4]]); // la raya vertical, muy arriba
+  await expect.poll(async () => { const { strokes } = await page0(page); return strokes.map((stroke, i) => Math.round(stroke[1]! - before.strokes[i]![1]!)); }).toEqual([0, -100, 0, 0]);
+  await expect(formula(page)).not.toHaveText('7+7'); // se ha vuelto a leer
+  await expect(page.locator('.ink-picked code')).toHaveText(/7/);
+  await expect(page.locator('.ink-tag')).toBeHidden(); // seleccionando no estorba
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect(formula(page)).toHaveText('7+7');
+  // Y un trazo se estira por su esquina sin cambiar de grosor.
+  await write(page, [[122, 120]]);
+  await write(page, [[172, 132], [185, 132], [202, 132]]);
+  await expect.poll(async () => { const { strokes, nibs } = await page0(page), [bar] = strokes; return [Math.round(Math.abs(bar!.at(-2)! - bar![0]!) / 10), nibs[0]![0]]; }).toEqual([7, before.nibs[0]![0]]);
+  await page.getByRole('button', { name: 'Hecho' }).click();
+  await expect(page.getByRole('button', { name: 'Ajustar trazos' })).toBeVisible();
+});
+
+test('en modo dibujo lo trazado no se lee, y se vuelve a escribir cuando se quiera', async ({ page }) => {
+  await write(page, seven(60, 60), ...plus(115, 64));
+  await expect(formula(page)).toHaveText('7+');
+  const mode = page.getByRole('button', { name: 'Modo dibujo' });
+  await mode.click();
+  await expect(page.locator('.ink-status')).toHaveText(/no se lee/);
+  await write(page, seven(180, 60), [[60, 250], [90, 200], [120, 250], [150, 200]]); // al lado de la fórmula, y lejos
+  await expect.poll(async () => (await page0(page)).figures?.map(({ kind }) => kind)).toEqual(['free', 'free']);
+  await page.waitForTimeout(300);
+  await expect(formula(page)).toHaveText('7+');
+  expect((await page0(page)).strokes).toHaveLength(3);
+  await page.reload(); // se recuerda
+  await expect(mode).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Goma' }).click(); // la goma sirve para las dos cosas
+  await write(page, [[85, 225], [100, 228], [125, 225]]);
+  await expect.poll(async () => (await page0(page)).figures?.length).toBe(1);
+  await mode.click();
+  await expect(mode).toHaveAttribute('aria-pressed', 'false');
+  await write(page, seven(60, 330));
+  await expect(formula(page)).toHaveText('7');
+});
+
+test('todo el lienzo se exporta a un PDF de una página, también lo que no cabe en la pantalla', async ({ page }) => {
+  await write(page, seven(60, 60));
+  await shape(page, 'Caja', [100, 200], [150, 240], [200, 260]);
+  await page.locator('.ink-canvas').hover();
+  await page.mouse.wheel(0, 2000);
+  await page.getByRole('button', { name: 'Lápiz', exact: true }).click();
+  await write(page, seven(60, 200));
+  const download = page.waitForEvent('download');
+  await more(page, 'Descargar todo el lienzo en PDF');
+  const file = await download, text = readFileSync(await file.path()).toString('latin1');
+  expect(file.suggestedFilename()).toMatch(/^astra-[\d-]+\.pdf$/);
+  await expect(page.locator('.ink-status')).toHaveText('PDF guardado');
+  const { strokes } = await page0(page), ys = strokes.flatMap((stroke) => stroke.filter((_, i) => i % 2)), [, width, height] = /MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(text)!.map(Number);
+  expect(height! / 0.75 - 48).toBeCloseTo(Math.max(...ys) - Math.min(...ys), 0); // de la primera a la última, con su margen
+  expect(width! / 0.75).toBeGreaterThan(140);
+});
+
+/** Coge una figura del panel y la arrastra. */
+async function shape(page: Page, name: string, ...stroke: [number, number][]): Promise<void> {
+  await page.getByRole('button', { name: 'Texto y figuras' }).click();
+  await page.locator('.ink-shapes').getByRole('button', { name, exact: true }).click();
+  await write(page, stroke);
+}
+test('un ángulo lleva una letra griega o sus grados, y se abre por sus puntas', async ({ page }) => {
+  await shape(page, 'Ángulo', [100, 200], [130, 170], [170, 130]);
+  const angle = async () => (await page0(page)).figures![0] as unknown as { marks: string; letters: string[]; points: number[] };
+  expect(await angle()).toMatchObject({ marks: 'letters', letters: ['θ'] });
+  await page.getByRole('button', { name: 'φ' }).click(); // ya está seleccionado, con sus opciones
+  await expect.poll(async () => (await angle()).letters).toEqual(['φ']);
+  await page.getByRole('textbox', { name: 'Letra' }).fill('A');
+  await page.getByRole('button', { name: 'Grados' }).click();
+  await expect.poll(angle).toMatchObject({ marks: 'degrees', letters: ['A'] });
+  await write(page, [[170, 130], [140, 110], [102, 100]]); // casi recto: lo es
+  await expect.poll(async () => { const [vx, , , , bx] = (await angle()).points; return Math.abs(bx! - vx!); }).toBeLessThan(0.1);
+});
+
+test('en un plano se ponen divisiones, nombres y vectores que van con él', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 900 });
+  await page.getByRole('button', { name: 'Fórmula y sus botones' }).click();
+  await shape(page, 'Plano cartesiano', [60, 40], [150, 150], [260, 240]);
+  const figures = async () => (await page0(page)).figures as unknown as Record<string, unknown>[];
+  await page.getByRole('textbox', { name: 'Divisiones →' }).fill('4');
+  await page.getByRole('textbox', { name: 'Divisiones ↑' }).fill('4');
+  await page.getByRole('textbox', { name: 'Eje →' }).fill('t');
+  await page.getByRole('button', { name: 'Números' }).click();
+  await expect.poll(async () => (await figures())[0]).toMatchObject({ across: 4, up: 4, names: ['t', 'y'], numbers: true, grid: true });
+  await page.getByRole('button', { name: '+ Vector' }).click();
+  await page.getByRole('textbox', { name: 'Nombre del vector' }).fill('AB');
+  await page.getByRole('textbox', { name: 'Desde x' }).fill('-2');
+  await page.getByRole('textbox', { name: 'Hasta y' }).fill('1');
+  await page.getByRole('button', { name: 'Componentes' }).click();
+  // Origen en (160, 140) y 25 por división: de (-2, 0) a (2, 1).
+  await expect.poll(async () => (await figures())[1]).toMatchObject({ kind: 'vector', name: 'AB', parts: true, x: 110, y: 140, width: 100, height: -25 });
+  await write(page, [[210, 115], [200, 100], [186, 91]]); // la punta, cerca de (1, 2)
+  await expect(page.getByRole('textbox', { name: 'Hasta x' })).toHaveValue('1');
+  await expect(page.getByRole('textbox', { name: 'Hasta y' })).toHaveValue('2');
+  // Se dibuja otro con el dedo, y también se ajusta.
+  await shape(page, 'Vector', [161, 142], [180, 150], [209, 164]);
+  await expect.poll(async () => (await figures())[2]).toMatchObject({ x: 160, y: 140, width: 50, height: 25 });
+  const before = await figures();
+  await page.getByRole('button', { name: 'Seleccionar rodeando' }).click();
+  await write(page, [[160, 60]]); // el eje
+  await write(page, [[160, 60], [180, 60], [200, 70]]);
+  await expect.poll(async () => (await figures()).map(({ x, y }, i) => [Math.round((x as number) - (before[i]!['x'] as number)), Math.round((y as number) - (before[i]!['y'] as number))])).toEqual([[40, 10], [40, 10], [40, 10]]);
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect.poll(figures).toEqual(before);
+  await expect(formula(page)).toHaveText(''); // nada de esto se lee
+});
+
 test('en papel rayado lo escrito se apoya en la línea al parar', async ({ page }) => {
   await more(page, 'Papel');
   await page.getByRole('button', { name: 'Líneas' }).click();
