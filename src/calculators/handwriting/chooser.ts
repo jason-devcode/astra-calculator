@@ -11,6 +11,17 @@ const LEAST = 24;
 /** Si el gesto encierra menos parte de su caja, no es un lazo sino una diagonal: vale la caja entera. */
 const LOOP = 0.4;
 
+/** Si un punto queda dentro de un lazo: desde él se cruza su borde un número impar de veces. */
+export function circled(loop: Stroke, x: number, y: number): boolean {
+  const count = loop.length / 2;
+  let inside = false;
+  for (let i = 0; i < count; i++) {
+    const next = (i + 1) % count, ax = loop[i * 2]!, ay = loop[i * 2 + 1]!, bx = loop[next * 2]!, by = loop[next * 2 + 1]!;
+    if (ay > y !== by > y && x < ax + ((y - ay) / (by - ay)) * (bx - ax)) inside = !inside;
+  }
+  return inside;
+}
+
 /** Lo que rodea un gesto; null si es demasiado pequeño. `scale` pasa de la foto a la pantalla. */
 export function choiceOf(gesture: Stroke, scale: number, left: number, top: number): Choice | null {
   const seen = frameOf([gesture]);
@@ -22,16 +33,7 @@ export function choiceOf(gesture: Stroke, scale: number, left: number, top: numb
   if (Math.abs(area) < widthOf(frame) * heightOf(frame) * LOOP) return { frame, has: () => true };
   return {
     frame,
-    // Dentro del lazo está el punto desde el que se cruza su borde un número impar de veces.
-    has(stroke) {
-      const [x, y] = middleOf(frameOf([stroke]));
-      let inside = false;
-      for (let i = 0; i < count; i++) {
-        const [ax, ay] = corner(i), [bx, by] = corner(i + 1);
-        if (ay > y !== by > y && x < ax + ((y - ay) / (by - ay)) * (bx - ax)) inside = !inside;
-      }
-      return inside;
-    },
+    has: (stroke) => circled(loop, ...middleOf(frameOf([stroke]))),
   };
 }
 

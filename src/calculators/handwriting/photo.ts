@@ -1,5 +1,5 @@
 /** De una foto a trazos: separa la tinta del papel, la adelgaza y la sigue. Desde ahí es como si se hubiera escrito en la hoja. */
-import { frameOf, heightOf, simplify, widthOf, type Stroke } from './ink';
+import { frameOf, heightOf, simplify, type Stroke } from './ink';
 
 /** Luz de cada píxel, de 0 (negro) a 255. */
 export interface Gray { readonly width: number; readonly height: number; readonly light: Uint8Array }
@@ -256,14 +256,12 @@ export function strokesOf(photo: Gray): Stroke[] {
     .sort((a, b) => Math.min(...a.filter((_, i) => i % 2 === 0)) - Math.min(...b.filter((_, i) => i % 2 === 0)));
 }
 
-/** Lo que se deja libre alrededor, en píxeles de la hoja. */
-const MARGIN = 24;
+/** Lo que mide una letra corriente en el papel. */
+const LETTER = 40;
 
-/** Lo mismo, centrado en una hoja de esa forma. Si no cabe sin encogerlo, la hoja es mayor: al dibujarla se ajusta, y no se pierde detalle. */
-export function placed(strokes: readonly Stroke[], width: number, height: number): Stroke[] {
-  const frame = frameOf(strokes);
-  const fit = Math.min(Math.max(width - 2 * MARGIN, 1) / Math.max(widthOf(frame), 1), Math.max(height - 2 * MARGIN, 1) / Math.max(heightOf(frame), 1));
-  const scale = Math.max(fit, 1), larger = scale / fit;
-  const left = (width * larger - (frame.left + frame.right) * scale) / 2, top = (height * larger - (frame.top + frame.bottom) * scale) / 2;
-  return strokes.map((stroke) => stroke.map((value, i) => value * scale + (i % 2 ? top : left)));
+/** Los trazos de una foto, al tamaño de la letra escrita a mano y con su esquina en ese sitio. */
+export function placed(strokes: readonly Stroke[], left: number, top: number): Stroke[] {
+  const frame = frameOf(strokes), tall = strokes.map((stroke) => heightOf(frameOf([stroke]))).sort((a, b) => a - b);
+  const letters = tall.filter((height) => height > tall.at(-1)! * 0.2), scale = LETTER / Math.max(letters[letters.length >> 1] ?? 0, heightOf(frame) / 50, 1);
+  return strokes.map((stroke) => stroke.map((value, i) => (i % 2 ? (value - frame.top) * scale + top : (value - frame.left) * scale + left)));
 }

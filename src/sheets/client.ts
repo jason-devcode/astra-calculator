@@ -83,7 +83,7 @@ export function mountSheets(root: HTMLElement, { storage, i18n, titleOf, open: r
     if (exporting === 'busy') return;
     exporting = 'busy';
     try {
-      const [{ filesOf }, { zip }, { saveFile }] = await Promise.all([import('./export'), import('@/core/zip'), import('./save')]);
+      const [{ filesOf }, { zip }, { saveFile }] = await Promise.all([import('./export'), import('@/core/zip'), import('@/ui/save')]);
       const date = new Intl.DateTimeFormat(i18n.lang, { dateStyle: 'medium', timeStyle: 'short' });
       const file = zip(await filesOf(store.state.sheets, ({ title }) => title || i18n.t('untitled'), (at) => date.format(at), (id) => images.get(id)));
       // En sueco la fecha va como en ISO, con el día de aquí.

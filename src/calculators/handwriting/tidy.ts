@@ -79,10 +79,10 @@ function cornersOf(points: readonly Point[]): number[] {
   return turns.flatMap((turn, i) => (turn > CORNER && turn === Math.max(...turns.slice(Math.max(i - reach, 0), i + reach + 1)) && turns.indexOf(turn, Math.max(i - reach, 0)) === i ? [i] : []));
 }
 
-export function tidy(stroke: Stroke, force?: readonly number[]): { stroke: Stroke; force?: number[] } {
+export function tidy(stroke: Stroke, force?: readonly number[], pixel = 1): { stroke: Stroke; force?: number[] } {
   const same = { stroke, ...(force && { force: [...force] }) };
   const raw = Array.from({ length: stroke.length / 2 }, (_, i): Point => [stroke[i * 2]!, stroke[i * 2 + 1]!]), frame = frameOf([stroke]);
-  if (raw.length < 3 || Math.max(widthOf(frame), heightOf(frame)) < LEAST) return same;
+  if (raw.length < 3 || Math.max(widthOf(frame), heightOf(frame)) < LEAST * pixel) return same;
   const size = Math.hypot(widthOf(frame), heightOf(frame));
   const length = raw.reduce((sum, point, i) => sum + (i ? far(raw[i - 1]!, point) : 0), 0);
   const count = Math.min(Math.max(Math.round(length / (size * EVERY)), 24), MOST), points = spread(raw, count);

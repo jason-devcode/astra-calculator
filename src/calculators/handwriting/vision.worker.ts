@@ -9,7 +9,7 @@ import { strokesOf, type Gray } from './photo';
 import type { Picture } from './picture';
 import { look, type Parts, type Token } from './vision';
 
-export type Question = { readonly id: number; readonly picture: Picture } | { readonly id: number; readonly photo: Gray };
+export type Question = { readonly id: number; readonly picture: Picture } | { readonly id: number; readonly photo: Gray } | { readonly id: number; readonly cancel: true };
 /** Sin `id`: el modelo está listo, o no se pudo cargar. */
 export type Answer = { readonly ready: boolean } | { readonly id: number; readonly tokens: readonly Token[] | null } | { readonly id: number; readonly strokes: readonly Stroke[] };
 
@@ -30,8 +30,9 @@ let busy: Promise<unknown> = Promise.resolve();
 onmessage = ({ data }: MessageEvent<Question>) => {
   const { id } = data;
   if ('photo' in data) return answer({ id, strokes: strokesOf(data.photo) });
-  const { picture } = data;
   newest = id;
+  if ('cancel' in data) return;
+  const { picture } = data;
   busy = busy.then(async () => {
     await breathe();
     const tokens = id === newest ? await look(await parts, picture, () => id === newest) : null;

@@ -1,4 +1,4 @@
-// Guarda un archivo que crea la página donde elija el usuario. En la página es `window.AstraFiles` (src/sheets/save.ts).
+// Guarda un archivo que crea la página donde elija el usuario. En la página es `window.AstraFiles` (src/ui/save.ts).
 package dev.jasondevcode.astra
 
 import android.app.Activity
