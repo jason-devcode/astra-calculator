@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { emptyPage, pick, type Page } from '../engine';
 import type { Stroke } from '../ink';
-import { createScribe } from '../scribe';
+import { createScribe, lookAlong } from '../scribe';
+import { spansOf } from '../spans';
 import type { Watcher } from '../watcher';
 
 const pageOf = (...strokes: Stroke[]): Page => ({ ...emptyPage, strokes, nibs: strokes.map(() => ({ size: 5 })) });
@@ -67,4 +68,15 @@ it('lo que se recuerda de otro día no se vuelve a leer, ni espera al lector', (
   const scribe = createScribe(() => watcher, () => undefined, () => undefined, (strokes) => (strokes[0]![0] === 0 ? [{ label: 'a', options: [] }] : undefined));
   scribe.want([one, two]);
   expect([scribe.reading(one, [0])?.latex, scribe.reading(two, [0])?.latex, asked]).toEqual(['a', '', []]);
+});
+
+it('con dos lectores, los tramos de una línea larga se leen a la vez y salen en su orden', async () => {
+  const line: Stroke[] = Array.from({ length: 40 }, (_, i) => [i * 40, 0, i * 40 + 20, 40]), spans = spansOf(line);
+  expect(spans.length).toBeGreaterThan(2);
+  let now = 0, most = 0;
+  // El primer tramo tarda más que los otros: aun así, va delante.
+  const look = async (strokes: readonly Stroke[], lane: number) => { most = Math.max(most, ++now); await new Promise((resolve) => { setTimeout(resolve, strokes === spans[0] || strokes[0] === spans[0]![0] ? 30 : 5); }); now--; expect(lane).toBeLessThan(2); return [{ label: String(strokes[0]![0]), options: [] }]; };
+  expect((await lookAlong(line, look, 2))!.map(({ label }) => label)).toEqual(spans.map((span) => String(span[0]![0])));
+  expect(most).toBe(2);
+  expect(await lookAlong(line, async (_, lane) => (lane ? null : []), 2)).toBeNull();
 });

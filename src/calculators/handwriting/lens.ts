@@ -23,7 +23,7 @@ interface Desk {
   /** Cómo se llama un filtro. */
   nameOf(kind: Kind): string;
   /** Pasa a la hoja lo escrito en una foto. */
-  write(found: Found, picture: Blob, one: boolean): void;
+  write(found: Found, picture: Promise<Blob>, one: boolean): void;
   /** Lee en vivo, sin tocar la hoja. Falso si ahí no se lee nada, o si `current` deja de cumplirse. */
   follow(found: Found, picture: Promise<Blob>, current: () => boolean): Promise<boolean>;
   /** Deja lo que se esté leyendo: ya no vale. */
@@ -238,7 +238,7 @@ export function createLens(root: HTMLElement, storage: KeyValueStore, desk: Desk
     desk.changed('photo.reading');
     if (asking) await rendering; // con los filtros que se ven
     if (disposed || stage !== 'pick') return;
-    const [found, picture] = await Promise.all([extract(photo!, settings.tone, choice), cutOf(photo!, choice?.frame)]);
+    const picture = cutOf(photo!, choice?.frame), found = await extract(photo!, settings.tone, choice);
     if (disposed || stage !== 'pick') return;
     if (!found.strokes.length) return desk.changed('photo.empty');
     go('page');
@@ -288,7 +288,7 @@ export function createLens(root: HTMLElement, storage: KeyValueStore, desk: Desk
     }
   }
   /** Mira de vez en cuando y, si la imagen está quieta y es otra, la lee. */
-  function watch(): void {
+  function watch(wait = GLANCE): void {
     clearTimeout(timer);
     timer = window.setTimeout(() => {
       if (!camera) return;
@@ -298,7 +298,7 @@ export function createLens(root: HTMLElement, storage: KeyValueStore, desk: Desk
       busy = true;
       urgent = false;
       void follow().catch(() => undefined).finally(() => { busy = false; if (camera) watch(); });
-    }, GLANCE);
+    }, wait);
   }
 
   async function start(): Promise<void> {
@@ -406,7 +406,7 @@ export function createLens(root: HTMLElement, storage: KeyValueStore, desk: Desk
       mode(next) { set({ mode: next === 'photo' ? 'photo' : 'live' }); desk.changed(next === 'live' ? 'camera.aim' : ''); },
       boxed() { set({ boxed: !settings.boxed }); if (frozen) void render(); desk.changed(''); },
       freeze: () => void freeze(),
-      refresh() { known = undefined; again(); urgent = true; desk.changed('camera.reading'); },
+      refresh() { known = undefined; again(); urgent = true; if (camera && !busy) watch(0); desk.changed('camera.reading'); },
       tuning() { tuning = !tuning; desk.changed(''); },
       auto() {
         if (settings.auto) { set({ auto: false }); return desk.changed(''); }
