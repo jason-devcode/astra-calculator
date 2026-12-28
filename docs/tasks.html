@@ -79,6 +79,13 @@
   <p>Versiones: de Android 7.0 (API 24, el mínimo de Tauri) a Android 16 (API 36, con la que se compila). En el emulador se prueba con Android 15. La interfaz necesita Android System WebView 114 o posterior, por <code>popover</code>. No se ha probado en otras versiones.</p>
   <p>El proyecto de Android se genera en cada compilación (<code>src-tauri/gen/</code> no se guarda); los iconos salen de <code>src-tauri/icons/android/</code>, y la actividad, <code>Files.kt</code> (guardar la exportación) y los colores de las barras, de <code>src-tauri/android/</code>. <code>MainActivity.kt</code> reserva el sitio de las barras y del teclado: al abrirse, la página se encoge. El permiso de cámara se añade al manifiesto en <code>tests.yml</code>.</p>
 </section>
+<section id="task-web" data-kind="task" data-status="doing">
+  <h2>Web instalable, para iPhone</h2>
+  <p>iOS no instala archivos descargados sin firma de Apple. En su lugar, <code>pnpm build:web</code> compila la misma app en <code>dist-web/</code> para <code>https://jason-devcode.github.io/astra-calculator/</code>, y en Safari se instala con Compartir → Añadir a pantalla de inicio. Necesita iOS 17 o posterior, por <code>popover</code>.</p>
+  <p><code>scripts/web/pack.mjs</code> escribe <code>sw.js</code> con la lista de archivos. De visita se guarda lo ligero, y los modelos de escritura a mano (unos 32 MB), al usarlos; instalada, se guarda todo al abrirla con conexión. Una versión nueva se baja en segundo plano y entra al cerrar y volver a abrir. Las apps nativas no llevan nada de esto: solo existe con <code>--mode web</code>.</p>
+  <p><code>pnpm test:web</code> la abre bajo su ruta, apaga el servidor y recorre todas las calculadoras. En <code>main</code> se publica cuando Android ha terminado bien, también en el emulador. En los ajustes del repositorio, Pages debe tener «GitHub Actions» como origen.</p>
+  <p>Falta probar en un iPhone: instalarla, la cámara, exportar archivos y la memoria al leer fotos.</p>
+</section>
 <section id="android-key" data-kind="guide">
   <h2>Clave de firma de Android</h2>
   <p>Android solo actualiza una app si la versión nueva lleva la misma firma. La clave está en los secretos del repositorio, nunca en el código: <code>ANDROID_KEYSTORE_BASE64</code> (el <code>.jks</code> en base64) y <code>ANDROID_KEYSTORE_PASSWORD</code>. Sin ellos no se publica nada.</p>

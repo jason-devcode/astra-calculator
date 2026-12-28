@@ -20,6 +20,7 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
+    "build:web": "astro build --mode web --base /astra-calculator/ --outDir dist-web && node scripts/web/pack.mjs",
     "preview": "astro preview",
     "check": "astro check",
     "test": "vitest run",
@@ -27,7 +28,8 @@
     "test:module": "node scripts/test-module.mjs",
     "test:e2e": "playwright test",
     "test:modularity": "node scripts/check-modularity.mjs",
-    "verify": "pnpm check && pnpm test && pnpm build && pnpm test:e2e && pnpm test:modularity",
+    "test:web": "node scripts/web/check.mjs",
+    "verify": "pnpm check && pnpm test && pnpm build && pnpm test:e2e && pnpm test:modularity && pnpm build:web && pnpm test:web",
     "screenshots": "node scripts/screenshots.mjs",
     "new:calculator": "node scripts/new-calculator.mjs",
     "ctx": "node scripts/ctx.mjs",

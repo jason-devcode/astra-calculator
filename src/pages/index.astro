@@ -7,6 +7,8 @@ import { mark, textOf, texts } from '@/ui/text';
 import { calculators } from '@/shell/catalog';
 
 const t = texts('ui', es);
+const base = import.meta.env.BASE_URL;
+const web = import.meta.env.MODE === 'web'; // la que se publica en GitHub Pages: `pnpm build:web`
 ---
 <!doctype html>
 <html lang="es" data-single={calculators.length === 1 ? '' : undefined}>
@@ -14,8 +16,10 @@ const t = texts('ui', es);
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content="Calculadora modular multiplataforma" />
-    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-    <script is:inline src="/boot.js"></script>
+    <link rel="icon" type="image/svg+xml" href={`${base}icon.svg`} />
+    <script is:inline src={`${base}boot.js`}></script>
+    {web && <link rel="manifest" href={`${base}app.webmanifest`} />}
+    {web && <link rel="apple-touch-icon" href={`${base}icon-180.png`} />}
     <title>Astra Calculator</title>
   </head>
   <body>
@@ -29,5 +33,6 @@ const t = texts('ui', es);
     </nav>
     <Sheets />
     <script>import '@/shell/main';</script>
+    {web && <script>import '@/shell/offline';</script>}
   </body>
 </html>

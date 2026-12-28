@@ -180,8 +180,11 @@ These links always download the latest version:
 | Android, most devices since about 2017 (ARMv8-A) | [`astra-calculator-android-arm64-v8a.apk`](https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-android-arm64-v8a.apk) |
 | Android, older devices (ARMv7-A) | [`astra-calculator-android-armeabi-v7a.apk`](https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-android-armeabi-v7a.apk) |
 | Android on x86: Chromebooks and emulators | [`astra-calculator-android-x86_64.apk`](https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-android-x86_64.apk), or [`astra-calculator-android-x86.apk`](https://github.com/jason-devcode/astra-calculator/releases/latest/download/astra-calculator-android-x86.apk) on old 32-bit systems |
+| iPhone and iPad (iOS 17 or later) | No file: [open the web app](https://jason-devcode.github.io/astra-calculator/) in Safari and tap *Share* → *Add to Home Screen* |
 
 Every change that passes the tests becomes a new version. Install it over the one you have: your sheets and settings stay.
+
+On iPhone, open the app once from its new icon while online, and leave it open for a moment: it saves about 32 MB so that everything works offline. Your sheets live inside that app, so export them before deleting it.
 
 On Android you need version 7.0 or later, with *Android System WebView* 114 or later; it updates itself from the Play Store. Android asks for permission to install apps from outside the store. The Windows and Linux files are not digitally signed, so Windows may show a warning before opening the installer. Each release lists the SHA-256 hash of every file. To check a download on Linux, run this in the folder with the file and `SHA256SUMS.txt`:
 
@@ -213,6 +216,7 @@ pnpm dev          # or in the browser, at http://localhost:4321
 | Windows | Built, installed and opened automatically; not tested by hand yet |
 | macOS | Supported by Tauri, not tested yet |
 | Android | Built automatically; opened on an emulator before each final release, and running on a real phone |
+| iPhone and iPad | Web app, tested offline in Chrome; not tested on a real device yet |
 
 ## Keyboard shortcuts
 
@@ -299,6 +303,7 @@ Every push runs all of them on GitHub Actions. Expected values always come from 
 - [x] Graphing calculator, drawn with WebGL
 - [x] Handwriting to LaTeX, from the screen, photos or the camera
 - [x] Export sheets with their images
+- [x] Installable web app, for iPhone
 - [ ] Better reading of long lines, learning from corrected notes
 
 ## License

@@ -43,7 +43,7 @@ pnpm ctx '[data-dep=astro]'                    # una dependencia</pre>
     <li id="rule-commits">Commits pequeños: cada uno hace una sola cosa y deja en verde los tests de su módulo. El mensaje va en inglés y sigue Conventional Commits: <code>feat</code>, <code>fix</code>, <code>refactor</code>, <code>perf</code>, <code>test</code>, <code>docs</code>, <code>style</code>, <code>build</code>, <code>ci</code> o <code>chore</code>, con el módulo entre paréntesis: <code>feat(programmer): add bit rotation</code>. Los <code>feat</code>, <code>fix</code> y <code>perf</code> llevan en el cuerpo una línea <code>- …</code> por cada cosa que nota quien usa la app: son <a href="tasks.html#task-release">las novedades de la versión</a>. Antes de cada uno, repasar estas reglas (<code>pnpm ctx '#rules'</code>).</li>
     <li id="rule-branches">Se trabaja siempre en ramas, nunca en <code>main</code>, y cada una tiene una sola responsabilidad. El nombre usa los tipos de commit: <code>feat/&lt;tema&gt;</code>, <code>fix/&lt;tema&gt;</code>, <code>refactor/&lt;tema&gt;</code>, <code>docs/&lt;tema&gt;</code>, <code>ci/&lt;tema&gt;</code>…</li>
     <li id="rule-integration">Con varias ramas a la vez, cada una terminada y probada se une a una rama orquestadora, <code>integration/&lt;tema&gt;</code>. Cuando está todo y pasa las pruebas completas, esa rama se une a <code>main</code> de una sola vez.</li>
-    <li id="rule-builds">Los APK, el instalador de Windows y los paquetes de Linux se compilan solo al subir <code>main</code>, y cada subida publica una versión con un número nuevo (<a href="tasks.html#task-release">cómo</a>). Las demás ramas solo pasan los tests.</li>
+    <li id="rule-builds">Los APK, el instalador de Windows y los paquetes de Linux se compilan solo al subir <code>main</code>, y cada subida publica una versión con un número nuevo (<a href="tasks.html#task-release">cómo</a>). La <a href="tasks.html#task-web">web instalable</a> se publica después de Android. Las demás ramas solo pasan los tests.</li>
     <li id="rule-deps">Las versiones se fijan exactas y se anotan en <a href="dependencies.html">dependencias</a>. Un test compara ambas listas.</li>
   </ol>
   <p>Las reglas de imports, nombres, pnpm y dependencias las comprueba <code>tests/architecture.test.ts</code>.</p>
@@ -55,6 +55,7 @@ pnpm ctx '[data-dep=astro]'                    # una dependencia</pre>
     <tr><td><code>pnpm tauri dev</code></td><td>Desarrollo en ventana de escritorio (requiere <a href="dependencies.html#system">requisitos del sistema</a>)</td></tr>
     <tr><td><code>pnpm test:module &lt;módulo&gt;</code></td><td>Todos los tests de un módulo, y solo los suyos</td></tr>
     <tr><td><code>pnpm verify</code></td><td>Todas las comprobaciones</td></tr>
+    <tr><td><code>pnpm build:web &amp;&amp; pnpm test:web</code></td><td>Compila y comprueba la <a href="tasks.html#task-web">web instalable</a></td></tr>
     <tr><td><code>pnpm new:calculator &lt;id&gt; "&lt;Título&gt;" "&lt;Title&gt;"</code></td><td>Crea una calculadora desde la plantilla</td></tr>
     <tr><td><code>pnpm screenshots</code></td><td>Rehace las imágenes del README. Requiere Chrome e ImageMagick</td></tr>
   </table>
