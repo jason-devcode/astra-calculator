@@ -23,6 +23,7 @@
     <tr><td>Rendimiento</td><td><code>resources.test.ts</code> y <code>*.e2e.ts</code></td><td>Presupuestos de tiempo por acción</td></tr>
     <tr><td>Arquitectura</td><td><code>tests/architecture.test.ts</code></td><td>Reglas de imports, nombres y documentación</td></tr>
     <tr><td>Modularidad</td><td><code>scripts/check-modularity.mjs</code></td><td>Compila y usa la app tras añadir y tras borrar cada calculadora. Son copias a la vez: comparten los paquetes, pero cada una guarda aparte lo que Astro y Vite dejan en <code>node_modules</code>, porque se lo borraban unas a otras. En GitHub el motivo de un fallo sale como aviso, sin tener que abrir el registro</td></tr>
+    <tr><td>Web instalable</td><td><code>scripts/web/check.mjs</code></td><td>La <a href="tasks.html#task-web">web publicada</a>, con el servidor apagado</td></tr>
   </table>
 </section>
 <section id="test-notes" data-kind="guide">

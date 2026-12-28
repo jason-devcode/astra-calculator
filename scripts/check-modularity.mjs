@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 
 const run = promisify(execFile);
 const root = resolve(import.meta.dirname, '..');
-const skip = new Set(['node_modules', 'dist', '.git', '.astro', 'src-tauri', 'test-results', 'playwright-report']);
+const skip = new Set(['node_modules', 'dist', 'dist-web', '.git', '.astro', 'src-tauri', 'test-results', 'playwright-report']);
 /** Lo que las herramientas guardan dentro de node_modules mientras trabajan. */
 const SCRATCH = new Set(['.astro', '.vite', '.vite-temp', '.vitest', '.vitest-cache', '.cache']);
 const existing = readdirSync(join(root, 'src/calculators'));
