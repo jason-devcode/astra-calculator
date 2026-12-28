@@ -149,6 +149,9 @@ describe('documentación', () => {
     const workflow = read('.github/workflows/tests.yml'), desktop = [...workflow.matchAll(/name=((?:linux|windows)\S+)/g)].map((m) => m[1]!);
     const phones = /for pair in (.+); do/.exec(workflow)![1]!.split(' ').map((pair) => `android-${pair.split(':')[1]}.apk`);
     expect([...new Set(links)].sort()).toEqual([...desktop, ...phones].sort());
+    const { document } = new Window(); // la web, con su botón junto a los de descarga
+    document.write(readme.split('\n## ')[0]!);
+    expect(document.querySelectorAll('a[href="https://jason-devcode.github.io/astra-calculator/"] > img')).toHaveLength(1);
     expect(readme).not.toMatch(/releases\/download\/v/); // una versión fija se quedaría atrás
   });
 
