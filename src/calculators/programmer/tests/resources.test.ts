@@ -23,7 +23,7 @@ it('memoria: una sesión larga no retiene estados anteriores', () => {
   const before = heap();
   session(5_000);
   expect(heap() - before).toBeLessThan(1_000_000);
-});
+}, 30_000); // mide memoria, no tiempo: una máquina lenta no es un fallo
 
 it('memoria: el estado antiguo se puede recolectar', async () => {
   let state: State = press('7 add 8 =', initialState);
