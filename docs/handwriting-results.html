@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Astra Calculator · Escritura a mano: resultados de las pruebas</title>
+  <link rel="stylesheet" href="docs.css">
+</head>
+<body>
+<nav><a href="index.html">Inicio</a> · <a href="architecture.html">Arquitectura</a> · <a href="testing.html">Tests</a> · <a href="dependencies.html">Dependencias</a> · <a href="handwriting.html">Escritura a mano</a> · <a href="sheets.html">Hojas</a> · <a href="tasks.html">Tareas</a></nav>
+<main>
+<h1>Resultados de las pruebas</h1>
+<p>Las medidas de cada idea, en gráficas, también las que no han funcionado. En color, lo que lleva la app. Qué significa cada idea y qué falta por probar, en <a href="handwriting-ideas.html">ideas</a>.</p>
+<section id="results-history" data-kind="guide">
+  <h2>Cómo ha ido mejorando</h2>
+  <p>Fórmulas enteras antes y después de cada idea, cada una medida con sus propias pruebas. <b>Más es mejor.</b> Dentro de cada pareja se comparan; entre parejas, no.</p>
+  <table class="bars">
+    <tr><th>Foto encogida, 300 simuladas</th><td><svg><rect width="14%"/></svg></td><td>14 %</td></tr>
+    <tr class="now"><th>…convertida en trazos</th><td><svg><rect width="60%"/></svg></td><td>60 %</td></tr>
+    <tr><th>Imprenta, modelo original, 868</th><td><svg><rect width="32.7%"/></svg></td><td>32,7 %</td></tr>
+    <tr class="now"><th>…entrenado con imprenta</th><td><svg><rect width="74.7%"/></svg></td><td>74,7 %</td></tr>
+    <tr><th>Cuadrícula marcada, 48 simuladas</th><td><svg><rect width="16.7%"/></svg></td><td>16,7 %</td></tr>
+    <tr class="now"><th>…quitada</th><td><svg><rect width="54.2%"/></svg></td><td>54,2 %</td></tr>
+    <tr><th>Captura pixelada, 90 simuladas</th><td><svg><rect width="52%"/></svg></td><td>52 %</td></tr>
+    <tr class="now"><th>…suavizada</th><td><svg><rect width="62%"/></svg></td><td>62 %</td></tr>
+  </table>
+</section>
+<section id="results-notebook" data-kind="guide">
+  <h2>Cuaderno real: símbolos mal, por filtros</h2>
+  <p>37 líneas de examen, cada filtro solo y combinado. <b>Menos es mejor.</b> Una línea mueve casi 3 puntos: entre barras parecidas no hay diferencia segura.</p>
+  <table class="bars">
+    <tr><th>Bordes al 50 %</th><td><svg><rect width="14.3%"/></svg></td><td>14,3 %</td></tr>
+    <tr class="now"><th>Los que elige la app</th><td><svg><rect width="15.1%"/></svg></td><td>15,1 %</td></tr>
+    <tr><th>Red de tinta</th><td><svg><rect width="15.4%"/></svg></td><td>15,4 %</td></tr>
+    <tr><th>Bordes</th><td><svg><rect width="16.8%"/></svg></td><td>16,8 %</td></tr>
+    <tr><th>Papel</th><td><svg><rect width="16.9%"/></svg></td><td>16,9 %</td></tr>
+    <tr><th>Cuadrícula</th><td><svg><rect width="19.1%"/></svg></td><td>19,1 %</td></tr>
+    <tr><th>Cuadrícula y bordes al 50 %</th><td><svg><rect width="23.6%"/></svg></td><td>23,6 %</td></tr>
+    <tr><th>Cuadrícula y papel</th><td><svg><rect width="24.7%"/></svg></td><td>24,7 %</td></tr>
+    <tr><th>Papel y bordes</th><td><svg><rect width="25.7%"/></svg></td><td>25,7 %</td></tr>
+    <tr><th>Cuadrícula y bordes</th><td><svg><rect width="25.8%"/></svg></td><td>25,8 %</td></tr>
+    <tr><th>Cuadrícula, papel y bordes al 50 %</th><td><svg><rect width="31.2%"/></svg></td><td>31,2 %</td></tr>
+    <tr><th>Cuadrícula, papel y bordes</th><td><svg><rect width="36%"/></svg></td><td>36 %</td></tr>
+    <tr><th>Cuadrícula y suavizar</th><td><svg><rect width="65.2%"/></svg></td><td>65,2 %</td></tr>
+    <tr><th>Cuadrícula, bordes y suavizar</th><td><svg><rect width="67.5%"/></svg></td><td>67,5 %</td></tr>
+  </table>
+</section>
+<section id="results-notebook-tuning" data-kind="guide">
+  <h2>Cuaderno real: líneas enteras en las otras páginas</h2>
+  <p>Las 31 líneas para ajustar, con el lápiz más pálido. <b>Más es mejor.</b> Aquí los filtros combinados sí recuperan líneas enteras, como se ve a ojo, aunque suman más símbolos mal: de 30,3 % a 45,3 % con los tres. Por eso no se ponen solos.</p>
+  <table class="bars">
+    <tr><th>Red de tinta</th><td><svg><rect width="32.26%"/></svg></td><td>10 de 31</td></tr>
+    <tr><th>Cuadrícula, papel y bordes</th><td><svg><rect width="29.03%"/></svg></td><td>9 de 31</td></tr>
+    <tr><th>Cuadrícula y bordes</th><td><svg><rect width="25.81%"/></svg></td><td>8 de 31</td></tr>
+    <tr><th>Bordes</th><td><svg><rect width="19.35%"/></svg></td><td>6 de 31</td></tr>
+    <tr><th>Papel y bordes</th><td><svg><rect width="16.13%"/></svg></td><td>5 de 31</td></tr>
+    <tr><th>Cuadrícula y papel</th><td><svg><rect width="12.9%"/></svg></td><td>4 de 31</td></tr>
+    <tr><th>Cuadrícula</th><td><svg><rect width="9.677%"/></svg></td><td>3 de 31</td></tr>
+    <tr><th>Papel</th><td><svg><rect width="9.677%"/></svg></td><td>3 de 31</td></tr>
+    <tr class="now"><th>Los que elige la app</th><td><svg><rect width="6.452%"/></svg></td><td>2 de 31</td></tr>
+  </table>
+</section>
+<section id="results-simulated" data-kind="guide">
+  <h2>Fotos simuladas: fórmulas enteras</h2>
+  <p>150 fotos de papel liso, rayas, cuadros y pizarra. <b>Más es mejor.</b> La red tarda 16 ms de mediana; elegir y poner los filtros, 325 ms.</p>
+  <table class="bars">
+    <tr><th>Red de tinta</th><td><svg><rect width="78.7%"/></svg></td><td>78,7 %</td></tr>
+    <tr class="now"><th>Los que elige la app</th><td><svg><rect width="74.7%"/></svg></td><td>74,7 %</td></tr>
+    <tr><th>Red de tinta, foto al 70 %</th><td><svg><rect width="73.3%"/></svg></td><td>73,3 %</td></tr>
+    <tr><th>Red de tinta, foto al 50 %</th><td><svg><rect width="68%"/></svg></td><td>68 %</td></tr>
+    <tr><th>Sin filtros</th><td><svg><rect width="62.7%"/></svg></td><td>62,7 %</td></tr>
+  </table>
+</section>
+<section id="results-captures" data-kind="guide">
+  <h2>Capturas reales: fórmulas enteras</h2>
+  <p>28 capturas de letra de imprenta, medidas fuera de la app y sin filtros automáticos. <b>Más es mejor.</b> La red de tinta aprendió de lápiz y papel, y aquí estorba: solo sirve para fotos.</p>
+  <table class="bars">
+    <tr><th>Sin red, modelo mezclado</th><td><svg><rect width="57.14%"/></svg></td><td>16 de 28</td></tr>
+    <tr class="now"><th>Sin red</th><td><svg><rect width="53.57%"/></svg></td><td>15 de 28</td></tr>
+    <tr><th>Red de tinta, a 1,4×</th><td><svg><rect width="46.43%"/></svg></td><td>13 de 28</td></tr>
+    <tr><th>Red de tinta, a 2×</th><td><svg><rect width="39.29%"/></svg></td><td>11 de 28</td></tr>
+    <tr><th>Red de tinta, a 1×</th><td><svg><rect width="28.57%"/></svg></td><td>8 de 28</td></tr>
+  </table>
+</section>
+<section id="results-grain" data-kind="guide">
+  <h2>¿Foto o captura? Puntos iguales a su vecino</h2>
+  <p>El grano las distingue: una foto de papel nunca es lisa. Son los valores que más se acercan entre sí; por eso el corte cabe en medio, con poco margen.</p>
+  <table class="bars">
+    <tr><th>Cuaderno, la más lisa de 68</th><td><svg><rect width="36%"/></svg></td><td>36 %</td></tr>
+    <tr><th>Fotos antiguas, la más lisa</th><td><svg><rect width="40%"/></svg></td><td>40 %</td></tr>
+    <tr><th>Capturas, la menos lisa de 28</th><td><svg><rect width="47%"/></svg></td><td>47 %</td></tr>
+    <tr><th>Capturas, la mediana</th><td><svg><rect width="79%"/></svg></td><td>79 %</td></tr>
+  </table>
+</section>
+<section id="results-blend" data-kind="guide">
+  <h2>Modelo afinado con el cuaderno: cuánto mezclar</h2>
+  <p>Fórmulas enteras en validación, nunca vistas. <b>Más es mejor.</b> Solo, el nuevo pierde letra a mano; con un 20 % casi no pierde y gana en imprenta.</p>
+  <table class="bars">
+    <thead><tr><th>Mezcla</th><th>A mano</th><th>Imprenta</th><th>Fotos simuladas</th></tr></thead>
+    <tr class="now"><th>Actual</th><td><svg><rect width="60%"/></svg>60 %</td><td><svg><rect width="74.4%"/></svg>74,4 %</td><td><svg><rect width="33%"/></svg>33 %</td></tr>
+    <tr><th>20 % nuevo</th><td><svg><rect width="59.7%"/></svg>59,7 %</td><td><svg><rect width="77.3%"/></svg>77,3 %</td><td><svg><rect width="33.1%"/></svg>33,1 %</td></tr>
+    <tr><th>35 % nuevo</th><td><svg><rect width="59.3%"/></svg>59,3 %</td><td><svg><rect width="78.7%"/></svg>78,7 %</td><td><svg><rect width="34.3%"/></svg>34,3 %</td></tr>
+    <tr><th>50 % nuevo</th><td><svg><rect width="58.9%"/></svg>58,9 %</td><td><svg><rect width="79.4%"/></svg>79,4 %</td><td><svg><rect width="35.4%"/></svg>35,4 %</td></tr>
+    <tr><th>65 % nuevo</th><td><svg><rect width="58.2%"/></svg>58,2 %</td><td><svg><rect width="79.3%"/></svg>79,3 %</td><td><svg><rect width="36.4%"/></svg>36,4 %</td></tr>
+    <tr><th>Solo el nuevo</th><td><svg><rect width="54.9%"/></svg>54,9 %</td><td><svg><rect width="77.3%"/></svg>77,3 %</td><td><svg><rect width="36.3%"/></svg>36,3 %</td></tr>
+  </table>
+  <p>Con el 20 % en los exámenes: a mano, de 61,7 % a 62,2 % de 7.644 (107 ganadas y 67 perdidas); cuaderno, de 15,1 % a 14,3 % de símbolos mal, y con la red de tinta, de 15,4 % a 14,4 %; capturas, de 15 a 16 de 28.</p>
+</section>
+</main>
+</body>
+</html>

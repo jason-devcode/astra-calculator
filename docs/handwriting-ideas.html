@@ -10,7 +10,7 @@
 <nav><a href="index.html">Inicio</a> · <a href="architecture.html">Arquitectura</a> · <a href="testing.html">Tests</a> · <a href="dependencies.html">Dependencias</a> · <a href="handwriting.html">Escritura a mano</a> · <a href="sheets.html">Hojas</a> · <a href="tasks.html">Tareas</a></nav>
 <main>
 <h1>Ideas para leer mejor</h1>
-<p>Qué se ha probado para acertar más, de lo que más ha dado a lo que menos, y qué falta por probar. Muchas vienen de otros campos. Cada una entra aquí con su medida; al probar una pendiente, se mueve a su sitio. Cómo se entrenó el lector, en <a href="handwriting-models.html">modelos</a>; cómo funciona lo que ya está en la app, en <a href="../src/calculators/handwriting/image/module.html">imágenes</a>.</p>
+<p>Qué se ha probado para acertar más, de lo que más ha dado a lo que menos, y qué falta por probar. Muchas vienen de otros campos. Cada una entra aquí con su medida; al probar una pendiente, se mueve a su sitio. Todas las medidas, en <a href="handwriting-results.html">gráficas</a>. Cómo se entrenó el lector, en <a href="handwriting-models.html">modelos</a>; cómo funciona lo que ya está en la app, en <a href="../src/calculators/handwriting/image/module.html">imágenes</a>.</p>
 <section id="ideas-working" data-kind="guide">
   <h2>Funcionan, y están en la app</h2>
   <table>
@@ -38,6 +38,9 @@
 <section id="ideas-discarded" data-kind="guide">
   <h2>Descartadas</h2>
   <ul>
+    <li><b>Poner solos los filtros combinados</b> (cuadrícula, papel y bordes): salen <a href="handwriting-results.html#results-notebook-tuning">más líneas enteras en las páginas pálidas</a>, pero más símbolos mal en todas. A mano siguen siendo útiles.</li>
+    <li><b>Publicar tal cual el modelo afinado con el cuaderno</b>: pierde 5 puntos de letra a mano. <a href="handwriting-results.html#results-blend">Mezclado al 20 %</a> no pierde; falta meterlo en la app.</li>
+    <li><b>Red de tinta en capturas</b>: de 15 a entre 8 y 13 enteras de 28. Solo sirve para fotos.</li>
     <li><b>Bajar el umbral de la tinta</b> para salvar el lápiz pálido: entra también la cuadrícula. De 17,3 % de símbolos mal a entre 20,9 % y 59 %.</li>
     <li><b>Buscar los trazos con margen</b> alrededor de lo rodeado: se cuela letra vecina y cambia la medida del boli. De 17,3 % a 20,1 %.</li>
     <li><b>Reducir todos los recortes a 1.000 píxeles</b>: las capturas de letra fina bajan de 20 a 16 enteras de 28.</li>
@@ -50,9 +53,10 @@
   <table>
     <thead><tr><th>Idea</th><th>De dónde viene</th><th>Qué debería arreglar</th></tr></thead>
     <tbody>
-      <tr><td><b>Red de tinta</b> (en marcha): una red diminuta decide qué es tinta y no corta las líneas finas</td><td>Medicina: vasos de la retina</td><td>Lápiz pálido, cuadrícula tan oscura como el boli, letra que se transparenta</td></tr>
+      <tr><td><b>Red de tinta</b> (<a href="handwriting-results.html#results-simulated">medida</a>, falta meterla en la app): una red diminuta decide qué es tinta y no corta las líneas finas</td><td>Medicina: vasos de la retina</td><td>Lápiz pálido, cuadrícula tan oscura como el boli, letra que se transparenta</td></tr>
       <tr><td><b>Votación</b>: varias lecturas, con otros filtros o explorando varias a la vez, y gana la más probable símbolo a símbolo</td><td>Reconocimiento de voz</td><td>Un error suelto</td></tr>
       <tr><td><b>Comprobar con álgebra</b> dando valores a las letras: solo para desempatar y avisando, porque el fallo puede estar en el cuaderno</td><td>Verificar programas</td><td>7 o 2, signos y exponentes en una igualdad</td></tr>
+      <tr><td><b>Adivinar cómo se escribió</b>: dónde empezó cada trazo y hacia dónde fue, y con eso qué símbolo se quería hacer. Se puede aprender de MathWriting, que guarda el orden real</td><td>Peritos calígrafos</td><td>Símbolos que acaban pareciéndose, como 2 y z</td></tr>
       <tr><td><b>Dibujar y comparar</b>: se compone lo leído y se mira si cubre la tinta</td><td>Gráficos por ordenador</td><td>Símbolos inventados u olvidados</td></tr>
       <tr><td><b>Que el modelo vea también la foto</b>, y con más resolución</td><td>Modelos multimodales</td><td>Lo que se pierde al pasar a trazos, y los exponentes diminutos</td></tr>
       <tr><td><b>Sumar varias tomas</b> de la cámara</td><td>Astronomía</td><td>Desenfoque y poca luz</td></tr>
@@ -65,7 +69,7 @@
 <section id="ideas-rules" data-kind="rules">
   <h2>Cómo se prueba una idea</h2>
   <ul>
-    <li>De una en una, y con todo lo demás igual. Se queda si mejora el cuaderno sin empeorar las capturas ni la letra limpia.</li>
+    <li>De una en una, y con todo lo demás igual; y después combinadas, porque dos que solas no ayudan pueden ayudar juntas. Se queda si mejora el cuaderno sin empeorar las capturas ni la letra limpia.</li>
     <li>El cuaderno son 68 líneas de seis páginas reales: 31 para ajustar y 37, de otras páginas, solo para examinar. Son pocas: una línea mueve casi 3 puntos. No están en el repositorio, porque son privadas.</li>
     <li>Las capturas son 28, también reales. Mirarlas evitó publicar dos cambios que en el cuaderno parecían buenos.</li>
   </ul>
