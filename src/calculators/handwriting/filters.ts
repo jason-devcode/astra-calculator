@@ -223,6 +223,27 @@ function toneOfRules(ink: Float32Array, rules: Float32Array | undefined): number
   return topOf(ink.filter((_, at) => rules[at]! > usual * 0.9 && rules[at]! < usual * 1.5), 0.25);
 }
 
+/** Los puntos por lado que se juntan en uno para echar un vistazo: se queda el que más se aparta del papel, y así una raya fina no se pierde. */
+const GLANCE = 4;
+/** Lo marcada que está la cuadrícula, comparada con el boli, sin quitarla: 0 si no hay. Con un vistazo basta, y tarda la décima parte. */
+export function gridOf({ width, height, data }: Pixels, unit: number): number {
+  const across = Math.floor(width / GLANCE), down = Math.floor(height / GLANCE);
+  if (across < 8 || down < 8) return 0;
+  const some = [0, 1, 2].map(() => new Float32Array(across * down));
+  for (let v = 0; v < down; v++) for (let u = 0; u < across; u++) { const at = ((v * GLANCE + 1) * width + u * GLANCE + 1) * 4; for (let c = 0; c < 3; c++) some[c]![v * across + u] = data[at + c]! / 255; }
+  const paper = paperOf(tilesOf(some, across, down, unit / GLANCE), across, down), ink = new Float32Array(across * down);
+  for (let v = 0; v < down; v++) for (let u = 0; u < across; u++) {
+    let most = 0;
+    for (let c = 0; c < 3; c++) {
+      const behind = paper(u + 0.5, v + 0.5, c) * 255, room = Math.max(behind, 255 - behind);
+      for (let y = v * GLANCE; y < (v + 1) * GLANCE; y++) for (let x = u * GLANCE; x < (u + 1) * GLANCE; x++) { const away = Math.abs(data[(y * width + x) * 4 + c]! - behind) / room; if (away > most) most = away; }
+    }
+    ink[v * across + u] = most;
+  }
+  const plate = { width: across, height: down, ink }, lying = turned(plate), pen = topOf(ink, INKED);
+  return Math.max(toneOfRules(ink, rulesOf(plate, unit / GLANCE, pen)), toneOfRules(lying.ink, rulesOf(lying, unit / GLANCE, pen))) / Math.max(pen, 0.05);
+}
+
 /** Quita las rayas impresas del papel, si las hay. Donde el boli las cruza, se queda el boli. */
 export function withoutGrid(plate: Plate, unit: number): { plate: Plate; found: boolean; /** Lo marcada que está, comparada con el boli. */ strength: number } {
   const small = halved(plate), most = topOf(small.ink, INKED), lying = turned(small), level = rulesOf(small, unit / HALF, most), side = rulesOf(lying, unit / HALF, most);

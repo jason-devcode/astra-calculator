@@ -945,6 +945,8 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     const replace = sheets.add(calculation);
     if (replace && !filming) kept = { strokes: new Set(page.strokes), replace };
   }
+  /** Lo que ya leyó el modelo de unos trazos: los mismos no se leen dos veces. */
+  const readBefore = new WeakMap<readonly Stroke[], readonly Token[]>();
   const lens = createLens(root, storage, {
     nameOf: (kind) => i18n.t(`filter.${kind}`),
     write(found, picture, one) {
@@ -954,10 +956,11 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     },
     drop: () => watcher.cancel(),
     async follow(found, picture, current) {
-      const tokens = watcher.ready ? await lookAlong(found.strokes, (span) => (current() ? watcher.read(span) : Promise.resolve(null))) : null;
+      const tokens = readBefore.get(found.strokes) ?? (watcher.ready ? await lookAlong(found.strokes, (span) => (current() ? watcher.read(span) : Promise.resolve(null))) : null);
       if (!current() || disposed || !lens.open || !tokens?.length) return false;
+      readBefore.set(found.strokes, tokens);
       const read = likelier(tokens);
-      filmed = { found, tokens: read, picture };
+      filmed = { found, tokens: read, picture: await picture };
       display(fromImage(read, undefined));
       return true;
     },

@@ -7,7 +7,7 @@ import { createEye } from './eye';
 import { bindFocus, type Box } from './focus';
 import { needsColor, papersOf, unitOf } from './filters';
 import { createGlass, type Glass } from './glass';
-import type { Frame, Stroke } from './ink';
+import { heightOf, widthOf, type Frame, type Stroke } from './ink';
 import { createDarkroom } from './darkroom';
 import { bindIntake, canPaste, pasted } from './intake';
 import { cutOf, drawGray, openPhoto, plateOf } from './snapshot';
@@ -25,7 +25,7 @@ interface Desk {
   /** Pasa a la hoja lo escrito en una foto. */
   write(found: Found, picture: Blob, one: boolean): void;
   /** Lee en vivo, sin tocar la hoja. Falso si ahí no se lee nada, o si `current` deja de cumplirse. */
-  follow(found: Found, picture: Blob, current: () => boolean): Promise<boolean>;
+  follow(found: Found, picture: Promise<Blob>, current: () => boolean): Promise<boolean>;
   /** Deja lo que se esté leyendo: ya no vale. */
   drop(): void;
   /** Pasa a la hoja lo último leído en vivo. */
@@ -42,6 +42,8 @@ const GLANCE = 150;
 const MESSY = 500;
 /** En vivo se mira algo reducido: tarda menos. Para enseñarla con filtros mientras se mueve, aún más. */
 const LIVE = 1200, SEEN = 700;
+/** Para leer una fórmula que ya se ve grande sobra con esto: con 1600 no leía mejor las líneas de un cuaderno de verdad, y tardaba más del doble. Una pequeña, en cambio, hay que ampliarla: con 1000, las capturas bajaban de 20 a 16 enteras de 28. */
+const READ = 1000;
 /** Para saber de qué color es el papel basta una imagen así de reducida. */
 const PAPER = 0.25;
 /** Mientras se mueve un control no se lee: solo cuando para, en milisegundos. */
@@ -131,8 +133,8 @@ export function createLens(root: HTMLElement, storage: KeyValueStore, desk: Desk
   }
 
   /** Lo escrito en la parte elegida, en píxeles de la imagen entera. */
-  async function extract(image: ImageBitmap, tone: Tone | undefined, choice?: Choice, largest?: number): Promise<Found> {
-    const { scale, left, top, ...plate } = plateOf(image, image, choice?.frame, largest, looksWide() && choice !== undefined);
+  async function extract(image: ImageBitmap, tone: Tone | undefined, choice?: Choice): Promise<Found> {
+    const { scale, left, top, ...plate } = plateOf(image, image, choice?.frame, choice && Math.max(widthOf(choice.frame), heightOf(choice.frame)) > READ ? READ : undefined, looksWide() && choice !== undefined);
     const print = await darkroom.strokes(plate, tone);
     if (!print || disposed) return { strokes: [] };
     if (!tone) adopt(print.tone);
@@ -270,11 +272,16 @@ export function createLens(root: HTMLElement, storage: KeyValueStore, desk: Desk
   });
 
   const grab = (): Promise<ImageBitmap> => (frozen ? createImageBitmap(frozen) : camera!.shot());
+  /** Lo encontrado en la imagen congelada con cada recuadro y cada filtro: al volver a uno, ya está leído. */
+  let known: { source: ImageBitmap; found: Map<string, Found> } | undefined;
   async function follow(): Promise<void> {
     const mine = turn, current = (): boolean => mine === turn && stage === 'camera', image = await grab();
     try {
-      const choice = settings.boxed ? framed(image) : undefined, found = await extract(image, settings.auto ? undefined : settings.tone, choice, LIVE);
-      const readable = found.strokes.length > 0 && found.strokes.length < MESSY && current() && await desk.follow(found, await cutOf(image, choice?.frame), current);
+      const choice = settings.boxed ? framed(image) : undefined, key = JSON.stringify([choice?.frame, settings.auto || activeOf(settings.tone)]);
+      if (frozen && known?.source !== frozen) known = { source: frozen, found: new Map() };
+      const memory = frozen && known!.found, found = memory?.get(key) ?? await extract(image, settings.auto ? undefined : settings.tone, choice);
+      if (current()) memory?.set(key, found);
+      const readable = found.strokes.length > 0 && found.strokes.length < MESSY && current() && await desk.follow(found, cutOf(image, choice?.frame), current);
       if (current()) desk.changed(readable ? '' : 'camera.aim');
     } finally {
       image.close();
@@ -399,7 +406,7 @@ export function createLens(root: HTMLElement, storage: KeyValueStore, desk: Desk
       mode(next) { set({ mode: next === 'photo' ? 'photo' : 'live' }); desk.changed(next === 'live' ? 'camera.aim' : ''); },
       boxed() { set({ boxed: !settings.boxed }); if (frozen) void render(); desk.changed(''); },
       freeze: () => void freeze(),
-      refresh() { again(); urgent = true; desk.changed('camera.reading'); },
+      refresh() { known = undefined; again(); urgent = true; desk.changed('camera.reading'); },
       tuning() { tuning = !tuning; desk.changed(''); },
       auto() {
         if (settings.auto) { set({ auto: false }); return desk.changed(''); }
