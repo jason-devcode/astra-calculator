@@ -137,6 +137,13 @@ describe('documentación', () => {
     expect(read('.github/workflows/tests.yml')).toMatch(/^  version:\n.+\n    needs: tests\n    if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'$/m);
   });
 
+  it('la web se comprueba y se publica cuando ha terminado Android, también en el emulador', () => {
+    const job = read('.github/workflows/tests.yml').split(/^  (?=[\w-]+:$)/m).find((text) => text.includes('actions/deploy-pages'))!;
+    expect(job).toMatch(/^    needs: \[android, android-emulator\]$/m);
+    expect(job).not.toMatch(/^    if:/m); // con `always()` se publicaría aunque Android fallase
+    expect(job).toMatch(/pnpm build:web && pnpm test:web[^]*actions\/deploy-pages/);
+  });
+
   it('las descargas del README llevan a la última versión, y son los archivos que se publican', () => {
     const readme = read('README.md'), links = [...readme.matchAll(/releases\/latest\/download\/astra-calculator-([\w.-]+?)[)"]/g)].map((m) => m[1]!);
     const workflow = read('.github/workflows/tests.yml'), desktop = [...workflow.matchAll(/name=((?:linux|windows)\S+)/g)].map((m) => m[1]!);
