@@ -7,3 +7,10 @@ pre { padding: 0.75rem; overflow-x: auto; background: color-mix(in srgb, current
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 0.4rem; text-align: left; vertical-align: top; border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
 [data-status]::before { content: attr(data-status); float: right; font-size: 0.8rem; opacity: 0.7; }
+.bars th { width: 34%; font-weight: normal; }
+.bars td:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bars svg { display: block; width: 100%; min-width: 4rem; height: 0.75rem; margin-block: 0.4rem; }
+.bars rect { height: 100%; fill: color-mix(in srgb, currentColor 40%, transparent); }
+.bars .now rect { fill: light-dark(#2a78d6, #3987e5); }
+.bars .now th { font-weight: 600; }
+.bars thead th + th { width: 22%; }

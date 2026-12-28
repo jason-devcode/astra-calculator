@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Astra Calculator · Escritura a mano: ideas para leer mejor</title>
+  <link rel="stylesheet" href="docs.css">
+</head>
+<body>
+<nav><a href="index.html">Inicio</a> · <a href="architecture.html">Arquitectura</a> · <a href="testing.html">Tests</a> · <a href="dependencies.html">Dependencias</a> · <a href="handwriting.html">Escritura a mano</a> · <a href="sheets.html">Hojas</a> · <a href="tasks.html">Tareas</a></nav>
+<main>
+<h1>Ideas para leer mejor</h1>
+<p>Qué se ha probado para acertar más, de lo que más ha dado a lo que menos, y qué falta por probar. Muchas vienen de otros campos. Cada una entra aquí con su medida; al probar una pendiente, se mueve a su sitio. Todas las medidas, en <a href="handwriting-results.html">gráficas</a>. Cómo se entrenó el lector, en <a href="handwriting-models.html">modelos</a>; cómo funciona lo que ya está en la app, en <a href="../src/calculators/handwriting/image/module.html">imágenes</a>.</p>
+<section id="ideas-working" data-kind="guide">
+  <h2>Funcionan, y están en la app</h2>
+  <table>
+    <thead><tr><th>Idea</th><th>De dónde viene</th><th>Fórmulas enteras</th></tr></thead>
+    <tbody>
+      <tr><td>Convertir la foto en trazos, como los que el modelo aprendió, en vez de dársela encogida</td><td>Robótica: que lo real se parezca a lo entrenado</td><td>De 14 % a 60 %, 300 fotos simuladas</td></tr>
+      <tr><td>Entrenar también con letra de imprenta</td><td>Datos generados con MathJax</td><td>De 32,7 % a 74,7 %, 868 fórmulas</td></tr>
+      <tr><td>Quitar la cuadrícula si es marcada</td><td>Partituras: borrar el pentagrama</td><td>De 16,7 % a 54,2 %, 48 fotos simuladas</td></tr>
+      <tr><td>Suavizar una captura pixelada</td><td>Emuladores de consolas</td><td>De 52 % a 62 %, 90 fotos simuladas; lo elige el usuario</td></tr>
+      <tr><td>Conservar el trazo que se sale un poco al rodear, y no ampliar lo que ya es grande</td><td>Mirar qué le llegaba al modelo</td><td>De 11 a 12 líneas de cuaderno de 37; símbolos mal, de 17,3 % a 15,1 %</td></tr>
+      <tr><td>Mezclar los pesos de dos entrenamientos</td><td>Aprendizaje automático (WiSE-FT)</td><td>Salva la imprenta sin perder la letra a mano</td></tr>
+      <tr><td>Afinar con fotos de cuaderno, <a href="handwriting-models.html#handwriting-notebook">mezclado al 20 %</a></td><td>Entrenar con lo que se va a leer</td><td>Imprenta, de 74,4 % a 77,3 %; cuaderno, de 15,1 % a 14,3 % de símbolos mal</td></tr>
+      <tr><td>Leer por tramos una línea larga</td><td>Voz: partir por los silencios</td><td>Enteras, fallaba la mitad de sus símbolos</td></tr>
+    </tbody>
+  </table>
+</section>
+<section id="ideas-even" data-kind="guide">
+  <h2>Ni mejoran ni empeoran la lectura</h2>
+  <ul>
+    <li><b>Vectorizar</b> los trazos: 71,7 % frente a 72,8 %. Se queda como filtro porque se ve más nítido.</li>
+    <li><b>Trazo inteligente</b> al escribir: 72,9 % frente a 73,3 %. Se queda por lo mismo.</li>
+    <li><b>Nitidez y desenfoque</b> en fotos borrosas o con grano: sin diferencia clara. Son filtros a mano, no automáticos.</li>
+    <li><b>Ampliar las fracciones de una foto</b> para leerlas otra vez: no cambió ninguna de 210.</li>
+  </ul>
+</section>
+<section id="ideas-discarded" data-kind="guide">
+  <h2>Descartadas</h2>
+  <ul>
+    <li><b>Poner solos los filtros combinados</b> (cuadrícula, papel y bordes): salen <a href="handwriting-results.html#results-notebook-tuning">más líneas enteras en las páginas pálidas</a>, pero más símbolos mal en todas. A mano siguen siendo útiles.</li>
+    <li><b>Publicar tal cual el modelo afinado con el cuaderno</b>: pierde 5 puntos de letra a mano. Se publicó <a href="handwriting-results.html#results-blend">mezclado al 20 %</a>.</li>
+    <li><b>Red de tinta en capturas</b>: de 15 a entre 8 y 13 enteras de 28. Solo sirve para fotos.</li>
+    <li><b>Bajar el umbral de la tinta</b> para salvar el lápiz pálido: entra también la cuadrícula. De 17,3 % de símbolos mal a entre 20,9 % y 59 %.</li>
+    <li><b>Buscar los trazos con margen</b> alrededor de lo rodeado: se cuela letra vecina y cambia la medida del boli. De 17,3 % a 20,1 %.</li>
+    <li><b>Reducir todos los recortes a 1.000 píxeles</b>: las capturas de letra fina bajan de 20 a 16 enteras de 28.</li>
+    <li><b>Aplanar el papel siempre</b>: en pizarras borrosas, de 66,7 % a 16,7 %.</li>
+    <li><b>Recalcular las medias de la red</b> tras mezclar pesos: estropea las matrices y las fórmulas largas.</li>
+  </ul>
+</section>
+<section id="ideas-pending" data-kind="guide">
+  <h2>Por probar, por orden</h2>
+  <table>
+    <thead><tr><th>Idea</th><th>De dónde viene</th><th>Qué debería arreglar</th></tr></thead>
+    <tbody>
+      <tr><td><b>Red de tinta</b> (<a href="handwriting-results.html#results-simulated">medida</a>, falta meterla en la app): una red diminuta decide qué es tinta y no corta las líneas finas</td><td>Medicina: vasos de la retina</td><td>Lápiz pálido, cuadrícula tan oscura como el boli, letra que se transparenta</td></tr>
+      <tr><td><b>Votación</b>: varias lecturas, con otros filtros o explorando varias a la vez, y gana la más probable símbolo a símbolo</td><td>Reconocimiento de voz</td><td>Un error suelto</td></tr>
+      <tr><td><b>Comprobar con álgebra</b> dando valores a las letras: solo para desempatar y avisando, porque el fallo puede estar en el cuaderno</td><td>Verificar programas</td><td>7 o 2, signos y exponentes en una igualdad</td></tr>
+      <tr><td><b>Adivinar cómo se escribió</b>: dónde empezó cada trazo y hacia dónde fue, y con eso qué símbolo se quería hacer. Se puede aprender de MathWriting, que guarda el orden real</td><td>Peritos calígrafos</td><td>Símbolos que acaban pareciéndose, como 2 y z</td></tr>
+      <tr><td><b>Dibujar y comparar</b>: se compone lo leído y se mira si cubre la tinta</td><td>Gráficos por ordenador</td><td>Símbolos inventados u olvidados</td></tr>
+      <tr><td><b>Que el modelo vea también la foto</b>, y con más resolución</td><td>Modelos multimodales</td><td>Lo que se pierde al pasar a trazos, y los exponentes diminutos</td></tr>
+      <tr><td><b>Sumar varias tomas</b> de la cámara</td><td>Astronomía</td><td>Desenfoque y poca luz</td></tr>
+      <tr><td><b>Trozos solapados</b> que se ensamblan</td><td>Genética</td><td>Líneas largas</td></tr>
+      <tr><td><b>Aprender la letra de cada uno</b> con sus correcciones, sin salir del aparato</td><td>Asistentes de voz</td><td>Letras propias, como una R o una N particular</td></tr>
+      <tr><td><b>Un modelo grande como profesor</b> del pequeño, o como descarga opcional en un ordenador</td><td>Destilación</td><td>El techo de un modelo de 16,5 millones</td></tr>
+    </tbody>
+  </table>
+</section>
+<section id="ideas-rules" data-kind="rules">
+  <h2>Cómo se prueba una idea</h2>
+  <ul>
+    <li>De una en una, y con todo lo demás igual; y después combinadas, porque dos que solas no ayudan pueden ayudar juntas. Se queda si mejora el cuaderno sin empeorar las capturas ni la letra limpia.</li>
+    <li>El cuaderno son 68 líneas de seis páginas reales: 31 para ajustar y 37, de otras páginas, solo para examinar. Son pocas: una línea mueve casi 3 puntos. No están en el repositorio, porque son privadas.</li>
+    <li>Las capturas son 28, también reales. Mirarlas evitó publicar dos cambios que en el cuaderno parecían buenos.</li>
+  </ul>
+</section>
+</main>
+</body>
+</html>

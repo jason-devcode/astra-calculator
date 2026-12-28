@@ -3,7 +3,7 @@ import type { Stroke } from './ink';
 import type { Token } from './vision';
 
 /** Hay que subirlo al cambiar el modelo de imagen: lo que leyó el de antes deja de valer. */
-const READER = 2;
+const READER = 3;
 /** Cuántas expresiones se recuerdan, y cuántas alternativas de cada símbolo. */
 const MOST = 600, CHOICES = 5;
 
