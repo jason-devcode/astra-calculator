@@ -127,9 +127,9 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   /** Si se está escribiendo el LaTeX. */
   let typing = false;
   /** Lo último leído en vivo con la cámara. */
-  let filmed: { found: Found; tokens: readonly Token[]; picture: Blob } | undefined;
+  let filmed: { found: Found; tokens: readonly Token[]; picture: Promise<Blob> } | undefined;
   /** La imagen de la que salieron esos trazos, y la nota donde ya están guardados. */
-  let origin: { strokes: ReadonlySet<Stroke>; picture: Blob } | undefined, kept: { strokes: ReadonlySet<Stroke>; replace: Replace } | undefined;
+  let origin: { strokes: ReadonlySet<Stroke>; picture: Promise<Blob> } | undefined, kept: { strokes: ReadonlySet<Stroke>; replace: Replace } | undefined;
   /** Clave del aviso, para que cambie con el idioma. */
   let status: '' | 'loading' | 'load.failed' | 'copied' | 'copy.failed' | 'saved' | 'saved.pdf' | 'save.failed' | 'full' | 'opened' | 'mode.draw' | 'mode.write' | 'import.failed' | Notice = 'loading';
 
@@ -933,18 +933,23 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
   const fits = (data: unknown): boolean => JSON.stringify(data).length <= NOTE;
 
   /** Guarda en las hojas lo leído, con sus trazos para volver a abrirlo. */
-  function save(): void {
+  async function save(): Promise<void> {
     if (!reading.latex || !reading.box) return;
     const filming = lens.open && filmed, page = filming ? fromPhoto(filming.found, true) : pick(store.state.page, current());
     const data = pageCodec.encode(page), exact = !filming && typed() !== undefined;
     // Si se ha escrito algo más, la imagen ya no enseña lo mismo.
     const picture = filming ? filming.picture : origin && page.strokes.every((stroke) => origin!.strokes.has(stroke)) ? origin.picture : undefined;
-    const calculation: Calculation = { expression: reading.latex, result: '', formula: packBox(reading.box), ...(exact && { exact: true }), ...(fits(data) && { data }), ...(picture && { image: picture }) };
+    const drawn: Calculation = { expression: reading.latex, result: '', formula: packBox(reading.box), ...(exact && { exact: true }), ...(fits(data) && { data }) };
+    // El navegador tarda en preparar la imagen, a veces un segundo: solo se espera aquí, que es donde hace falta.
+    const image = await picture?.catch(() => undefined), calculation = image ? { ...drawn, image } : drawn;
+    if (disposed) return;
     // Lo mismo, corregido: se cambia su nota en vez de añadir otra.
     if (!filming && kept && page.strokes.some((stroke) => kept!.strokes.has(stroke)) && kept.replace(calculation)) return;
     const replace = sheets.add(calculation);
     if (replace && !filming) kept = { strokes: new Set(page.strokes), replace };
   }
+  /** Lo que ya leyó el modelo de unos trazos: los mismos no se leen dos veces. */
+  const readBefore = new WeakMap<readonly Stroke[], readonly Token[]>();
   const lens = createLens(root, storage, {
     nameOf: (kind) => i18n.t(`filter.${kind}`),
     write(found, picture, one) {
@@ -954,8 +959,9 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     },
     drop: () => watcher.cancel(),
     async follow(found, picture, current) {
-      const tokens = watcher.ready ? await lookAlong(found.strokes, (span) => (current() ? watcher.read(span) : Promise.resolve(null))) : null;
+      const tokens = readBefore.get(found.strokes) ?? (watcher.ready ? await lookAlong(found.strokes, (span, lane) => (current() ? watcher.read(span, lane) : Promise.resolve(null)), watcher.lanes) : null);
       if (!current() || disposed || !lens.open || !tokens?.length) return false;
+      readBefore.set(found.strokes, tokens);
       const read = likelier(tokens);
       filmed = { found, tokens: read, picture };
       display(fromImage(read, undefined));
@@ -973,7 +979,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
         display(blank);
         readPage();
       } else {
-        if (lens.open) scribe.want([]); // el lector, para la cámara
+        if (lens.open) { scribe.want([]); watcher.prepare(); } // el lector, para la cámara
         paint();
       }
     },
@@ -1125,7 +1131,7 @@ const mount: Mount = (root, { storage, i18n, sheets }) => {
     copy: () => void copy(),
     typing: () => typeLatex(),
     type: (_, text) => store.dispatch({ type: 'type', strokes: current(), text }),
-    save,
+    save: () => void save(),
     choose(index) {
       if (typed() !== undefined) return; // ya está escrita a mano
       if (lens.open) return; // en vivo la fórmula cambia sola: se corrige ya en la hoja

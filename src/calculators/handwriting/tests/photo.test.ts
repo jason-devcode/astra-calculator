@@ -31,6 +31,12 @@ describe('de la tinta a los trazos', () => {
 });
 
 describe('lo que no es tinta', () => {
+  it('si se rodea justo, el trazo que se sale un poco se conserva; el filo del papel y lo que asoma de otra línea, no', () => {
+    // La hoja de prueba mide 600 × 400: una diagonal que empieza fuera, una raya pegada al borde de arriba y un rabito de la línea anterior.
+    near(strokesOf(shot({ marks: [...plus, [-20, 340, 130, 60]] })), [0, 60, 400, 303], 6);
+    near(strokesOf(shot({ marks: [...plus, [0, 1, 599, 1]] })), [200, 100, 400, 300]);
+    near(strokesOf(shot({ marks: [...plus, [500, -10, 505, 25]] })), [200, 100, 400, 300]);
+  });
   it('papel vacío, aunque la luz cambie: nada', () => {
     expect(strokesOf(shot({ marks: [] }))).toEqual([]);
     expect(strokesOf(shot({ marks: [], light: (x) => 0.4 + x * 0.6 }))).toEqual([]);

@@ -32,7 +32,9 @@ export async function cutOf(image: ImageBitmap, part: Frame = { left: 0, top: 0,
   pen.fillRect(0, 0, canvas.width, canvas.height);
   pen.imageSmoothingQuality = 'high';
   pen.drawImage(image, left, top, across, down, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve, reject) => { canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('sin imagen'))), 'image/jpeg', 0.9); });
+  const picture = new Promise<Blob>((resolve, reject) => { canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('sin imagen'))), 'image/jpeg', 0.9); });
+  picture.catch(() => undefined); // quien la necesite ya verá el fallo
+  return picture;
 }
 
 /** Lo que se añade alrededor de la parte elegida para reconocer la cuadrícula, como parte del lado mayor de la imagen. */

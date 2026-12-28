@@ -29,6 +29,8 @@ const WEAKEST = 0.5;
 const ZONE = 1 / 24;
 /** Hasta qué parte del grosor del boli un pelo es sobrante del adelgazado. */
 const SPUR = 0.6;
+/** Al cruzar el borde, un trazo lo toca en tantas veces su grosor como mucho, y entra al menos esta parte del alto. Una raya que recorre más de esta parte del ancho es un marco o un renglón. */
+const CROSSING = 4, DEEP = 0.25, ALONG = 0.5;
 /** Una mancha es tantas veces más ancha que el boli; una mota, tantas veces menor que un punto. */
 const BLOT = 3.5, SPECK = 0.35;
 
@@ -177,6 +179,17 @@ function piecesOf({ width, height, on }: Mask): Piece[] {
   return pieces;
 }
 
+/** Un trazo que corta el borde del recorte es de lo escrito si lo cruza de través y entra bastante. La mesa y el filo del papel van a lo largo; lo que asoma de otra línea apenas entra. */
+function enters({ pixels, thick }: Piece, { width, height }: Mask): boolean {
+  let contact = 0, left = width, right = 0, top = height, bottom = 0;
+  for (const at of pixels) {
+    const x = at % width, y = (at - x) / width;
+    if (x === 0 || y === 0 || x === width - 1 || y === height - 1) contact++;
+    if (x < left) left = x; if (x > right) right = x; if (y < top) top = y; if (y > bottom) bottom = y;
+  }
+  const deep = Math.min(top === 0 ? bottom : Infinity, bottom === height - 1 ? height - 1 - top : Infinity, left === 0 ? right : Infinity, right === width - 1 ? width - 1 - left : Infinity);
+  return contact <= thick * CROSSING && deep >= height * DEEP && right - left < width * ALONG;
+}
 const spread = (values: readonly number[]): number => values.reduce((most, value) => Math.max(most, value), -Infinity) - values.reduce((least, value) => Math.min(least, value), Infinity);
 /** Quita motas, manchas y lo que sigue fuera de la foto: el borde del papel, la mesa. */
 function clean(mask: Mask, line: Float32Array, penAt: (at: number) => number): { mask: Mask; thick: number } {
@@ -185,7 +198,7 @@ function clean(mask: Mask, line: Float32Array, penAt: (at: number) => number): {
   const reach = ({ pixels }: Piece): number => { const xs = pixels.map((at) => at % mask.width), ys = pixels.map((at) => Math.floor(at / mask.width)); return Math.max(spread(xs) / mask.width, spread(ys) / mask.height); };
   const printed = pale.length > firm.length * MANY || pale.some((piece) => reach(piece) > LONG);
   const all: Piece[] = printed ? firm : [...firm, ...pale];
-  const inside = all.filter(({ edge }) => !edge), pieces = inside.length ? inside : all;
+  const inside = all.filter((piece) => !piece.edge || enters(piece, mask)), pieces = inside.length ? inside : all;
   // El grosor del boli es el de la mayoría de la tinta, sin que una mancha enorme cuente por muchas.
   const weigh = ({ pixels }: Piece): number => Math.sqrt(pixels.length);
   const sorted = [...pieces].sort((a, b) => a.thick - b.thick), half = sorted.reduce((sum, piece) => sum + weigh(piece), 0) / 2;
@@ -270,19 +283,19 @@ function depthOf({ width, height, on }: Mask): Float32Array {
   return depth;
 }
 
-/** Las líneas de la foto, píxel a píxel y de izquierda a derecha, con lo ancha que es en cada uno. Vacío si no se ve nada escrito. */
-export function linesOf(photo: Gray): { readonly line: Stroke; readonly widths: readonly number[] }[] {
+/** Las líneas de la foto, píxel a píxel y de izquierda a derecha, con lo ancha que es en cada uno si `wide`: medirlo tarda. Vacío si no se ve nada escrito. */
+export function linesOf(photo: Gray, wide: boolean): { readonly line: Stroke; readonly widths: readonly number[] }[] {
   const { width, height } = photo, seen = darkness(photo), dark = smooth(seen.dark, width), pen = topOf(dark, INKED);
   if (pen < FAINT) return [];
   const penAt = penOf(dark, width, height, pen), on = new Uint8Array(dark.length);
   for (let at = 0; at < on.length; at++) on[at] = Number(dark[at]! > penAt(at) * INK);
-  const { mask, thick } = clean({ width, height, on }, smooth(seen.line, width), penAt), depth = depthOf(mask);
+  const { mask, thick } = clean({ width, height, on }, smooth(seen.line, width), penAt), depth = wide ? depthOf(mask) : undefined;
   const leftOf = (line: Stroke): number => line.reduce((least, value, i) => (i % 2 ? least : Math.min(least, value)), Infinity);
-  return follow(thin(mask), thick).map((line) => ({ line: line.flatMap((at) => [at % width, Math.floor(at / width)]), widths: line.map((at) => Math.max(2 * depth[at]! - 1, 1)) })).sort((a, b) => leftOf(a.line) - leftOf(b.line));
+  return follow(thin(mask), thick).map((line) => ({ line: line.flatMap((at) => [at % width, Math.floor(at / width)]), widths: depth ? line.map((at) => Math.max(2 * depth[at]! - 1, 1)) : [] })).sort((a, b) => leftOf(a.line) - leftOf(b.line));
 }
 
 /** Los trazos de la foto, sin los puntos que sobran. */
-export const strokesOf = (photo: Gray): Stroke[] => linesOf(photo).map(({ line }) => simplify(line, 0.8));
+export const strokesOf = (photo: Gray): Stroke[] => linesOf(photo, false).map(({ line }) => simplify(line, 0.8));
 
 /** Lo que mide una letra corriente en el papel. */
 const LETTER = 40;

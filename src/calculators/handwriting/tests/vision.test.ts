@@ -37,6 +37,19 @@ describe('la imagen que ve el modelo', () => {
   });
 });
 
+it('si se queda repitiendo lo mismo, para enseguida en vez de llegar al límite', async () => {
+  // Un modelo de mentira que escribe siempre el mismo símbolo, y nunca el de acabar.
+  let steps = 0;
+  const vocabulary = ['a', 'b', 'c', 'd', 'x', 'y'], tensor = (): unknown => ({ dims: [1, 1, 0, 1], data: new Float32Array() });
+  const stuck = {
+    encoder: { outputNames: ['mem_k0'], run: async () => ({ mem_k0: tensor() }) },
+    decoder: { run: async () => { steps++; return { logits: { data: Float32Array.from([0, 0, 0, 0, 9, 1]) }, new_k0: tensor() }; } },
+    vocabulary, Tensor: class { constructor(readonly type: string, readonly data: unknown, readonly dims: readonly number[]) {} },
+  } as unknown as Parts;
+  expect((await look(stuck, pictureOf([[0, 0, 9, 9]]), () => true))!.map(({ label }) => label)).toEqual(['x']);
+  expect(steps).toBeLessThan(30);
+});
+
 // Fórmulas escritas de verdad en la app. Lo esperado lo dice quien las escribió.
 describe('letra real', () => {
   it.each(cases)('$latex: la estructura sale exacta y cada símbolo, a un toque como mucho', async ({ latex, strokes }) => {

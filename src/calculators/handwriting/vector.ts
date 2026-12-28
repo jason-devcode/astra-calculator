@@ -15,7 +15,7 @@ const middle = (values: readonly number[]): number => [...values].sort((a, b) =>
 
 /** Los trazos, con las rectas rectas, los círculos redondos y las curvas sin los escalones de los píxeles. `unit` es lo que mide en esta imagen un píxel de una corriente. */
 export function curvesOf(photo: Gray, unit: number): Curves {
-  const curves = linesOf(photo).map(({ line, widths }) => {
+  const curves = linesOf(photo, true).map(({ line, widths }) => {
     const clean = line.length > 4 ? tidy(line, undefined, unit).stroke : line, keys = keysOf(clean, 0.3), last = Math.max(clean.length / 2 - 1, 1), most = middle(widths) * SWELL, ease = Math.round(widths.length * EASE);
     const widthAt = (part: number): number => {
       const at = Math.round(part * (widths.length - 1)), near = widths.slice(Math.max(at - ease, 0), at + ease + 1);

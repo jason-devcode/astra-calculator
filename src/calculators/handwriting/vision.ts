@@ -28,6 +28,16 @@ function best(logits: Float32Array, vocabulary: readonly string[]): { index: num
   return { index, options };
 }
 
+/** Cuántos símbolos seguidos se miran para saber si se repite, y de cuántos en cuántos como mucho. */
+const LOOP = 24, ROUND = 4;
+/** Si se ha quedado repitiendo lo mismo: ante algo ilegible no sabe parar, y cada símbolo cuesta. */
+function loops(tokens: readonly Token[]): boolean {
+  if (tokens.length < LOOP) return false;
+  const last = tokens.slice(-LOOP);
+  for (let round = 1; round <= ROUND; round++) if (last.every(({ label }, i) => i < round || label === last[i - round]!.label)) return true;
+  return false;
+}
+
 /** `current` deja de ser cierto si ya hay algo más nuevo que leer: entonces se abandona y devuelve null. */
 export async function look({ encoder, decoder, vocabulary, Tensor }: Parts, { width, pixels }: Picture, current: () => boolean): Promise<Token[] | null> {
   const seen = await encoder.run({ image: new Tensor('float32', pixels, [1, 1, HEIGHT, width]) });
@@ -45,6 +55,7 @@ export async function look({ encoder, decoder, vocabulary, Tensor }: Parts, { wi
     if (index === END) break;
     last = index;
     tokens.push({ label: index < SPECIAL ? options[0]!.label : vocabulary[index]!, options });
+    if (loops(tokens)) return tokens.slice(0, -LOOP + 1);
     past = Object.fromEntries(layers.map((name) => [`past_${name}`, out[`new_${name}`]!]));
   }
   return tokens;

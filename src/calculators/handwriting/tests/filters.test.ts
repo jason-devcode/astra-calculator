@@ -1,7 +1,7 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { autoTone } from '../auto';
-import { filtered, type Pixels } from '../filters';
+import { filtered, gridOf, type Pixels } from '../filters';
 import { activeOf, cssOf, isSimple, KINDS, moved, plainTone, readTone, toneOf, toned } from '../tone';
 
 const WIDTH = 480, HEIGHT = 360;
@@ -71,6 +71,13 @@ describe('ajuste automático', () => {
     const on = (rule: Color | undefined) => activeOf(autoTone(sheet((x, y) => (pen(x, y) ? blue : ruled(x, y) ? rule : undefined)), 1)).map(({ kind }) => kind);
     expect(on(brown)).toContain('grid');
     expect([on(undefined), on([225, 215, 185])]).toEqual([[], []]);
+  });
+});
+
+describe('el vistazo a la cuadrícula', () => {
+  it('sin mirarla despacio, dice lo mismo que quitarla: cuánto se marca frente al boli', () => {
+    const strength = (rule: Color | undefined) => gridOf(sheet((x, y) => (pen(x, y) ? blue : ruled(x, y) ? rule : undefined)), 1);
+    expect([strength(brown) > 0.42, strength([225, 215, 185]) < 0.42, strength(undefined) < 0.42]).toEqual([true, true, true]);
   });
 });
 

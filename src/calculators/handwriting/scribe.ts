@@ -9,17 +9,19 @@ import { spansOf } from './spans';
 import type { Token } from './vision';
 import type { Watcher } from './watcher';
 
-type Look = (strokes: readonly Stroke[]) => Promise<readonly Token[] | null>;
+type Look = (strokes: readonly Stroke[], lane: number) => Promise<readonly Token[] | null>;
 
-/** Una línea larga, tramo a tramo. */
-export async function lookAlong(strokes: readonly Stroke[], look: Look): Promise<readonly Token[] | null> {
-  const tokens: Token[] = [];
-  for (const span of spansOf(strokes)) {
-    const part = await look(span);
-    if (!part) return null;
-    tokens.push(...part);
-  }
-  return tokens;
+/** Una línea larga, tramo a tramo; con varios lectores, `lanes`, varios a la vez. */
+export async function lookAlong(strokes: readonly Stroke[], look: Look, lanes = 1): Promise<readonly Token[] | null> {
+  const spans = spansOf(strokes), parts: (readonly Token[])[] = [];
+  let next = 0, failed = false;
+  await Promise.all(Array.from({ length: Math.min(lanes, spans.length) }, async (_, lane) => {
+    while (next < spans.length && !failed) {
+      const at = next++, part = await look(spans[at]!, lane);
+      if (part) parts[at] = part; else failed = true;
+    }
+  }));
+  return failed ? null : parts.flat();
 }
 
 export interface Scribe {
@@ -66,7 +68,7 @@ export function createScribe(watcher: () => Watcher, reader: () => ReturnType<ty
       const [key, page] = next;
       doing = key;
       dropped = false;
-      const look: Look = async (strokes) => (wanted.has(key) ? watcher().read(strokes) : null);
+      const look = async (strokes: readonly Stroke[]): Promise<readonly Token[] | null> => (wanted.has(key) ? watcher().read(strokes) : null);
       const first = await lookAlong(page.strokes, look), read = reader();
       const long = spansOf(page.strokes).length > 1;
       const tokens = first && read && inOrder(page) && !long ? await lookCloser(first, page.strokes, read({ strokes: page.strokes, fixes: [] }).row, look) : first;
